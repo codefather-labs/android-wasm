@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/codefather-labs/android-wasm/devices/schema.json",
+  "title": "android-wasm device preset",
+  "description": "One device preset. Written as TOML in devices/*.toml or passed as JSON; both are validated against this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "device",
+    "hardware",
+    "display",
+    "build"
+  ],
+  "properties": {
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "hardware": {
+      "description": "Boot-time: changing it needs a cold boot or a snapshot made for this preset.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpus",
+        "memory_mib"
+      ],
+      "properties": {
+        "cpus": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "memory_mib": {
+          "type": "integer",
+          "minimum": 1024
+        },
+        "abi": {
+          "const": "arm64-v8a",
+          "default": "arm64-v8a"
+        }
+      }
+    },
+    "display": {
+      "description": "width, height and density are the device's own panel; the emulator renders at render_scale of them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "density"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 240
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 320
+        },
+        "density": {
+          "type": "integer",
+          "minimum": 120,
+          "maximum": 800
+        },
+        "render_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        }
+      }
+    },
+    "build": {
+      "description": "Boot-time ro.product.* and ro.build.fingerprint.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manufacturer",
+        "brand",
+        "model",
+        "device",
+        "product"
+      ],
+      "properties": {
+        "manufacturer": {
+          "type": "string"
+        },
+        "brand": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "product": {
+          "type": "string"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "characteristics": {
+          "type": "string",
+          "enum": [
+            "phone",
+            "tablet",
+            "default"
+          ]
+        },
+        "version": {
+          "description": "What the device ships. The emulator refuses a preset whose release/sdk differ from the Android image it runs.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "release": {
+              "type": "string"
+            },
+            "sdk": {
+              "type": "integer",
+              "minimum": 30
+            },
+            "security_patch": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "first_api_level": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "locale": {
+      "description": "Runtime: applied live.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "locale": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA name, e.g. Europe/Bucharest"
+        }
+      }
+    },
+    "battery": {
+      "description": "Runtime: applied live.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "charging": {
+          "type": "boolean"
+        }
+      }
+    },
+    "location": {
+      "description": "Runtime: applied live.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "network": {
+      "description": "Runtime: applied live.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "http_proxy": {
+          "type": "string",
+          "description": "host:port"
+        }
+      }
+    },
+    "soc": {
+      "description": "Boot-time ro.soc.* and ro.board.platform.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "manufacturer": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        }
+      }
+    },
+    "runtime": {
+      "description": "Boot-time dalvik.vm.* heap limits.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "heapsize": {
+          "type": "string",
+          "pattern": "^\\d+[mg]$"
+        },
+        "heapgrowthlimit": {
+          "type": "string",
+          "pattern": "^\\d+[mg]$"
+        }
+      }
+    }
+  }
+}

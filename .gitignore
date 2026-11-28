@@ -1,0 +1,6 @@
+# Local build output and scratch
+/vendor/build/
+*.ext4
+*.img
+.harness/proofs/*.log
+tests/binder/binder_ping

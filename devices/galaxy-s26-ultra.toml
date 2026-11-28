@@ -1,0 +1,48 @@
+# Samsung Galaxy S26 Ultra (SM-S948B), the values read over adb from the
+# owner's own phone on 2026-11-28 (getprop, wm size, wm density; journal#5).
+# No serial, IMEI or other per-unit identifier belongs in a preset.
+# The emulator runs AOSP, not One UI: these strings describe the device,
+# the system underneath stays AOSP (journal#9).
+
+[device]
+id = "galaxy-s26-ultra"
+name = "Samsung Galaxy S26 Ultra"
+
+[hardware]
+cpus = 4                 # guest CPUs; the phone has 8, a tab gets fewer
+memory_mib = 3072        # guest RAM; the phone has about 10.8 GiB
+abi = "arm64-v8a"        # ro.product.cpu.abilist: arm64-v8a only, zygote64
+
+[soc]                    # ro.soc.* and ro.board.platform
+manufacturer = "QTI"
+model = "SM8850"
+platform = "canoe"
+
+[display]
+width = 1440             # the panel's own pixels (wm size)
+height = 3120
+density = 600            # wm density
+render_scale = 0.5       # rendered at 720x1560, density 300 (CPU only)
+
+[build]                  # ro.product.*, ro.build.fingerprint at boot
+manufacturer = "samsung"
+brand = "samsung"
+model = "SM-S948B"
+device = "m3q"
+product = "m3qxxx"
+fingerprint = "samsung/m3qxxx/m3q:17/CP2A.260605.016/S948BXXS6BZK1_OXM6BZK1:user/release-keys"
+characteristics = "phone"
+
+[build.version]          # what the device ships; the image must match
+release = "17"
+sdk = 37
+security_patch = "2026-11-05"
+first_api_level = 36
+
+[runtime]                # dalvik.vm.*
+heapsize = "512m"
+heapgrowthlimit = "256m"
+
+[locale]
+locale = "ru-RU"
+timezone = "Europe/Bucharest"

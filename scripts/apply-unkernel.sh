@@ -38,6 +38,13 @@ for p in "$here"/kernel/patches/linux/*.patch; do
 	cmp -s "$p" "$unk/kernel/android-linux/$(basename "$p")" ||
 		cp "$p" "$unk/kernel/android-linux/"
 done
+# A patch dropped here leaves android-linux too. The build hook only applies
+# patches, so one already applied to the kernel tree has to be reverted there
+# by hand (git apply -R); the build fails loudly if it conflicts.
+for p in "$unk"/kernel/android-linux/*.patch; do
+	[ -e "$p" ] || continue
+	[ -e "$here/kernel/patches/linux/$(basename "$p")" ] || rm "$p"
+done
 
 # The build_kernel hook. An older android-wasm hook (fragment only) is replaced
 # by restoring build.sh first; the hook is the only change made to that file.

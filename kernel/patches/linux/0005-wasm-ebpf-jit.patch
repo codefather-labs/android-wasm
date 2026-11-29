@@ -1,0 +1,1058 @@
+From: android-wasm
+Subject: [PATCH] wasm: an eBPF JIT that compiles programs to wasm modules
+
+Android 16's bpfloader (NetBpfLoad) refuses BPF programs the kernel did not
+JIT-compile. arch/wasm/net/bpf_jit_comp.c translates each verified program
+into a wasm module, installed lazily into a slot of every CPU's function
+table through the host's kw_host_jit_compile (the import kwemu's JIT uses).
+Calls through a pointer are type-checked on wasm, so the verifier's
+rewrites of helper calls into direct calls of other C prototypes are off
+there (kernel/bpf/fixups.c). See journal#109, journal#113 in android-wasm.
+
+diff --git a/arch/wasm/Kconfig b/arch/wasm/Kconfig
+index ec1eda88f..3be84bd62 100644
+--- a/arch/wasm/Kconfig
++++ b/arch/wasm/Kconfig
+@@ -21,6 +21,8 @@ config WASM
+ 	select CLONE_BACKWARDS
+ 	# seccomp filters see AUDIT_ARCH_AARCH64 and arm64's syscall numbers.
+ 	select HAVE_ARCH_SECCOMP_FILTER
++	# eBPF programs compiled to wasm modules (arch/wasm/net/bpf_jit_comp.c).
++	select HAVE_EBPF_JIT
+ 	# ptrace's regsets (arm64's), PTRACE_GET_SYSCALL_INFO, /proc/PID/syscall
+ 	select HAVE_ARCH_TRACEHOOK
+ 	select HAVE_VIRT_CPU_ACCOUNTING_GEN
+diff --git a/arch/wasm/Makefile b/arch/wasm/Makefile
+index 8512b7e3c..16d621758 100644
+--- a/arch/wasm/Makefile
++++ b/arch/wasm/Makefile
+@@ -33,6 +33,7 @@ endif
+ 
+ core-y += arch/wasm/kernel/
+ core-y += arch/wasm/mm/
++core-y += arch/wasm/net/
+ libs-y += arch/wasm/lib/
+ 
+ # Prebuilt guest CPU emulator (wasm64 static library or relocatable object
+diff --git a/arch/wasm/include/asm/Kbuild b/arch/wasm/include/asm/Kbuild
+index 1c911ed7f..b3e4e85dc 100644
+--- a/arch/wasm/include/asm/Kbuild
++++ b/arch/wasm/include/asm/Kbuild
+@@ -6,6 +6,7 @@ generic-y += extable.h
+ generic-y += kvm_para.h
+ generic-y += qrwlock.h
+ generic-y += spinlock_types.h
++generic-y += text-patching.h
+ generic-y += tlb.h
+ generic-y += user.h
+ generic-y += vmlinux.lds.h
+diff --git a/arch/wasm/net/Makefile b/arch/wasm/net/Makefile
+new file mode 100644
+index 000000000..ec5b14763
+--- /dev/null
++++ b/arch/wasm/net/Makefile
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: GPL-2.0-only
++obj-$(CONFIG_BPF_JIT) += bpf_jit_comp.o
+diff --git a/arch/wasm/net/bpf_jit_comp.c b/arch/wasm/net/bpf_jit_comp.c
+new file mode 100644
+index 000000000..925fc82e7
+--- /dev/null
++++ b/arch/wasm/net/bpf_jit_comp.c
+@@ -0,0 +1,958 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * eBPF JIT for WebAssembly.
++ *
++ * Every verified program becomes one small wasm module whose export
++ *
++ *	f(ctx: i64, fp: i64, prog: i64) -> i64
++ *
++ * runs the program: BPF R0-R9 are i64 locals, R10 is fp, kernel memory is the
++ * kernel's own linear memory (env.memory) and helpers are called through the
++ * kernel's function table (env.table) at the helper's function-pointer value.
++ * The host compiles the bytes with kw_host_jit_compile(), the import kwemu's
++ * JIT uses (asm/kw_emu.h), and puts f into a table slot of the CPU that asks.
++ *
++ * Each CPU is a wasm instance of its own with a table of its own, and a table
++ * cannot grow, so programs live in BW_SLOTS slots reserved at link time: C
++ * stubs that answer BW_STALE. prog->bpf_func is bw_run_*, which calls the
++ * program's slot; a stub (this CPU has not installed the program, or a
++ * snapshot restore brought the stubs back) or a module of an earlier program
++ * in the same slot (its generation word no longer matches) answers BW_STALE,
++ * and bw_run_* installs the program on this CPU and calls again. When the
++ * host cannot install it, the interpreter chosen before the JIT runs it.
++ *
++ * Calls through a pointer are type-checked on wasm, so the only calls a
++ * program makes are BPF helpers of the uniform type (u64 x 5) -> u64; the
++ * verifier's rewrites into direct calls of other C functions are off on wasm
++ * (kernel/bpf/fixups.c). Instructions the JIT does not translate (tail calls,
++ * BPF-to-BPF calls, kfuncs, PROBE_MEM, LD_ABS/IND, load-acquire) leave the
++ * program on the interpreter.
++ */
++
++#include <linux/bitmap.h>
++#include <linux/bpf.h>
++#include <linux/filter.h>
++#include <linux/slab.h>
++#include <linux/spinlock.h>
++#include <linux/vmalloc.h>
++#include <asm/wasm.h>
++
++/* kwemu's host JIT interface (asm/kw_emu.h). */
++u32 kw_host_jit_caps(void) __unkernel_import(kw_host_jit_caps);
++int kw_host_jit_compile(const u8 *module, size_t len, u32 slot, u32 flags)
++	__unkernel_import(kw_host_jit_compile);
++
++#define CAP_AVAILABLE	1
++#define CAP_MEM32	2
++#define CAP_SHARED	8
++#define CAP_TABLE	16
++
++/* What a slot answers when it does not hold this program's module. */
++#define BW_STALE	(1ULL << 32)
++/* The host's limit on a module (js/core/jit.ts MAX_MODULE). */
++#define BW_MAX_MODULE	(1U << 20)
++
++/* ---------------------------------------------------------------------- */
++/* Slots: 4^5 = 1024 distinct C functions of the module's type.            */
++
++typedef u64 (*bw_fn)(u64 ctx, u64 fp, u64 prog);
++
++#define BW_SLOTS 1024
++#define BW_STUB(n) \
++	static noinline u64 bw_stub##n(u64 ctx, u64 fp, u64 prog) \
++	{ return BW_STALE | __COUNTER__; }
++#define BW_STUB4(p)   BW_STUB(p##0) BW_STUB(p##1) BW_STUB(p##2) BW_STUB(p##3)
++#define BW_STUB16(p)  BW_STUB4(p##0) BW_STUB4(p##1) BW_STUB4(p##2) BW_STUB4(p##3)
++#define BW_STUB64(p)  BW_STUB16(p##0) BW_STUB16(p##1) BW_STUB16(p##2) BW_STUB16(p##3)
++#define BW_STUB256(p) BW_STUB64(p##0) BW_STUB64(p##1) BW_STUB64(p##2) BW_STUB64(p##3)
++BW_STUB256(_0) BW_STUB256(_1) BW_STUB256(_2) BW_STUB256(_3)
++
++#define BW_REF(n) bw_stub##n,
++#define BW_REF4(p)   BW_REF(p##0) BW_REF(p##1) BW_REF(p##2) BW_REF(p##3)
++#define BW_REF16(p)  BW_REF4(p##0) BW_REF4(p##1) BW_REF4(p##2) BW_REF4(p##3)
++#define BW_REF64(p)  BW_REF16(p##0) BW_REF16(p##1) BW_REF16(p##2) BW_REF16(p##3)
++#define BW_REF256(p) BW_REF64(p##0) BW_REF64(p##1) BW_REF64(p##2) BW_REF64(p##3)
++static bw_fn const bw_slots[BW_SLOTS] = {
++	BW_REF256(_0) BW_REF256(_1) BW_REF256(_2) BW_REF256(_3)
++};
++
++static DEFINE_SPINLOCK(bw_lock);
++static DECLARE_BITMAP(bw_used, BW_SLOTS);
++/* The generation of each slot; a module compares it with its own. */
++static u32 bw_gen[BW_SLOTS] __aligned(4);
++
++struct bw_prog {
++	u8 *image;		/* the module's bytes */
++	u32 len;
++	u32 slot;
++	bpf_func_t interp;	/* the interpreter chosen before the JIT */
++};
++
++static int bw_slot_get(u32 *gen)
++{
++	int slot;
++
++	spin_lock(&bw_lock);
++	slot = find_first_zero_bit(bw_used, BW_SLOTS);
++	if (slot < BW_SLOTS) {
++		__set_bit(slot, bw_used);
++		*gen = ++bw_gen[slot];
++	}
++	spin_unlock(&bw_lock);
++	return slot < BW_SLOTS ? slot : -ENOSPC;
++}
++
++static void bw_slot_put(u32 slot)
++{
++	spin_lock(&bw_lock);
++	/* Modules of the old program still in some CPU's table go stale. */
++	WRITE_ONCE(bw_gen[slot], bw_gen[slot] + 1);
++	__clear_bit(slot, bw_used);
++	spin_unlock(&bw_lock);
++}
++
++/* ---------------------------------------------------------------------- */
++/* Running.                                                                */
++
++static __always_inline unsigned int bw_run(const void *ctx, const struct bpf_insn *insn,
++					   u64 *fp)
++{
++	struct bpf_prog *prog = (struct bpf_prog *)((char *)insn - offsetof(struct bpf_prog, insnsi));
++	struct bw_prog *jd = prog->aux->jit_data;
++	u64 r;
++
++	r = bw_slots[jd->slot]((u64)(unsigned long)ctx, (u64)(unsigned long)fp,
++			       (u64)(unsigned long)prog);
++	if (likely(!(r >> 32)))
++		return r;
++	/* Not on this CPU yet (or a stale module): install, call again. */
++	if (kw_host_jit_compile(jd->image, jd->len, (u32)(unsigned long)bw_slots[jd->slot], 0) == 0) {
++		r = bw_slots[jd->slot]((u64)(unsigned long)ctx, (u64)(unsigned long)fp,
++				       (u64)(unsigned long)prog);
++		if (likely(!(r >> 32)))
++			return r;
++	}
++	pr_warn_ratelimited("bpf_jit: slot %u not installed on this CPU; interpreting %s\n",
++			    jd->slot, prog->aux->name);
++	return jd->interp(ctx, insn);
++}
++
++/* One entry per stack size, so a small program does not take 512 bytes of
++ * the kernel's 16 KiB stack (as the interpreter's variants do). */
++#define BW_RUN(size) \
++	static unsigned int bw_run_##size(const void *ctx, const struct bpf_insn *insn) \
++	{ \
++		u64 stack[size / 8] __aligned(16); \
++		return bw_run(ctx, insn, stack + ARRAY_SIZE(stack)); \
++	}
++BW_RUN(64) BW_RUN(128) BW_RUN(256) BW_RUN(512)
++
++static bpf_func_t bw_entry(u32 depth)
++{
++	if (depth <= 64)
++		return bw_run_64;
++	if (depth <= 128)
++		return bw_run_128;
++	if (depth <= 256)
++		return bw_run_256;
++	return bw_run_512;
++}
++
++/* ---------------------------------------------------------------------- */
++/* The emitter.                                                            */
++
++enum {
++	W_unreachable = 0x00, W_block = 0x02, W_loop = 0x03, W_if = 0x04, W_else = 0x05,
++	W_end = 0x0b, W_br = 0x0c, W_br_if = 0x0d, W_br_table = 0x0e, W_return = 0x0f,
++	W_call_indirect = 0x11, W_drop = 0x1a,
++	W_local_get = 0x20, W_local_set = 0x21, W_local_tee = 0x22,
++	W_i32_load = 0x28, W_i64_load = 0x29,
++	W_i64_load8_s = 0x30, W_i64_load8_u = 0x31, W_i64_load16_s = 0x32,
++	W_i64_load16_u = 0x33, W_i64_load32_s = 0x34, W_i64_load32_u = 0x35,
++	W_i64_store = 0x37, W_i64_store8 = 0x3c, W_i64_store16 = 0x3d, W_i64_store32 = 0x3e,
++	W_i32_const = 0x41, W_i64_const = 0x42,
++	W_i32_eqz = 0x45, W_i32_eq = 0x46, W_i32_ne = 0x47,
++	W_i64_eqz = 0x50, W_i64_eq = 0x51, W_i64_ne = 0x52,
++	W_i32_wrap_i64 = 0xa7, W_i64_extend_i32_u = 0xad,
++	W_i64_extend8_s = 0xc2, W_i64_extend16_s = 0xc3, W_i64_extend32_s = 0xc4,
++	W_atomic = 0xfe,
++	W_void = 0x40, W_i32_t = 0x7f, W_i64_t = 0x7e,
++};
++
++/* i32 and i64 forms of the binary operators, comparisons and shifts. */
++enum { OP_ADD, OP_SUB, OP_MUL, OP_DIV_S, OP_DIV_U, OP_REM_S, OP_REM_U, OP_AND,
++       OP_OR, OP_XOR, OP_SHL, OP_SHR_S, OP_SHR_U };
++static const u8 op32[] = { 0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76 };
++static const u8 op64[] = { 0x7c, 0x7d, 0x7e, 0x7f, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88 };
++/* eq ne lt_s lt_u gt_s gt_u le_s le_u ge_s ge_u */
++enum { C_EQ, C_NE, C_LT_S, C_LT_U, C_GT_S, C_GT_U, C_LE_S, C_LE_U, C_GE_S, C_GE_U };
++static const u8 cmp32[] = { 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f };
++static const u8 cmp64[] = { 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a };
++
++/*
++ * Locals: 0 ctx, 1 fp (R10), 2 prog, 3..12 R0..R9, 13 BPF_REG_AX (the
++ * verifier's scratch register in its rewrites, e.g. of division), 14 t0,
++ * 15 t1 (i64), 16 pc (i32).
++ */
++#define L_CTX	0
++#define L_FP	1
++#define L_PROG	2
++#define L_AX	13
++#define L_T0	14
++#define L_T1	15
++#define L_PC	16
++
++struct bw_emit {
++	u8 *buf;
++	u32 pos, cap;
++	bool overflow;
++	bool mem32;		/* memory32 and a 32-bit table (vmlinux32) */
++	bool shared;
++	int nb;			/* basic blocks */
++	int *block_of;		/* insn -> block index, or -1 */
++};
++
++static void b(struct bw_emit *e, u8 v)
++{
++	if (e->pos < e->cap)
++		e->buf[e->pos++] = v;
++	else
++		e->overflow = true;
++}
++
++static void uleb(struct bw_emit *e, u64 v)
++{
++	do {
++		u8 c = v & 0x7f;
++
++		v >>= 7;
++		b(e, c | (v ? 0x80 : 0));
++	} while (v);
++}
++
++static void sleb(struct bw_emit *e, s64 v)
++{
++	bool more;
++
++	do {
++		u8 c = v & 0x7f;
++
++		v >>= 7;
++		more = !((v == 0 && !(c & 0x40)) || (v == -1 && (c & 0x40)));
++		b(e, c | (more ? 0x80 : 0));
++	} while (more);
++}
++
++/* A 5-byte LEB128 placeholder for a size, filled in by patch(). */
++static u32 reserve(struct bw_emit *e)
++{
++	u32 at = e->pos;
++	int i;
++
++	for (i = 0; i < 5; i++)
++		b(e, 0);
++	return at;
++}
++
++static void patch(struct bw_emit *e, u32 at)
++{
++	u32 v = e->pos - at - 5;
++	int i;
++
++	if (e->overflow)
++		return;
++	for (i = 0; i < 5; i++, v >>= 7)
++		e->buf[at + i] = (v & 0x7f) | (i < 4 ? 0x80 : 0);
++}
++
++static void get(struct bw_emit *e, u32 l) { b(e, W_local_get); uleb(e, l); }
++static void set(struct bw_emit *e, u32 l) { b(e, W_local_set); uleb(e, l); }
++static void k32(struct bw_emit *e, s32 v) { b(e, W_i32_const); sleb(e, v); }
++static void k64(struct bw_emit *e, s64 v) { b(e, W_i64_const); sleb(e, v); }
++
++static u32 reg(u8 r)
++{
++	if (r == BPF_REG_FP)
++		return L_FP;
++	if (r == BPF_REG_AX)
++		return L_AX;
++	return 3 + r;	/* R0..R9; find_blocks() refused any other */
++}
++
++static bool reg_ok(u8 r)
++{
++	return r <= BPF_REG_FP || r == BPF_REG_AX;	/* not BPF_REG_PARAMS */
++}
++
++/* A memory operand: base register + off as the memory's address type. */
++static void addr(struct bw_emit *e, u8 base, s16 off)
++{
++	get(e, reg(base));
++	if (off) {
++		k64(e, off);
++		b(e, op64[OP_ADD]);
++	}
++	if (e->mem32)
++		b(e, W_i32_wrap_i64);
++}
++
++/* memarg: alignment exponent and offset 0. */
++static void memarg(struct bw_emit *e, u32 align)
++{
++	uleb(e, align);
++	uleb(e, 0);
++}
++
++/* The source operand of an ALU or JMP instruction, as i32 or i64. */
++static void src(struct bw_emit *e, const struct bpf_insn *insn, bool is64)
++{
++	if (BPF_SRC(insn->code) == BPF_X) {
++		get(e, reg(insn->src_reg));
++		if (!is64)
++			b(e, W_i32_wrap_i64);
++	} else if (is64) {
++		k64(e, insn->imm);
++	} else {
++		k32(e, insn->imm);
++	}
++}
++
++/* Leaves dst (as i32 or i64) on the stack. */
++static void dst(struct bw_emit *e, const struct bpf_insn *insn, bool is64)
++{
++	get(e, reg(insn->dst_reg));
++	if (!is64)
++		b(e, W_i32_wrap_i64);
++}
++
++/* Stores the i32 or i64 on the stack into dst (an i32 is zero-extended). */
++static void put(struct bw_emit *e, const struct bpf_insn *insn, bool is64)
++{
++	if (!is64)
++		b(e, W_i64_extend_i32_u);
++	set(e, reg(insn->dst_reg));
++}
++
++/* x (i64 local) with its low `bytes` bytes reversed, as i64 on the stack. */
++static void bswap(struct bw_emit *e, u32 x, int bytes)
++{
++	int k;
++
++	for (k = 0; k < bytes; k++) {
++		int from = 8 * k, to = 8 * (bytes - 1 - k);
++
++		get(e, x);
++		if (from) {
++			k64(e, from);
++			b(e, op64[OP_SHR_U]);
++		}
++		k64(e, 0xff);
++		b(e, op64[OP_AND]);
++		if (to) {
++			k64(e, to);
++			b(e, op64[OP_SHL]);
++		}
++		if (k)
++			b(e, op64[OP_OR]);
++	}
++}
++
++/* dst = dst / src or dst % src with BPF's rules for 0 and, signed, -1. */
++static void divmod(struct bw_emit *e, const struct bpf_insn *insn, bool is64, bool mod)
++{
++	bool sgn = insn->off == 1;
++	const u8 *op = is64 ? op64 : op32;
++	u8 t = is64 ? W_i64_t : W_i32_t;
++
++	/* t0 = src (as i64; an i32 operand zero-extended), t1 = dst */
++	src(e, insn, is64);
++	if (!is64)
++		b(e, W_i64_extend_i32_u);
++	set(e, L_T0);
++	get(e, reg(insn->dst_reg));
++	set(e, L_T1);
++#define T0() do { get(e, L_T0); if (!is64) b(e, W_i32_wrap_i64); } while (0)
++#define T1() do { get(e, L_T1); if (!is64) b(e, W_i32_wrap_i64); } while (0)
++	/* if src == 0: div -> 0, mod -> dst */
++	T0();
++	b(e, is64 ? W_i64_eqz : W_i32_eqz);
++	b(e, W_if); b(e, t);
++	if (mod)
++		T1();
++	else if (is64)
++		k64(e, 0);
++	else
++		k32(e, 0);
++	b(e, W_else);
++	if (sgn) {
++		/* if src == -1: div -> -dst (no trap on INT_MIN), mod -> 0 */
++		T0();
++		if (is64) k64(e, -1); else k32(e, -1);
++		b(e, is64 ? W_i64_eq : W_i32_eq);
++		b(e, W_if); b(e, t);
++		if (mod) {
++			if (is64) k64(e, 0); else k32(e, 0);
++		} else {
++			if (is64) k64(e, 0); else k32(e, 0);
++			T1();
++			b(e, op[OP_SUB]);
++		}
++		b(e, W_else);
++		T1();
++		T0();
++		b(e, op[mod ? OP_REM_S : OP_DIV_S]);
++		b(e, W_end);
++	} else {
++		T1();
++		T0();
++		b(e, op[mod ? OP_REM_U : OP_DIV_U]);
++	}
++	b(e, W_end);
++#undef T0
++#undef T1
++	put(e, insn, is64);
++}
++
++static int alu(struct bw_emit *e, const struct bpf_insn *insn)
++{
++	bool is64 = BPF_CLASS(insn->code) == BPF_ALU64;
++	const u8 *op = is64 ? op64 : op32;
++	u8 code = BPF_OP(insn->code);
++	int o;
++
++	switch (code) {
++	case BPF_MOV:
++		if (insn->off == 0) {
++			src(e, insn, is64);
++			put(e, insn, is64);
++			return 0;
++		}
++		/* movsx: off is the source width in bits */
++		if (BPF_SRC(insn->code) != BPF_X)
++			return -EOPNOTSUPP;
++		get(e, reg(insn->src_reg));
++		switch (insn->off) {
++		case 8:  b(e, W_i64_extend8_s); break;
++		case 16: b(e, W_i64_extend16_s); break;
++		case 32: if (!is64) return -EOPNOTSUPP;
++			 b(e, W_i64_extend32_s); break;
++		default: return -EOPNOTSUPP;	/* addr_space_cast and others */
++		}
++		if (!is64) {
++			b(e, W_i32_wrap_i64);
++			b(e, W_i64_extend_i32_u);
++		}
++		set(e, reg(insn->dst_reg));
++		return 0;
++	case BPF_NEG:
++		if (is64) k64(e, 0); else k32(e, 0);
++		dst(e, insn, is64);
++		b(e, op[OP_SUB]);
++		put(e, insn, is64);
++		return 0;
++	case BPF_DIV:
++	case BPF_MOD:
++		if (insn->off != 0 && insn->off != 1)
++			return -EOPNOTSUPP;
++		divmod(e, insn, is64, code == BPF_MOD);
++		return 0;
++	case BPF_END:
++		/*
++		 * BPF_ALU | BPF_TO_LE: to the host's order, so truncate;
++		 * BPF_ALU | BPF_TO_BE and BPF_ALU64 | BPF_TO_LE (bswap, cpu v4):
++		 * reverse the bytes.
++		 */
++		if (is64 && BPF_SRC(insn->code) != BPF_TO_LE)
++			return -EOPNOTSUPP;
++		if (!is64 && BPF_SRC(insn->code) == BPF_TO_LE) {
++			if (insn->imm == 64)
++				return 0;
++			get(e, reg(insn->dst_reg));
++			k64(e, insn->imm == 16 ? 0xffff : 0xffffffffLL);
++			b(e, op64[OP_AND]);
++			set(e, reg(insn->dst_reg));
++			return 0;
++		}
++		if (insn->imm != 16 && insn->imm != 32 && insn->imm != 64)
++			return -EOPNOTSUPP;
++		bswap(e, reg(insn->dst_reg), insn->imm / 8);
++		set(e, reg(insn->dst_reg));
++		return 0;
++	case BPF_ADD: o = OP_ADD; break;
++	case BPF_SUB: o = OP_SUB; break;
++	case BPF_MUL: o = OP_MUL; break;
++	case BPF_OR:  o = OP_OR; break;
++	case BPF_AND: o = OP_AND; break;
++	case BPF_XOR: o = OP_XOR; break;
++	case BPF_LSH: o = OP_SHL; break;
++	case BPF_RSH: o = OP_SHR_U; break;
++	case BPF_ARSH: o = OP_SHR_S; break;
++	default:
++		return -EOPNOTSUPP;
++	}
++	if (insn->off)
++		return -EOPNOTSUPP;
++	dst(e, insn, is64);
++	src(e, insn, is64);
++	b(e, op[o]);
++	put(e, insn, is64);
++	return 0;
++}
++
++static int ldx(struct bw_emit *e, const struct bpf_insn *insn)
++{
++	bool sx = BPF_MODE(insn->code) == BPF_MEMSX;
++	u8 op;
++	u32 align;
++
++	if (BPF_MODE(insn->code) != BPF_MEM && !sx)
++		return -EOPNOTSUPP;	/* PROBE_MEM*, arena */
++	switch (BPF_SIZE(insn->code)) {
++	case BPF_B:  op = sx ? W_i64_load8_s : W_i64_load8_u; align = 0; break;
++	case BPF_H:  op = sx ? W_i64_load16_s : W_i64_load16_u; align = 1; break;
++	case BPF_W:  op = sx ? W_i64_load32_s : W_i64_load32_u; align = 2; break;
++	case BPF_DW: if (sx) return -EOPNOTSUPP;
++		     op = W_i64_load; align = 3; break;
++	default: return -EOPNOTSUPP;
++	}
++	addr(e, insn->src_reg, insn->off);
++	b(e, op);
++	memarg(e, 0);
++	(void)align;
++	set(e, reg(insn->dst_reg));
++	return 0;
++}
++
++static int store_op(const struct bpf_insn *insn, u8 *op)
++{
++	switch (BPF_SIZE(insn->code)) {
++	case BPF_B:  *op = W_i64_store8; return 0;
++	case BPF_H:  *op = W_i64_store16; return 0;
++	case BPF_W:  *op = W_i64_store32; return 0;
++	case BPF_DW: *op = W_i64_store; return 0;
++	}
++	return -EOPNOTSUPP;
++}
++
++static int st(struct bw_emit *e, const struct bpf_insn *insn)
++{
++	u8 op;
++
++	if (BPF_MODE(insn->code) == BPF_NOSPEC)
++		return 0;	/* a speculation barrier: nothing to do on wasm */
++	if (BPF_MODE(insn->code) != BPF_MEM || store_op(insn, &op))
++		return -EOPNOTSUPP;
++	addr(e, insn->dst_reg, insn->off);
++	k64(e, insn->imm);
++	b(e, op);
++	memarg(e, 0);
++	return 0;
++}
++
++static int atomic(struct bw_emit *e, const struct bpf_insn *insn)
++{
++	bool is64 = BPF_SIZE(insn->code) == BPF_DW;
++	s32 imm = insn->imm;
++	u8 sub;
++
++	if (!is64 && BPF_SIZE(insn->code) != BPF_W)
++		return -EOPNOTSUPP;
++	switch (imm) {
++	case BPF_ADD: case BPF_ADD | BPF_FETCH: sub = is64 ? 0x1f : 0x1e; break;
++	case BPF_AND: case BPF_AND | BPF_FETCH: sub = is64 ? 0x2d : 0x2c; break;
++	case BPF_OR:  case BPF_OR | BPF_FETCH:  sub = is64 ? 0x34 : 0x33; break;
++	case BPF_XOR: case BPF_XOR | BPF_FETCH: sub = is64 ? 0x3b : 0x3a; break;
++	case BPF_XCHG:    sub = is64 ? 0x42 : 0x41; break;
++	case BPF_CMPXCHG: sub = is64 ? 0x49 : 0x48; break;
++	default:
++		return -EOPNOTSUPP;	/* load-acquire, store-release */
++	}
++	addr(e, insn->dst_reg, insn->off);
++	if (imm == BPF_CMPXCHG) {
++		/* expected: R0; replacement: src; old value -> R0 */
++		get(e, reg(BPF_REG_0));
++		if (!is64)
++			b(e, W_i32_wrap_i64);
++	}
++	get(e, reg(insn->src_reg));
++	if (!is64)
++		b(e, W_i32_wrap_i64);
++	b(e, W_atomic);
++	uleb(e, sub);
++	memarg(e, is64 ? 3 : 2);
++	if (!is64)
++		b(e, W_i64_extend_i32_u);
++	if (imm == BPF_CMPXCHG)
++		set(e, reg(BPF_REG_0));
++	else if (imm & BPF_FETCH)
++		set(e, reg(insn->src_reg));
++	else
++		b(e, W_drop);
++	return 0;
++}
++
++/* Jump from block k to block t, unconditionally. */
++static void jump(struct bw_emit *e, int k, int t)
++{
++	if (t > k) {
++		b(e, W_br);
++		uleb(e, t - k - 1);
++	} else {
++		k32(e, t);
++		set(e, L_PC);
++		b(e, W_br);
++		uleb(e, e->nb - 1 - k);
++	}
++}
++
++static int jmp(struct bw_emit *e, const struct bpf_insn *insn, int i, int k)
++{
++	bool is64 = BPF_CLASS(insn->code) == BPF_JMP;
++	u8 code = BPF_OP(insn->code);
++	int target, t, c;
++
++	switch (code) {
++	case BPF_JA:
++		target = i + 1 + (is64 ? insn->off : insn->imm);
++		jump(e, k, e->block_of[target]);
++		return 0;
++	case BPF_EXIT:
++		get(e, reg(BPF_REG_0));
++		k64(e, 0xffffffffLL);
++		b(e, op64[OP_AND]);
++		b(e, W_return);
++		return 0;
++	case BPF_CALL:
++		if (!is64 || insn->src_reg != 0)
++			return -EOPNOTSUPP;	/* BPF-to-BPF calls, kfuncs */
++		get(e, reg(BPF_REG_1));
++		get(e, reg(BPF_REG_2));
++		get(e, reg(BPF_REG_3));
++		get(e, reg(BPF_REG_4));
++		get(e, reg(BPF_REG_5));
++		/* the helper's function pointer, i.e. its table index */
++		if (e->mem32)
++			k32(e, (u32)((unsigned long)__bpf_call_base + insn->imm));
++		else
++			k64(e, (s64)((unsigned long)__bpf_call_base + insn->imm));
++		b(e, W_call_indirect);
++		uleb(e, 1);	/* type 1 */
++		uleb(e, 0);	/* table 0 */
++		set(e, reg(BPF_REG_0));
++		return 0;
++	case BPF_JEQ:  c = C_EQ; break;
++	case BPF_JNE:  c = C_NE; break;
++	case BPF_JGT:  c = C_GT_U; break;
++	case BPF_JGE:  c = C_GE_U; break;
++	case BPF_JLT:  c = C_LT_U; break;
++	case BPF_JLE:  c = C_LE_U; break;
++	case BPF_JSGT: c = C_GT_S; break;
++	case BPF_JSGE: c = C_GE_S; break;
++	case BPF_JSLT: c = C_LT_S; break;
++	case BPF_JSLE: c = C_LE_S; break;
++	case BPF_JSET: c = -1; break;
++	default:
++		return -EOPNOTSUPP;	/* tail calls, may_goto */
++	}
++	dst(e, insn, is64);
++	src(e, insn, is64);
++	if (c < 0) {
++		b(e, is64 ? op64[OP_AND] : op32[OP_AND]);
++		if (is64) {
++			b(e, W_i64_eqz);
++			b(e, W_i32_eqz);
++		}
++		/* an i32 is already the condition */
++	} else {
++		b(e, is64 ? cmp64[c] : cmp32[c]);
++	}
++	target = i + 1 + insn->off;
++	t = e->block_of[target];
++	if (t > k) {
++		b(e, W_br_if);
++		uleb(e, t - k - 1);
++	} else {
++		b(e, W_if);
++		b(e, W_void);
++		k32(e, t);
++		set(e, L_PC);
++		b(e, W_br);
++		uleb(e, e->nb - 1 - k + 1);	/* + the if */
++		b(e, W_end);
++	}
++	return 0;
++}
++
++/* Basic blocks: their leaders, numbered in program order. */
++static int find_blocks(struct bw_emit *e, const struct bpf_insn *insns, int n)
++{
++	int i, nb = 0;
++
++	for (i = 0; i < n; i++)
++		e->block_of[i] = -1;
++	e->block_of[0] = 0;
++	for (i = 0; i < n; i++) {
++		const struct bpf_insn *insn = &insns[i];
++		u8 cls = BPF_CLASS(insn->code), op = BPF_OP(insn->code);
++		int target;
++
++		/* stack arguments (BPF_REG_PARAMS) are not translated */
++		if (!reg_ok(insn->dst_reg) || !reg_ok(insn->src_reg))
++			return -EOPNOTSUPP;
++		if (insn->code == (BPF_LD | BPF_IMM | BPF_DW)) {
++			i++;
++			continue;
++		}
++		if (cls != BPF_JMP && cls != BPF_JMP32)
++			continue;
++		if (op == BPF_CALL)
++			continue;
++		if (op != BPF_EXIT) {
++			target = i + 1 + (cls == BPF_JMP32 && op == BPF_JA ? insn->imm : insn->off);
++			if (target < 0 || target >= n)
++				return -EINVAL;
++			e->block_of[target] = 0;
++		}
++		if (i + 1 < n)
++			e->block_of[i + 1] = 0;
++	}
++	for (i = 0; i < n; i++)
++		if (e->block_of[i] == 0 || i == 0)
++			e->block_of[i] = nb++;
++		else
++			e->block_of[i] = -1;
++	e->nb = nb;
++	return 0;
++}
++
++static int emit_module(struct bw_emit *e, struct bpf_prog *prog, u32 slot, u32 gen)
++{
++	const struct bpf_insn *insns = prog->insnsi;
++	int n = prog->len, i, k = -1, err;
++	u32 code_sec, body;
++
++	/* header; type 0: (i64 i64 i64) -> i64 (f); type 1: (i64 x 5) -> i64 (helpers) */
++	b(e, 0x00); b(e, 0x61); b(e, 0x73); b(e, 0x6d); b(e, 0x01); b(e, 0x00); b(e, 0x00); b(e, 0x00);
++	b(e, 0x01); body = reserve(e);
++	uleb(e, 2);
++	b(e, 0x60); uleb(e, 3); b(e, W_i64_t); b(e, W_i64_t); b(e, W_i64_t); uleb(e, 1); b(e, W_i64_t);
++	b(e, 0x60); uleb(e, 5);
++	for (i = 0; i < 5; i++)
++		b(e, W_i64_t);
++	uleb(e, 1); b(e, W_i64_t);
++	patch(e, body);
++
++	/*
++	 * imports, as kwemu's (src/emu/jitcore.zig emitModule): env.memory,
++	 * memory64 or memory32, shared with the kernel's maximum when the
++	 * kernel's memory is shared; env.table, funcref, table64 unless the
++	 * kernel was lowered to 32 bits.
++	 */
++	b(e, 0x02); body = reserve(e);
++	uleb(e, 2);
++	uleb(e, 3); b(e, 'e'); b(e, 'n'); b(e, 'v');
++	uleb(e, 6); b(e, 'm'); b(e, 'e'); b(e, 'm'); b(e, 'o'); b(e, 'r'); b(e, 'y');
++	b(e, 0x02);
++	if (e->shared) {
++		b(e, e->mem32 ? 0x03 : 0x07); uleb(e, 0); uleb(e, e->mem32 ? 65536 : 262144);
++	} else {
++		b(e, e->mem32 ? 0x00 : 0x04); uleb(e, 0);
++	}
++	uleb(e, 3); b(e, 'e'); b(e, 'n'); b(e, 'v');
++	uleb(e, 5); b(e, 't'); b(e, 'a'); b(e, 'b'); b(e, 'l'); b(e, 'e');
++	b(e, 0x01); b(e, 0x70);
++	b(e, e->mem32 ? 0x00 : 0x04); uleb(e, 0);
++	patch(e, body);
++
++	/* one function of type 0, exported as "f" */
++	b(e, 0x03); uleb(e, 2); uleb(e, 1); uleb(e, 0);
++	b(e, 0x07); uleb(e, 5); uleb(e, 1); uleb(e, 1); b(e, 'f'); b(e, 0x00); uleb(e, 0);
++
++	b(e, 0x0a); code_sec = reserve(e);
++	uleb(e, 1);
++	body = reserve(e);
++	/* locals: R0..R9, AX, t0, t1 (i64); pc (i32) */
++	uleb(e, 2);
++	uleb(e, 13); b(e, W_i64_t);
++	uleb(e, 1); b(e, W_i32_t);
++
++	/* A module of an earlier program in this slot: hand back. */
++	if (e->mem32)
++		k32(e, (u32)(unsigned long)&bw_gen[slot]);
++	else
++		k64(e, (s64)(unsigned long)&bw_gen[slot]);
++	b(e, W_i32_load); memarg(e, 2);
++	k32(e, gen);
++	b(e, W_i32_ne);
++	b(e, W_if); b(e, W_void);
++	k64(e, BW_STALE);
++	b(e, W_return);
++	b(e, W_end);
++
++	get(e, L_CTX);
++	set(e, reg(BPF_REG_1));
++
++	/* loop { block^nb { br_table on pc } code of block 0 } ... */
++	b(e, W_loop); b(e, W_void);
++	for (i = 0; i < e->nb; i++) {
++		b(e, W_block); b(e, W_void);
++	}
++	get(e, L_PC);
++	b(e, W_br_table);
++	uleb(e, e->nb - 1);
++	for (i = 0; i < e->nb - 1; i++)
++		uleb(e, i);
++	uleb(e, e->nb - 1);	/* default: the last label (never taken) */
++
++	for (i = 0; i < n; i++) {
++		const struct bpf_insn *insn = &insns[i];
++
++		if (e->block_of[i] >= 0) {
++			k = e->block_of[i];
++			b(e, W_end);	/* close block k: its code follows */
++		}
++		switch (BPF_CLASS(insn->code)) {
++		case BPF_ALU:
++		case BPF_ALU64:
++			err = alu(e, insn);
++			break;
++		case BPF_LDX:
++			err = ldx(e, insn);
++			break;
++		case BPF_ST:
++			err = st(e, insn);
++			break;
++		case BPF_STX:
++			if (BPF_MODE(insn->code) == BPF_ATOMIC) {
++				err = atomic(e, insn);
++			} else if (BPF_MODE(insn->code) == BPF_MEM) {
++				u8 op;
++
++				err = store_op(insn, &op);
++				if (!err) {
++					addr(e, insn->dst_reg, insn->off);
++					get(e, reg(insn->src_reg));
++					b(e, op);
++					memarg(e, 0);
++				}
++			} else {
++				err = -EOPNOTSUPP;
++			}
++			break;
++		case BPF_LD:
++			if (insn->code != (BPF_LD | BPF_IMM | BPF_DW) ||
++			    insn->src_reg == BPF_PSEUDO_FUNC || i + 1 >= n) {
++				err = -EOPNOTSUPP;
++				break;
++			}
++			k64(e, (u64)(u32)insn->imm | ((u64)(u32)insn[1].imm << 32));
++			set(e, reg(insn->dst_reg));
++			i++;
++			err = 0;
++			break;
++		case BPF_JMP:
++		case BPF_JMP32:
++			err = jmp(e, insn, i, k);
++			break;
++		default:
++			err = -EOPNOTSUPP;
++		}
++		if (err)
++			return err;
++	}
++	b(e, W_end);		/* loop */
++	b(e, W_unreachable);	/* the verifier ends every path with exit */
++	b(e, W_end);		/* function */
++	patch(e, body);
++	patch(e, code_sec);
++	return e->overflow ? -E2BIG : 0;
++}
++
++static u32 bw_caps;
++
++struct bpf_prog *bpf_int_jit_compile(struct bpf_verifier_env *env, struct bpf_prog *prog)
++{
++	struct bw_emit e = {};
++	struct bw_prog *jd = NULL;
++	u32 gen = 0;
++	int slot = -1, err;
++
++	if (!prog->jit_requested || prog->aux->func_cnt || prog->aux->stack_depth > MAX_BPF_STACK)
++		return prog;
++	if (!bw_caps)
++		bw_caps = kw_host_jit_caps() | (1U << 31);
++	if ((bw_caps & (CAP_AVAILABLE | CAP_TABLE)) != (CAP_AVAILABLE | CAP_TABLE))
++		return prog;
++	e.mem32 = bw_caps & CAP_MEM32;
++	e.shared = bw_caps & CAP_SHARED;
++
++	e.block_of = kvmalloc_array(prog->len, sizeof(*e.block_of), GFP_KERNEL);
++	jd = kzalloc(sizeof(*jd), GFP_KERNEL);
++	if (!e.block_of || !jd)
++		goto out;
++	if (find_blocks(&e, prog->insnsi, prog->len))
++		goto out;
++	slot = bw_slot_get(&gen);
++	if (slot < 0) {
++		pr_warn_ratelimited("bpf_jit: all %d slots in use; interpreting %s\n",
++				    BW_SLOTS, prog->aux->name);
++		goto out;
++	}
++	for (e.cap = prog->len * 32 + e.nb * 8 + 512; ; e.cap *= 2) {
++		e.cap = min(e.cap, BW_MAX_MODULE);
++		e.buf = kvmalloc(e.cap, GFP_KERNEL);
++		if (!e.buf)
++			goto out;
++		e.pos = 0;
++		e.overflow = false;
++		err = emit_module(&e, prog, slot, gen);
++		if (err != -E2BIG || e.cap >= BW_MAX_MODULE)
++			break;
++		kvfree(e.buf);
++		e.buf = NULL;
++	}
++	if (err) {
++		if (err == -E2BIG)
++			pr_warn_ratelimited("bpf_jit: %s needs more than %u bytes; interpreting\n",
++					    prog->aux->name, BW_MAX_MODULE);
++		goto out;
++	}
++
++	jd->image = e.buf;
++	jd->len = e.pos;
++	jd->slot = slot;
++	jd->interp = prog->bpf_func;
++	/* Compile it now on this CPU: a module the host refuses is caught here. */
++	if (kw_host_jit_compile(jd->image, jd->len, (u32)(unsigned long)bw_slots[slot], 0)) {
++		pr_warn_ratelimited("bpf_jit: the host refused %s's module; interpreting\n",
++				    prog->aux->name);
++		goto out;
++	}
++	prog->aux->jit_data = jd;
++	prog->bpf_func = bw_entry(prog->aux->stack_depth);
++	prog->jited = 1;
++	prog->jited_len = jd->len;
++	kvfree(e.block_of);
++	return prog;
++
++out:
++	if (slot >= 0)
++		bw_slot_put(slot);
++	kvfree(e.buf);
++	kvfree(e.block_of);
++	kfree(jd);
++	return prog;
++}
++
++void bpf_jit_free(struct bpf_prog *prog)
++{
++	struct bw_prog *jd = prog->aux->jit_data;
++
++	if (prog->jited && jd) {
++		bw_slot_put(jd->slot);
++		kvfree(jd->image);
++		kfree(jd);
++		prog->aux->jit_data = NULL;
++	}
++	bpf_prog_unlock_free(prog);
++}
+diff --git a/kernel/bpf/fixups.c b/kernel/bpf/fixups.c
+index d6f83521f..af4bf76f9 100644
+--- a/kernel/bpf/fixups.c
++++ b/kernel/bpf/fixups.c
+@@ -12,6 +12,17 @@
+ #include <net/xdp.h>
+ #include "disasm.h"
+ 
++/*
++ * The map-op and branch-snapshot rewrites below turn a helper call into a
++ * direct call of a C function with its own prototype. On wasm a call through
++ * a pointer is checked against the callee's exact type, and a JIT only knows
++ * the helpers' uniform (u64 x 5) -> u64, so they stay helper calls there.
++ */
++static inline bool bpf_jit_calls_any_signature(void)
++{
++	return !IS_ENABLED(CONFIG_WASM);
++}
++
+ #define verbose(env, fmt, args...) bpf_verifier_log_write(env, fmt, ##args)
+ 
+ /*
+@@ -2070,6 +2081,7 @@ int bpf_do_misc_fixups(struct bpf_verifier_env *env)
+ 		 * only.
+ 		 */
+ 		if (prog->jit_requested && BITS_PER_LONG == 64 &&
++		    bpf_jit_calls_any_signature() &&
+ 		    (insn->imm == BPF_FUNC_map_lookup_elem ||
+ 		     insn->imm == BPF_FUNC_map_update_elem ||
+ 		     insn->imm == BPF_FUNC_map_delete_elem ||
+@@ -2350,6 +2362,7 @@ int bpf_do_misc_fixups(struct bpf_verifier_env *env)
+ 		/* Implement bpf_get_branch_snapshot inline. */
+ 		if (IS_ENABLED(CONFIG_PERF_EVENTS) &&
+ 		    prog->jit_requested && BITS_PER_LONG == 64 &&
++		    bpf_jit_calls_any_signature() &&
+ 		    insn->imm == BPF_FUNC_get_branch_snapshot) {
+ 			/* We are dealing with the following func protos:
+ 			 * u64 bpf_get_branch_snapshot(void *buf, u32 size, u64 flags);

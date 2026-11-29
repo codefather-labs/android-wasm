@@ -43,6 +43,26 @@ with open(p, "r+") as f:
 	echo "overlay: $file: removed /$re/"
 done
 
+# The overlay: add the listed lines that are not there yet (in place).
+grep -v '^#' "$here/overlay/redroid/add-lines" | grep -v '^$' |
+while IFS="$(printf '\t')" read -r file line; do
+	f="$root/$file"
+	if ! sudo test -f "$f"; then
+		echo "overlay: $file does not exist (redroid changed?)" >&2
+		exit 1
+	fi
+	if sudo grep -Fxq -- "$line" "$f"; then
+		echo "overlay: $file: already has '$line'"
+		continue
+	fi
+	sudo python3 -I -c 'import sys
+p, line = sys.argv[1], sys.argv[2]
+with open(p, "r+") as f:
+    text = f.read()
+    f.write(("" if text.endswith("\n") or not text else "\n") + line + "\n")' "$f" "$line"
+	echo "overlay: $file: added '$line'"
+done
+
 rm -f "$out"
 sudo mke2fs -q -t ext4 -L kwandroid -d "$root" -E root_owner=0:0 "$out" 4G
 sudo chown "$(id -u):$(id -g)" "$out"

@@ -1,0 +1,11 @@
+# Lines added to a redroid root file system before it becomes the guest's disk
+# (scripts/build-android-image.sh). One edit per line:
+#   FILE<TAB>LINE
+# A line already present is left alone; a missing FILE stops the build.
+#
+# Android scales its framework timeouts, the system_server Watchdog's 60 s
+# among them, by ro.hw_timeout_multiplier (Build.HW_TIMEOUT_MULTIPLIER). Under
+# emulation the system server is many times slower than on a phone, and with
+# the default of 1 the Watchdog kills it in the middle of the first boot.
+# (journal#75, journal#76)
+vendor/build.prop	ro.hw_timeout_multiplier=5

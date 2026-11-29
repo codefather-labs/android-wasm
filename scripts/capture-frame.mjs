@@ -7,8 +7,9 @@
 // memory. The console is asked for sys.boot_completed every 20 s; once it is 1
 // the script waits SETTLE seconds for the home screen and saves the frame.
 // Without boot_completed it saves the most detailed frame seen by SECONDS.
-// UNKERNEL points at the unkernel checkout (default ~/Documents/projects/unkernel).
-import { writeFileSync } from "node:fs";
+// UNKERNEL points at the unkernel checkout (default ~/Documents/projects/unkernel);
+// CONSOLE_LOG=FILE keeps the whole console in FILE.
+import { appendFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { crc32, deflateSync } from "node:zlib";
@@ -81,6 +82,8 @@ const cmdline = "console=hvc0 root=/dev/wda rw init=/init -- " +
 	"androidboot.redroid_gpu_mode=guest androidboot.selinux=permissive androidboot.console=hvc0 " +
 	`androidboot.redroid_dpi=${Number(dpiArg)}`;
 let console_ = "";
+// CONSOLE_LOG=FILE: also keep the whole console (kernel log, init, shell).
+const consoleLog = process.env.CONSOLE_LOG;
 const vm = await createKernel({
 	worker: true,
 	cpus: Number(process.env.CPUS ?? 2), // guest CPUs (env CPUS)
@@ -90,7 +93,11 @@ const vm = await createKernel({
 	// A worker takes disk specs, not BlockDevice objects (js/core/devices.ts).
 	disks: [{ kind: "file", path: path.resolve(image), snapshot: true }],
 	display: { width, height },
-	onOutput: (b) => { console_ = (console_ + Buffer.from(b).toString("latin1")).slice(-4096); },
+	onOutput: (b) => {
+		const text = Buffer.from(b).toString("latin1");
+		console_ = (console_ + text).slice(-4096);
+		if (consoleLog) appendFileSync(consoleLog, text);
+	},
 });
 
 const start = Date.now();

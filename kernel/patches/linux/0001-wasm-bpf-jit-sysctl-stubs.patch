@@ -1,0 +1,49 @@
+diff --git a/net/core/sysctl_net_core.c b/net/core/sysctl_net_core.c
+index eb35da355..b10be8c15 100644
+--- a/net/core/sysctl_net_core.c
++++ b/net/core/sysctl_net_core.c
+@@ -427,6 +427,18 @@ proc_dolongvec_minmax_bpf_restricted(const struct ctl_table *table, int write,
+ }
+ #endif
+ 
++#if !defined(CONFIG_BPF_JIT) && defined(CONFIG_WASM) && defined(CONFIG_BPF_SYSCALL)
++/*
++ * android-wasm: wasm has no eBPF JIT (no HAVE_EBPF_JIT), so BPF_JIT and its
++ * sysctls do not exist. Android's NetBpfLoad nevertheless writes
++ * bpf_jit_enable and bpf_jit_kallsyms and refuses to continue if it cannot.
++ * These stubs accept the writes and do nothing: eBPF programs always run on
++ * the interpreter. Remove once wasm has an eBPF JIT.
++ */
++static int bpf_jit_enable_stub;
++static int bpf_jit_kallsyms_stub;
++#endif
++
+ static struct ctl_table net_core_table[] = {
+ 	{
+ 		.procname	= "mem_pcpu_rsv",
+@@ -525,6 +537,25 @@ static struct ctl_table net_core_table[] = {
+ 		.extra1		= SYSCTL_LONG_ONE,
+ 		.extra2		= &bpf_jit_limit_max,
+ 	},
++#elif defined(CONFIG_WASM) && defined(CONFIG_BPF_SYSCALL)
++	{
++		.procname	= "bpf_jit_enable",
++		.data		= &bpf_jit_enable_stub,
++		.maxlen		= sizeof(int),
++		.mode		= 0644,
++		.proc_handler	= proc_dointvec_minmax,
++		.extra1		= SYSCTL_ZERO,
++		.extra2		= SYSCTL_TWO,
++	},
++	{
++		.procname	= "bpf_jit_kallsyms",
++		.data		= &bpf_jit_kallsyms_stub,
++		.maxlen		= sizeof(int),
++		.mode		= 0600,
++		.proc_handler	= proc_dointvec_minmax,
++		.extra1		= SYSCTL_ZERO,
++		.extra2		= SYSCTL_ONE,
++	},
+ #endif
+ 	{
+ 		.procname	= "netdev_tstamp_prequeue",

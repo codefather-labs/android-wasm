@@ -5,3 +5,4 @@
 .harness/proofs/*.log
 tests/binder/binder_ping
 tests/tbi/tbi_test
+tests/bpf/bpf_smoke

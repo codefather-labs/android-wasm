@@ -18,7 +18,7 @@ Every preset is validated against [`schema.json`](schema.json), whether it comes
 | `hardware`, `display` size, `build` | at boot | guest RAM and CPUs, the framebuffer size, the `ro.*` properties. A change needs a cold boot or a snapshot made for this preset. |
 | `locale`, `battery`, `location`, `network`, a `display` density override | live | Android's own `settings`, `cmd` and `dumpsys` commands through the control API. |
 
-The emulator renders at `render_scale` of the panel's own size, because it runs on the CPU only.
+The emulator renders at `render_scale` of the panel's own size. The framebuffer is one contiguous allocation, so the Android kernel allows up to 32 MiB in one piece (enough for 1440×3120 at 32 bpp); a larger panel would need a higher limit. Rendering is CPU-only, so a smaller scale is faster.
 
 ## Adding a device
 

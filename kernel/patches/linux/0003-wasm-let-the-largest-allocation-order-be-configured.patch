@@ -1,0 +1,21 @@
+diff --git a/arch/wasm/Kconfig b/arch/wasm/Kconfig
+index ec1eda88f..5582896ac 100644
+--- a/arch/wasm/Kconfig
++++ b/arch/wasm/Kconfig
+@@ -116,4 +116,16 @@ config PGTABLE_LEVELS
+ 	int
+ 	default 4
+ 
++config ARCH_FORCE_MAX_ORDER
++	int "Order of the largest physically contiguous allocation"
++	range 10 13
++	default "10"
++	help
++	  The page allocator hands out at most 2^order pages in one
++	  physically contiguous block. 10 (4 MiB with 4 KiB pages) is the
++	  kernel's default. A larger order lets kwfb hold a bigger
++	  framebuffer, which is one contiguous allocation: 13 (32 MiB) fits
++	  a 1440x3120 display at 32 bits per pixel. Pageblocks keep their
++	  own limit, PAGE_BLOCK_MAX_ORDER.
++
+ endmenu

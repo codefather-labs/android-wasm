@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Boot an Android image on the unkernel kernel and save what Android draws as
 // a PNG (journal#77, journal#79):
-//   node scripts/capture-frame.mjs IMAGE.ext4 OUT.png [SECONDS] [WxH]
+//   node scripts/capture-frame.mjs IMAGE.ext4 OUT.png [SECONDS] [WxH] [DPI]
 // The frame comes from the host side (vm.readFrame()), the same path the
 // browser page uses, so the guest needs no help. Writes to the image stay in
 // memory. The console is asked for sys.boot_completed every 20 s; once it is 1
@@ -13,9 +13,9 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 
-const [image, out, secsArg = "900", sizeArg = "720x1560"] = process.argv.slice(2);
+const [image, out, secsArg = "1500", sizeArg = "1440x3120", dpiArg = "600"] = process.argv.slice(2);
 if (!image || !out) {
-	console.error("usage: capture-frame.mjs IMAGE.ext4 OUT.png [SECONDS] [WxH]");
+	console.error("usage: capture-frame.mjs IMAGE.ext4 OUT.png [SECONDS] [WxH] [DPI]");
 	process.exit(2);
 }
 const SECONDS = Number(secsArg);
@@ -69,12 +69,21 @@ if (process.argv.includes("--selftest")) {
 	process.exit(0);
 }
 
-const cmdline = "console=hvc0 root=/dev/wda rw init=/init androidboot.hardware=redroid " +
-	"androidboot.redroid_gpu_mode=guest androidboot.selinux=permissive androidboot.console=hvc0";
+// The androidboot.* parameters go after "--": the kernel hands those words to
+// init as its arguments, which is where redroid's init (built for containers,
+// where /proc/cmdline is the host's) reads them. Before "--" they never reached
+// ro.boot.* (journal#90).
+// androidboot.hardware is left out on purpose: as ro.hardware=redroid it makes
+// the composer load hwcomposer.redroid.so, redroid's container display, which
+// never draws to /dev/graphics/fb0; without it the framebuffer HAL draws there
+// (journal#91).
+const cmdline = "console=hvc0 root=/dev/wda rw init=/init -- " +
+	"androidboot.redroid_gpu_mode=guest androidboot.selinux=permissive androidboot.console=hvc0 " +
+	`androidboot.redroid_dpi=${Number(dpiArg)}`;
 let console_ = "";
 const vm = await createKernel({
 	worker: true,
-	cpus: 2,
+	cpus: Number(process.env.CPUS ?? 2), // guest CPUs (env CPUS)
 	memoryMiB: 3072,
 	initrd: null,
 	cmdline,
@@ -104,6 +113,12 @@ for (;;) {
 		if (/(^|\n)1\r?\n/.test(console_)) {
 			bootedAt = elapsed();
 			console.log(`[capture] sys.boot_completed=1 at ${bootedAt} s`);
+			// What Android itself reports for the screen.
+			console_ = "";
+			await vm.write("wm size; wm density\n");
+			await new Promise((r) => setTimeout(r, 8000));
+			for (const m of console_.matchAll(/Physical (size|density): (\S+)/g))
+				console.log(`[capture] wm ${m[1]}: ${m[2]}`);
 		}
 	}
 	if (bootedAt !== null && elapsed() - bootedAt >= SETTLE) break;
@@ -112,11 +127,51 @@ for (;;) {
 		break;
 	}
 }
-if (!best) {
-	console.error("[capture] no frame at all");
-	process.exit(1);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// A console command; its output (what the console printed meanwhile).
+async function sh(cmd, waitMs) {
+	console_ = "";
+	await vm.write(cmd + "\n");
+	await sleep(waitMs);
+	return console_;
 }
-writeFileSync(out, png(best));
-console.log(`[capture] ${out}: ${best.width}x${best.height}, ~${bestDetail} colours in the sample, boot_completed ${bootedAt ?? "no"}`);
+async function save(file, label) {
+	const f = await vm.readFrame();
+	if (!f) return console.log(`[capture] ${label}: no frame`);
+	const copy = { width: f.width, height: f.height, data: new Uint8ClampedArray(f.data) };
+	writeFileSync(file, png(copy));
+	console.log(`[capture] ${label} ${file}: ${copy.width}x${copy.height}, ~${detail(copy)} colours in the sample`);
+}
+
+if (bootedAt === null) {
+	if (!best) {
+		console.error("[capture] no frame at all");
+		process.exit(1);
+	}
+	writeFileSync(out, png(best));
+	console.log(`[capture] ${out}: ${best.width}x${best.height}, ~${bestDetail} colours in the sample, boot_completed no`);
+	vm.stop();
+	process.exit(0);
+}
+
+// The home screen: press HOME until the launcher is the resumed activity, let
+// it draw its icons, save; then swipe up for the app list and save that too.
+let launcher = null;
+for (let i = 0; i < 40 && !launcher; i++) {
+	await sh("input keyevent KEYCODE_HOME", 3000);
+	const o = await sh("dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'", 10000);
+	const m = o.match(/ActivityRecord\{\S+ \S+ ([\w.]+)\/([\w.$]+)/);
+	// The real launcher, not Settings' FallbackHome ("Phone is starting"),
+	// which holds the home slot until the launcher is ready.
+	if (m && !/FallbackHome/.test(m[2]) && /launcher|quickstep|home/i.test(m[1] + m[2])) launcher = `${m[1]}/${m[2]}`;
+	else await sleep(15000);
+}
+console.log(`[capture] resumed activity: ${launcher ?? "no launcher after 40 tries"} at ${elapsed()} s`);
+await sleep(SETTLE * 1000);
+await save(out, "home");
+const drawer = out.replace(/\.png$/, "") + "-apps.png";
+await sh(`input swipe ${width >> 1} ${Math.round(height * 0.9)} ${width >> 1} ${Math.round(height * 0.3)} 400`, 3000);
+await sleep(SETTLE * 1000);
+await save(drawer, "apps");
 vm.stop();
 process.exit(0);

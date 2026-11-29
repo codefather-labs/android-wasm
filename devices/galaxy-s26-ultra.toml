@@ -22,7 +22,7 @@ platform = "canoe"
 width = 1440             # the panel's own pixels (wm size)
 height = 3120
 density = 600            # wm density
-render_scale = 0.5       # rendered at 720x1560, density 300 (CPU only)
+render_scale = 1.0       # native: the user chose fidelity over speed (journal#85)
 
 [build]                  # ro.product.*, ro.build.fingerprint at boot
 manufacturer = "samsung"

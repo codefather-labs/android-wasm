@@ -1,0 +1,155 @@
+diff --git a/kernel/bpf/ringbuf.c b/kernel/bpf/ringbuf.c
+index 3f1013d80..1f21d3c34 100644
+--- a/kernel/bpf/ringbuf.c
++++ b/kernel/bpf/ringbuf.c
+@@ -124,6 +124,35 @@ static struct bpf_ringbuf *bpf_ringbuf_area_alloc(size_t data_sz, int numa_node)
+ 	if (!pages)
+ 		return NULL;
+ 
++	if (IS_ENABLED(CONFIG_VMALLOC_FLAT)) {
++		/*
++		 * Flat kernel memory (VMALLOC_FLAT) cannot vmap() scattered
++		 * pages, let alone map the data pages twice. Allocate meta and
++		 * data pages as one physically contiguous run instead: the
++		 * kernel never touches a record across the end of the data
++		 * area (see __bpf_ringbuf_reserve), and user space still gets
++		 * the double mapping, built from pages[] in ringbuf_remap().
++		 * alloc_pages_exact() splits the run, so the pages are freed
++		 * one by one as usual.
++		 */
++		void *area = alloc_pages_exact((size_t)nr_pages << PAGE_SHIFT, flags);
++
++		if (!area) {
++			bpf_map_area_free(pages);
++			return NULL;
++		}
++		for (i = 0; i < nr_pages; i++) {
++			pages[i] = virt_to_page(area + ((size_t)i << PAGE_SHIFT));
++			if (i >= nr_meta_pages)
++				pages[nr_data_pages + i] = pages[i];
++		}
++		rb = area;
++		kmemleak_not_leak(pages);
++		rb->pages = pages;
++		rb->nr_pages = nr_pages;
++		return rb;
++	}
++
+ 	for (i = 0; i < nr_pages; i++) {
+ 		page = alloc_pages_node(numa_node, flags, 0);
+ 		if (!page) {
+@@ -210,6 +239,15 @@ static struct bpf_map *ringbuf_map_alloc(union bpf_attr *attr)
+ 	    !PAGE_ALIGNED(attr->max_entries))
+ 		return ERR_PTR(-EINVAL);
+ 
++	/*
++	 * A user ring buffer is read by the kernel, and its records may wrap
++	 * around the end of the data area: that needs the double mapping,
++	 * which flat kernel memory does not have.
++	 */
++	if (IS_ENABLED(CONFIG_VMALLOC_FLAT) &&
++	    attr->map_type == BPF_MAP_TYPE_USER_RINGBUF)
++		return ERR_PTR(-EOPNOTSUPP);
++
+ 	rb_map = bpf_map_area_alloc(sizeof(*rb_map), NUMA_NO_NODE);
+ 	if (!rb_map)
+ 		return ERR_PTR(-ENOMEM);
+@@ -272,6 +310,33 @@ static int ringbuf_map_get_next_key(struct bpf_map *map, void *key,
+ 	return -ENOTSUPP;
+ }
+ 
++/*
++ * Map the ring buffer into user space. With VMALLOC_FLAT the kernel area holds
++ * the data pages once, so walk pages[], which lists them twice.
++ */
++static int ringbuf_remap(struct vm_area_struct *vma, struct bpf_ringbuf *rb,
++			 unsigned long pgoff)
++{
++	unsigned long total, n, i;
++	int err;
++
++	if (!IS_ENABLED(CONFIG_VMALLOC_FLAT))
++		return remap_vmalloc_range(vma, rb, pgoff);
++
++	total = rb->nr_pages + (rb->nr_pages - RINGBUF_NR_META_PAGES);
++	n = vma_pages(vma);
++	if (pgoff > total || n > total - pgoff)
++		return -EINVAL;
++	for (i = 0; i < n; i++) {
++		err = vm_insert_page(vma, vma->vm_start + (i << PAGE_SHIFT),
++				     rb->pages[pgoff + i]);
++		if (err)
++			return err;
++	}
++	vm_flags_set(vma, VM_DONTEXPAND | VM_DONTDUMP);
++	return 0;
++}
++
+ static int ringbuf_map_mmap_kern(struct bpf_map *map, struct vm_area_struct *vma)
+ {
+ 	struct bpf_ringbuf_map *rb_map;
+@@ -284,8 +349,7 @@ static int ringbuf_map_mmap_kern(struct bpf_map *map, struct vm_area_struct *vma
+ 			return -EPERM;
+ 	}
+ 	/* remap_vmalloc_range() checks size and offset constraints */
+-	return remap_vmalloc_range(vma, rb_map->rb,
+-				   vma->vm_pgoff + RINGBUF_PGOFF);
++	return ringbuf_remap(vma, rb_map->rb, vma->vm_pgoff + RINGBUF_PGOFF);
+ }
+ 
+ static int ringbuf_map_mmap_user(struct bpf_map *map, struct vm_area_struct *vma)
+@@ -303,7 +367,7 @@ static int ringbuf_map_mmap_user(struct bpf_map *map, struct vm_area_struct *vma
+ 			return -EPERM;
+ 	}
+ 	/* remap_vmalloc_range() checks size and offset constraints */
+-	return remap_vmalloc_range(vma, rb_map->rb, vma->vm_pgoff + RINGBUF_PGOFF);
++	return ringbuf_remap(vma, rb_map->rb, vma->vm_pgoff + RINGBUF_PGOFF);
+ }
+ 
+ /*
+@@ -464,7 +528,7 @@ static void *__bpf_ringbuf_reserve(struct bpf_ringbuf *rb, u64 size)
+ {
+ 	unsigned long cons_pos, prod_pos, new_prod_pos, pend_pos, over_pos, flags;
+ 	struct bpf_ringbuf_hdr *hdr;
+-	u32 len, pg_off, hdr_len;
++	u32 len, pg_off, hdr_len, pad = 0;
+ 
+ 	if (unlikely(size > RINGBUF_MAX_RECORD_SZ))
+ 		return NULL;
+@@ -491,6 +555,22 @@ static void *__bpf_ringbuf_reserve(struct bpf_ringbuf *rb, u64 size)
+ 	}
+ 	rb->pending_pos = pend_pos;
+ 
++	/*
++	 * Without the double mapping (VMALLOC_FLAT) a record must not cross the
++	 * end of the data area: fill the rest of it with a discarded record and
++	 * start the new one at offset 0. Records are 8-byte aligned and the area
++	 * is page-sized, so a non-empty tail always holds a header. Consumers
++	 * skip discarded records.
++	 */
++	if (IS_ENABLED(CONFIG_VMALLOC_FLAT)) {
++		u32 off = prod_pos & rb->mask;
++
++		if (off + len > ringbuf_total_data_sz(rb)) {
++			pad = ringbuf_total_data_sz(rb) - off;
++			new_prod_pos = prod_pos + pad + len;
++		}
++	}
++
+ 	if (!bpf_ringbuf_has_space(rb, new_prod_pos, cons_pos, pend_pos)) {
+ 		raw_res_spin_unlock_irqrestore(&rb->spinlock, flags);
+ 		return NULL;
+@@ -524,6 +604,13 @@ static void *__bpf_ringbuf_reserve(struct bpf_ringbuf *rb, u64 size)
+ 		WRITE_ONCE(rb->overwrite_pos, over_pos);
+ 	}
+ 
++	if (pad) {
++		hdr = (void *)rb->data + (prod_pos & rb->mask);
++		hdr->pg_off = bpf_ringbuf_rec_pg_off(rb, hdr);
++		hdr->len = (pad - BPF_RINGBUF_HDR_SZ) | BPF_RINGBUF_DISCARD_BIT;
++		prod_pos += pad;
++	}
++
+ 	hdr = (void *)rb->data + (prod_pos & rb->mask);
+ 	pg_off = bpf_ringbuf_rec_pg_off(rb, hdr);
+ 	hdr->len = size | BPF_RINGBUF_BUSY_BIT;

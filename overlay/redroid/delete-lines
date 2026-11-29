@@ -1,0 +1,12 @@
+# Lines removed from a redroid root file system before it becomes the guest's
+# disk (scripts/build-android-image.sh). One edit per line:
+#   FILE<TAB>EXTENDED-REGEX
+# Every regex must match at least one line, or the build stops: an edit that
+# no longer applies means redroid changed and the overlay must be revisited.
+#
+# redroid runs in a container, where the host provides /dev, so it turns off
+# ueventd's coldboot. unkernel is a real kernel: without coldboot, devices
+# created before ueventd starts (the framebuffer among them) keep devtmpfs's
+# root 0600 mode instead of the ueventd.rc rules. (journal#61, journal#63)
+vendor/build.prop	^# disable ueventd cold-boot for performance$
+vendor/build.prop	^ro\.cold_boot_done=true$

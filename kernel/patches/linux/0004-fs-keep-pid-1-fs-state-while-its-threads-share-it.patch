@@ -1,0 +1,37 @@
+diff --git a/fs/fs_struct.c b/fs/fs_struct.c
+index 34699f3b6..c6492a4aa 100644
+--- a/fs/fs_struct.c
++++ b/fs/fs_struct.c
+@@ -185,6 +185,8 @@ EXPORT_SYMBOL_GPL(unshare_fs_struct);
+  */
+ static inline void validate_fs_switch(struct fs_struct *old_fs)
+ {
++	int users;
++
+ 	might_sleep();
+ 
+ 	if (likely(current->pid != 1))
+@@ -192,6 +194,23 @@ static inline void validate_fs_switch(struct fs_struct *old_fs)
+ 	/* @old_fs may be dangling but for comparison it's fine */
+ 	if (old_fs != userspace_init_fs)
+ 		return;
++	/*
++	 * Not stale while other tasks still use it: a multithreaded PID 1
++	 * whose main thread unshares (Android's init calls
++	 * unshare(CLONE_NEWNS) with its property-service threads running,
++	 * all created with CLONE_FS) leaves this state live for its other
++	 * threads. Pointing it at nullfs would take their / and /dev away.
++	 * One user left is the global reference: then nothing but kthreads
++	 * would follow it, and the revert below applies.
++	 */
++	read_seqlock_excl(&old_fs->seq);
++	users = old_fs->users;
++	read_sequnlock_excl(&old_fs->seq);
++	if (users > 1) {
++		pr_info("VFS: Pid 1 stopped sharing filesystem state, %d other users keep it\n",
++			users - 1);
++		return;
++	}
+ 	pr_warn("VFS: Pid 1 stopped sharing filesystem state\n");
+ 	set_fs_root(userspace_init_fs, &init_fs.root);
+ 	set_fs_pwd(userspace_init_fs, &init_fs.root);

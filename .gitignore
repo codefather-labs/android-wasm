@@ -4,3 +4,4 @@
 *.img
 .harness/proofs/*.log
 tests/binder/binder_ping
+tests/tbi/tbi_test

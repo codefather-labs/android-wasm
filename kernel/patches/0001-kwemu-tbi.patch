@@ -1,0 +1,119 @@
+diff --git a/src/a64/excl.zig b/src/a64/excl.zig
+index a717da2..d5b461d 100644
+--- a/src/a64/excl.zig
++++ b/src/a64/excl.zig
+@@ -176,8 +176,13 @@ pub fn storeRelease(s: c.St, size: u2, n: u32, t: u32) c.Error!c.Exit {
+ 
+ // ---- the monitor ----------------------------------------------------------------
+ 
++// TBI: the reservation is on the untagged granule, so the tag byte is cleared
++// here too (the host access through readPtr/rmwPtr is already masked). A masked
++// address is <= 0x00ff_ffff_ffff_ffff and so never collides with no_resv.
++const tbi_mask: u64 = 0x00ff_ffff_ffff_ffff;
++
+ inline fn open(s: c.St, va: u64, bytes: u32, v1: u64, v2: u64) void {
+-    s.h.resv = va;
++    s.h.resv = va & tbi_mask;
+     s.h.resv_val = v1;
+     const p = s.priv();
+     p.excl_size = bytes;
+@@ -186,7 +191,7 @@ inline fn open(s: c.St, va: u64, bytes: u32, v1: u64, v2: u64) void {
+ 
+ /// Whether the monitor is open on exactly [va, va + bytes).
+ inline fn holds(s: c.St, va: u64, bytes: u32) bool {
+-    return s.h.resv == va and s.priv().excl_size == bytes;
++    return s.h.resv == (va & tbi_mask) and s.priv().excl_size == bytes;
+ }
+ 
+ inline fn close(s: c.St) void {
+diff --git a/src/emu/jitcore.zig b/src/emu/jitcore.zig
+index 057e18a..c479e6d 100644
+--- a/src/emu/jitcore.zig
++++ b/src/emu/jitcore.zig
+@@ -1129,6 +1129,14 @@ pub fn Jit(comptime I: type) type {
+             /// (same test as Cpu.load/storeChk: tag == vpn of the last byte).
+             /// `tlb_off`: tlb_r_off or tlb_w_off.
+             pub fn tlbCheck(e: *Emit, k: usize, pc: u64, tlb_off: u64, size: u64) void {
++                // arm64 top-byte-ignore: clear the tag byte (bits 56-63) of the
++                // data address once, so the TLB index, the page-number compare
++                // and the final host address all use the untagged address. The
++                // guest register keeps its tag (not written back from l_va).
++                e.get(I.l_va);
++                e.k64(0x00ff_ffff_ffff_ffff);
++                e.op(W.i64_and);
++                e.set(I.l_va);
+                 e.get(l_cpu);
+                 e.get(I.l_va);
+                 e.k64(8);
+diff --git a/src/emu/kwemu.zig b/src/emu/kwemu.zig
+index 5b361d5..216c276 100644
+--- a/src/emu/kwemu.zig
++++ b/src/emu/kwemu.zig
+@@ -35,6 +35,13 @@ pub const Event = extern struct {
+ const page_shift = 12;
+ const page_size: u64 = 1 << page_shift;
+ const page_mask: u64 = page_size - 1;
++
++// arm64 top-byte-ignore (TBI): the CPU ignores bits 56-63 of a data address.
++// Android's bionic tags heap pointers there, so every data access masks them
++// off (instruction fetch does not; a tagged PC never occurs). A valid tagged
++// pointer has bits 48-55 == 0, so the `va >> 48` range fault still fires for a
++// genuinely out-of-range address after masking. See the android-wasm journal.
++const tbi_mask: u64 = 0x00ff_ffff_ffff_ffff;
+ /// Exec TLB sets.
+ const tlb_bits = 8;
+ const tlb_n = 1 << tlb_bits;
+@@ -758,7 +765,8 @@ pub const Cpu = extern struct {
+ 
+     // ---- memory interface used by the ISA's instructions ----------------------
+ 
+-    pub inline fn load(self: *Cpu, comptime T: type, va: u64) core.Error!T {
++    pub inline fn load(self: *Cpu, comptime T: type, va0: u64) core.Error!T {
++        const va = va0 & tbi_mask; // TBI: ignore the tag byte on data access
+         const e = &self.priv.tlb_r[@intCast((va >> page_shift) & (dtlb_n - 1))];
+         if (e.tag == (va +% (@sizeOf(T) - 1)) >> page_shift) return hostLoad(T, va +% e.add);
+         return self.loadSlow(T, va);
+@@ -776,7 +784,8 @@ pub const Cpu = extern struct {
+     }
+ 
+     /// Returns true if the store hit decoded code (the block must end).
+-    pub inline fn storeChk(self: *Cpu, comptime T: type, va: u64, v: T) core.Error!bool {
++    pub inline fn storeChk(self: *Cpu, comptime T: type, va0: u64, v: T) core.Error!bool {
++        const va = va0 & tbi_mask; // TBI: ignore the tag byte on data access
+         const e = &self.priv.tlb_w[@intCast((va >> page_shift) & (dtlb_n - 1))];
+         if (e.tag == (va +% (@sizeOf(T) - 1)) >> page_shift) {
+             hostStore(T, va +% e.add, v);
+@@ -813,12 +822,14 @@ pub const Cpu = extern struct {
+ 
+     /// For an atomic load (a load-exclusive when CPUs share the memory):
+     /// read permission, in-page.
+-    pub inline fn readPtr(self: *Cpu, comptime T: type, va: u64) core.Error!*allowzero align(1) T {
++    pub inline fn readPtr(self: *Cpu, comptime T: type, va0: u64) core.Error!*allowzero align(1) T {
++        const va = va0 & tbi_mask; // TBI: ignore the tag byte on data access
+         return @ptrFromInt(@as(usize, @intCast(try self.readHost(va))));
+     }
+ 
+     /// In-page read-modify-write (aligned atomics). W implies R in a valid PTE.
+-    pub inline fn rmwPtr(self: *Cpu, comptime T: type, va: u64) core.Error!*allowzero align(1) T {
++    pub inline fn rmwPtr(self: *Cpu, comptime T: type, va0: u64) core.Error!*allowzero align(1) T {
++        const va = va0 & tbi_mask; // TBI: ignore the tag byte on data access
+         return @ptrFromInt(@as(usize, @intCast(try self.writeHost(va, @sizeOf(T)))));
+     }
+ 
+@@ -827,11 +838,13 @@ pub const Cpu = extern struct {
+     /// store into decoded code). Instructions with several accesses (A64
+     /// pairs, structures) probe every page before their first store.
+     pub fn probe(self: *Cpu, va: u64, access: core.Access) core.Error!void {
++        // TBI: data probes ignore the tag byte; an exec probe (PC) does not.
++        const dva = va & tbi_mask;
+         switch (access) {
+-            .read => _ = try self.readHost(va),
++            .read => _ = try self.readHost(dva),
+             .write => {
+-                const vpn = va >> page_shift;
+-                if (self.priv.tlb_w[@intCast(vpn & (dtlb_n - 1))].tag & ~code_flag != vpn) _ = try self.translate(va, .write);
++                const vpn = dva >> page_shift;
++                if (self.priv.tlb_w[@intCast(vpn & (dtlb_n - 1))].tag & ~code_flag != vpn) _ = try self.translate(dva, .write);
+             },
+             .exec => _ = try self.execHost(va),
+         }

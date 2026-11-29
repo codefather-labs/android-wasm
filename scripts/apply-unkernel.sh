@@ -2,11 +2,29 @@
 # Apply android-wasm's kernel changes to an unkernel checkout:
 #   scripts/apply-unkernel.sh /path/to/unkernel
 # Then build with UNKERNEL_ANDROID=1 ./setup.sh (or kernel/build.sh): the
-# kernel gets kernel/kw_android.config as a third config fragment.
+# kernel gets kernel/kw_android.config as a third config fragment, and the
+# kwemu top-byte-ignore patch (kernel/patches/*.patch) is applied to the
+# emulator source. Idempotent: re-running it is a no-op on an applied tree.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
 unk="$(cd "${1:?usage: $0 /path/to/unkernel}" && pwd)"
 build="$unk/kernel/build.sh"
+
+# kwemu TBI patch: needed for Android (bionic tagged pointers). Apply each
+# patch only if it is not already in (git apply --reverse --check succeeds
+# when applied), so the script stays idempotent.
+for p in "$here"/kernel/patches/*.patch; do
+	[ -e "$p" ] || continue
+	if git -C "$unk" apply --reverse --check "$p" 2>/dev/null; then
+		continue # already applied
+	fi
+	git -C "$unk" apply --check "$p" || {
+		echo "patch does not apply cleanly (unkernel moved?): $p" >&2
+		exit 1
+	}
+	git -C "$unk" apply "$p"
+	echo "applied patch $(basename "$p")"
+done
 
 # Copy only on a change: the new mtime is what makes build.sh reconfigure.
 cmp -s "$here/kernel/kw_android.config" "$unk/kernel/kw_android.config" ||

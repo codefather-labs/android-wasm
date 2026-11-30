@@ -24,6 +24,10 @@ const one = (s) => s.trim().replace(/\s*\n\s*/g, " | ");
 const a = await bootAndroid({ image });
 try {
 	await a.waitBoot();
+	// A boot-time Log.wtf whose stack rotates out of logcat by the end of the
+	// run (journal#182): read it right after the boot.
+	console.log(`[apps] wtf stack "invalid display: 0" (after boot):\n` +
+		await a.sh0("logcat -d -b main -b system | grep -m1 -B2 -A16 'invalid display: 0'"));
 	await a.sh("input keyevent KEYCODE_HOME");
 	await a.waitEvent((e) => e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed com.android.launcher3"),
 		{ what: "launcher Displayed" });
@@ -51,6 +55,27 @@ try {
 			await a.frame(path.join(outDir, `b3-${pkg}.png`));
 			const top = await a.sh0("dumpsys activity activities | grep -m1 topResumedActivity");
 			step(`${pkg}: resumed on top`, top.includes(pkg), one(top));
+			// The app's own native libraries mapped in its process: proof that
+			// kwemu loaded (and so ran the init code of) its arm64 .so files.
+			// Extracted libraries show as /data/app/.../lib/arm64/*.so; ones
+			// stored uncompressed in the APK are mapped straight from base.apk,
+			// and only native code maps it executable (r-xp).
+			const libs = async () => (await a.sh0(`p=$(pidof ${pkg}); [ -n "$p" ] && { grep -oE '/data/app/[^ ]*\\.so$' /proc/$p/maps | sed 's|.*/||' | sort -u; ` +
+				`n=$(grep -E ' r-xp .*/data/app/.*/base\\.apk$' /proc/$p/maps | wc -l); [ "$n" -gt 0 ] && echo "base.apk:r-xp*$n"; } | tr '\\n' ' '`)).trim();
+			let so = await libs();
+			// Binary Eye loads its barcode decoder (libzxingcpp_android.so) for
+			// scanning: open its scanner screen too (there is no camera here).
+			if (pkg === "de.markusfisch.android.binaryeye") {
+				// Grant the camera, or the scanner stops at the permission dialog.
+				await a.sh0(`pm grant ${pkg} android.permission.CAMERA 2>&1`);
+				await a.sh0(`am start -W -n ${pkg}/.activity.CameraActivity 2>&1`, 900);
+				await new Promise((r) => setTimeout(r, 15000));
+				await a.frame(path.join(outDir, `b3-${pkg}-scanner.png`));
+				so = await libs();
+			}
+			console.log(`[apps] ${pkg}: own native libraries mapped: ${so || "none"}`);
+			if (pkg === "de.markusfisch.android.binaryeye")
+				step(`${pkg}: native arm64 code loaded`, /libzxingcpp_android\.so|base\.apk:r-xp/.test(so), so || "none");
 			const un = await a.sh0(`pm uninstall ${pkg} 2>&1`, 900);
 			step(`${pkg}: pm uninstall`, /^Success/m.test(un), one(un));
 			await a.sh0(`rm -f '${guest}'`);

@@ -95,6 +95,13 @@ for (let i = 1; i <= restores; i++) {
 			{ timeoutS: 300, what: "launcher on top" });
 		const mid = (f) => a.region(f, a.width * 0.3, a.height * 0.45, a.width * 0.4, a.height * 0.1).luma;
 		await a.waitFrame((f) => mid(f) < 100, { timeoutS: 300, everyS: 2, what: "home screen" });
+		// Drawn and on top is not ready for input: wait for the launcher's
+		// window to hold input focus, or the swipe is dropped (journal#181).
+		// InputDispatcher's own focus (input_focus "Focus entering"), not
+		// WindowManager's mCurrentFocus, which changes first: with only the
+		// latter, touches were still dropped as NO_INPUT_CHANNEL (journal#183).
+		await a.until("logcat -d -b events | grep input_focus | tail -1", (o) => /Focus entering \S+ com\.android\.launcher3/.test(o),
+			{ timeoutS: 300, what: "launcher input focus (InputDispatcher)" });
 		await a.swipe(a.width / 2, a.height * 0.9, a.width / 2, a.height * 0.3, 500);
 		// The app list: a light background mid-screen. The colour count at the
 		// icon's spot alone passes on the wallpaper too (journal#169).

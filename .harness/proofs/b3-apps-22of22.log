@@ -1,0 +1,68 @@
+[host] warning: unresolved imports: env.__get_vm_area_node
+[android] boot_completed at 353 s
+[apps] PASS org.billthefarmer.editor: copied in: 0.3 MiB in 1.5 s, sha256 matches
+[apps] PASS org.billthefarmer.editor: pm install: Success
+[apps] PASS org.billthefarmer.editor: pm list packages: package:org.billthefarmer.editor
+[apps] PASS org.billthefarmer.editor: am start -W: Status: ok | Activity: org.billthefarmer.editor/.Editor | TotalTime: 22250
+[apps] PASS org.billthefarmer.editor: its activity displayed: Displayed org.billthefarmer.editor/.Editor for user 0: +22s250ms
+[android] frame .harness/proofs/b3-org.billthefarmer.editor.png at 490 s
+[apps] PASS org.billthefarmer.editor: resumed on top: topResumedActivity=ActivityRecord{142029927 u0 org.billthefarmer.editor/.Editor t8} | Failed to write while dumping service activity: Broken pipe
+[apps] PASS org.billthefarmer.editor: pm uninstall: Success
+[apps] PASS com.dessalines.habitmaker: copied in: 2.7 MiB in 1.0 s, sha256 matches
+[apps] PASS com.dessalines.habitmaker: pm install: Success
+[apps] PASS com.dessalines.habitmaker: pm list packages: package:com.dessalines.habitmaker
+[apps] PASS com.dessalines.habitmaker: am start -W: Starting: Intent { cmp=com.dessalines.habitmaker/.MainActivity } | Status: ok | Activity: com.dessalines.habitmaker/.MainActivity | TotalTime: 17434
+[apps] PASS com.dessalines.habitmaker: its activity displayed: Displayed com.dessalines.habitmaker/.MainActivity for user 0: +17s434ms
+[android] frame .harness/proofs/b3-com.dessalines.habitmaker.png at 551 s
+[apps] PASS com.dessalines.habitmaker: resumed on top: topResumedActivity=ActivityRecord{172722161 u0 com.dessalines.habitmaker/.MainActivity t9} | Failed to write while dumping service activity: Broken pipe
+[apps] PASS com.dessalines.habitmaker: pm uninstall: Success
+[apps] PASS de.markusfisch.android.binaryeye: copied in: 7.2 MiB in 2.5 s, sha256 matches
+[apps] PASS de.markusfisch.android.binaryeye: pm install: Success
+[apps] PASS de.markusfisch.android.binaryeye: pm list packages: package:de.markusfisch.android.binaryeye
+[apps] PASS de.markusfisch.android.binaryeye: am start -W: Starting: Intent { cmp=de.markusfisch.android.binaryeye/.activity.SplashActivity } | Status: ok | Activity: de.markusfisch.android.binaryeye/.activity.WelcomeActivity | TotalTime: 18166
+[apps] PASS de.markusfisch.android.binaryeye: its activity displayed: Displayed de.markusfisch.android.binaryeye/.activity.WelcomeActivity for user 0: +18s166ms
+[android] frame .harness/proofs/b3-de.markusfisch.android.binaryeye.png at 610 s
+[apps] PASS de.markusfisch.android.binaryeye: resumed on top: topResumedActivity=ActivityRecord{60997274 u0 de.markusfisch.android.binaryeye/.activity.WelcomeActivity t10} | Failed to write while dumping service activity: Broken pipe
+[apps] PASS de.markusfisch.android.binaryeye: pm uninstall: Success
+[apps] PASS no crashes in logcat -b crash: count 0
+[apps] wtf stack "must be FLAG_ONEWAY":
+11-30 20:54:06.796   407   707 E Binder  : Outgoing transactions from this process must be FLAG_ONEWAY
+11-30 20:54:06.796   407   707 E Binder  : java.lang.Throwable
+11-30 20:54:06.796   407   707 E Binder  : 	at android.os.BinderProxy.transact(BinderProxy.java:549)
+11-30 20:54:06.796   407   707 E Binder  : 	at android.bluetooth.IBluetooth$Stub$Proxy.getProfile(IBluetooth.java:4576)
+11-30 20:54:06.796   407   707 E Binder  : 	at android.bluetooth.BluetoothAdapter.getProfile(BluetoothAdapter.java:4069)
+11-30 20:54:06.796   407   707 E Binder  : 	at android.bluetooth.BluetoothAdapter.getProfileProxy(BluetoothAdapter.java:3476)
+11-30 20:54:06.796   407   707 E Binder  : 	at android.bluetooth.BluetoothAdapter.getProfileProxy(BluetoothAdapter.java:3438)
+11-30 20:54:06.796   407   707 E Binder  : 	at com.android.server.media.BluetoothProfileMonitor.start(BluetoothProfileMonitor.java:57)
+11-30 20:54:06.796   407   707 E Binder  : 	at com.android.server.media.BluetoothDeviceRoutesManager.start(BluetoothDeviceRoutesManager.java:116)
+11-30 20:54:06.796   407   707 E Binder  : 	at com.android.server.media.AudioManagerRouteController.start(AudioManagerRouteController.java:204)
+11-30 20:54:06.796   407   707 E Binder  : 	at com.android.server.media.SystemMediaRoute2Provider.lambda$start$3(SystemMediaRoute2Provider.java:144)
+11-30 20:54:06.796   407   707 E Binder  : 	at com.android.server.media.SystemMediaRoute2Provider.$r8$lambda$m21-NzGW5bJpo84JUmuDNLlocmI(SystemMediaRoute2Provider.java:0)
+11-30 20:54:06.796   407   707 E Binder  : 	at com.android.server.media.SystemMediaRoute2Provider$$ExternalSyntheticLambda4.run(R8$$SyntheticClass:0)
+11-30 20:54:06.796   407   707 E Binder  : 	at android.os.Handler.handleCallback(Handler.java:995)
+11-30 20:54:06.796   407   707 E Binder  : 	at android.os.Handler.dispatchMessage(Handler.java:103)
+11-30 20:54:06.796   407   707 E Binder  : 	at android.os.Looper.loopOnce(Looper.java:248)
+11-30 20:54:06.796   407   707 E Binder  : 	at android.os.Looper.loop(Looper.java:338)
+
+[apps] wtf stack "invalid display: 0":
+
+[apps] wtf stack "UPDATE_CT_LOGS":
+11-30 20:54:44.657   407   519 E ActivityManager: Sending non-protected broadcast android.intent.action.UPDATE_CT_LOGS from system uid 1000 pkg android
+11-30 20:54:44.657   407   519 E ActivityManager: java.lang.Throwable
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.am.BroadcastController.checkBroadcastFromSystem(BroadcastController.java:2145)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.am.BroadcastController.broadcastIntentLockedTraced(BroadcastController.java:1646)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.am.BroadcastController.broadcastIntentLocked(BroadcastController.java:807)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.am.BroadcastController.broadcastIntentInPackage(BroadcastController.java:774)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.am.ActivityManagerService$LocalService.broadcastIntentInPackage(ActivityManagerService.java:17221)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.am.PendingIntentRecord.sendInner(PendingIntentRecord.java:674)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.am.PendingIntentRecord.sendWithResult(PendingIntentRecord.java:380)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.am.ActivityManagerService.sendIntentSender(ActivityManagerService.java:5618)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at android.app.PendingIntent.sendAndReturnResult(PendingIntent.java:1116)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at android.app.PendingIntent.send(PendingIntent.java:1082)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.alarm.AlarmManagerService$DeliveryTracker.deliverLocked(AlarmManagerService.java:5358)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.alarm.AlarmManagerService.deliverAlarmsLocked(AlarmManagerService.java:4322)
+11-30 20:54:44.657   407   519 E ActivityManager: 	at com.android.server.alarm.AlarmManagerService$AlarmThread.run(AlarmManagerService.java:4598)
+11-30 20:54:44.660   407  1460 I DynamicSystemService: isInstalled(): false
+11-30 20:54:44.694   407   663 W BestClock: java.time.DateTimeException: No network time available
+
+[apps] ok (22/22)

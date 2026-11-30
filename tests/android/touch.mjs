@@ -40,6 +40,16 @@ try {
 	await a.waitFrame((f) => mid(f) < 100 && a.region(f, ...hot).colours >= 40,
 		{ timeoutS: 900, everyS: 2, what: "home screen with hotseat icons" });
 	console.log(`[touch] home screen drawn at ${a.elapsed()} s`);
+	// Drawn is not ready for input: the launcher's window gets input focus
+	// later, and InputDispatcher drops touches until then ("Not sending touch
+	// gesture to ... QuickstepLauncher because it has config NO_INPUT_CHANNEL",
+	// 7 s between the frame and the focus in journal#180's rerun).
+	// InputDispatcher's own focus (input_focus "Focus entering"), not
+	// WindowManager's mCurrentFocus, which changes first: with only the
+	// latter, touches were still dropped as NO_INPUT_CHANNEL (journal#183).
+	await a.until("logcat -d -b events | grep input_focus | tail -1", (o) => /Focus entering \S+ com\.android\.launcher3/.test(o),
+		{ timeoutS: 600, what: "launcher input focus (InputDispatcher)" });
+	console.log(`[touch] launcher has input focus at ${a.elapsed()} s`);
 
 	// Swipe up from the lower part of the screen: the app list, judged by the
 	// frame (its light background mid-screen). The view dump is no proof: its

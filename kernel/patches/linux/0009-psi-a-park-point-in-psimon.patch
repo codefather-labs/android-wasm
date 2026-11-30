@@ -1,0 +1,42 @@
+From: android-wasm
+Subject: [PATCH] psi: a park point in psimon
+
+Android's lmkd registers PSI triggers, which start the psimon kernel
+thread (psi_rtpoll_worker); unkernel's snapshots need every kernel thread
+to reach a park point (linux/kw_park.h), and psimon had none, so every
+snapshot failed with "psimon[114]:R did not park". android-wasm
+journal#167.
+
+diff --git a/kernel/sched/psi.c b/kernel/sched/psi.c
+index 4e1524106..082654c6c 100644
+--- a/kernel/sched/psi.c
++++ b/kernel/sched/psi.c
+@@ -139,6 +139,7 @@
+ #include <linux/sched/clock.h>
+ #include <linux/workqueue.h>
+ #include <linux/psi.h>
++#include <linux/kw_park.h>
+ #include "sched.h"
+ 
+ static int psi_bug __read_mostly;
+@@ -742,11 +743,19 @@ static int psi_rtpoll_worker(void *data)
+ 	sched_set_fifo_low(current);
+ 
+ 	while (true) {
++		/*
++		 * Park point (CONFIG_KW_PARK): no lock held, nothing on the stack
++		 * linked anywhere; resuming re-enters this function, whose only
++		 * setup (sched_set_fifo_low) is idempotent.
++		 */
++		kw_park_point(psi_rtpoll_worker, group);
+ 		wait_event_interruptible(group->rtpoll_wait,
+ 				atomic_cmpxchg(&group->rtpoll_wakeup, 1, 0) ||
+-				kthread_should_stop());
++				kthread_should_stop() || kw_park_pending());
+ 		if (kthread_should_stop())
+ 			break;
++		if (kw_park_pending())
++			continue;
+ 
+ 		psi_rtpoll_work(group);
+ 	}

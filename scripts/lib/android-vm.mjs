@@ -19,6 +19,24 @@ import { crc32, deflateSync } from "node:zlib";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The vsock port of the event bridge (kwevents.rc runs kwevpipe 7070). */
+/**
+ * A rectangle of a frame (RGBA), sampled every other pixel: the number of
+ * distinct colours and the mean luma (0..255).
+ */
+export function region(f, x, y, w, h) {
+	const seen = new Set();
+	const d = f.data;
+	let luma = 0, n = 0;
+	for (let yy = Math.round(y); yy < y + h; yy += 2)
+		for (let xx = Math.round(x); xx < x + w; xx += 2) {
+			const i = (yy * f.width + xx) * 4;
+			seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+			luma += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+			n++;
+		}
+	return { colours: seen.size, luma: n ? luma / n : 0 };
+}
+
 export const EVENT_PORT = 7070;
 
 /**
@@ -211,24 +229,27 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 		 * distinct colours, i.e. something was drawn there (an icon instead of
 		 * a plain background). Polls the frame every `everyS` seconds.
 		 */
-		async waitDrawn(x, y, w, h, { colours = 8, timeoutS = 900, everyS = 5, what = "drawing" } = {}) {
+		async waitDrawn(x, y, w, h, { colours = 8, ...opts } = {}) {
+			return (await a.waitFrame((f) => region(f, x, y, w, h).colours >= colours, { what: "drawing", ...opts })).colours;
+		},
+		/**
+		 * Wait until `test(frame)` is truthy; returns region() of the whole
+		 * frame with the test's result as `ok`. For checks colours alone
+		 * cannot make, e.g. a light app list over a dark wallpaper.
+		 */
+		async waitFrame(test, { timeoutS = 900, everyS = 5, what = "frame" } = {}) {
 			const t0 = Date.now();
 			for (;;) {
 				const f = await vm.readFrame();
 				if (f) {
-					const seen = new Set();
-					const d = f.data;
-					for (let yy = y; yy < y + h; yy += 2)
-						for (let xx = x; xx < x + w; xx += 2) {
-							const i = (yy * f.width + xx) * 4;
-							seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-						}
-					if (seen.size >= colours) return seen.size;
+					const ok = test(f);
+					if (ok) return { ...region(f, 0, 0, f.width, f.height), ok };
 				}
 				if ((Date.now() - t0) / 1000 > timeoutS) throw new Error(`timeout waiting for ${what}`);
 				await sleep(everyS * 1000);
 			}
 		},
+		region: (f, x, y, w, h) => region(f, x, y, w, h),
 		/** Touch at display pixels; `down` false lifts slot `slot`. */
 		touch(slot, x, y, down = true) {
 			return vm.evdev.touch(slot, (x + 0.5) / width, (y + 0.5) / height, down);
@@ -257,6 +278,17 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 			// when one does not park within its deadline, e.g. a busy app
 			// on a slow, loaded host (journal#156); the machine then runs on,
 			// so try again a little later.
+			// Android freezes cached apps (cgroup v2), and unkernel cannot
+			// park a frozen task (journal#161): thaw them the way
+			// ActivityManager knows about, sticky so they stay thawed.
+			const thawed = await a.sh0("for e in /sys/fs/cgroup/*/uid_*/pid_*/cgroup.events; do " +
+				"grep -q '^frozen 1' $e || continue; p=${e%/cgroup.events}; p=${p##*/pid_}; " +
+				"am unfreeze --sticky $p >/dev/null 2>&1 && echo $p; done", 600);
+			const pids = thawed.split(/\s+/).filter((x) => /^\d+$/.test(x));
+			if (pids.length) {
+				log(`[android] thawed ${pids.length} frozen app(s) for the snapshot: ${pids.join(" ")}`);
+				await sleep(5000);
+			}
 			let snap;
 			for (let i = 1; ; i++) {
 				try {

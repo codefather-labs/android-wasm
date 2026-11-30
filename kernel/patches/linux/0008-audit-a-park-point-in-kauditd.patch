@@ -1,0 +1,43 @@
+From: android-wasm
+Subject: [PATCH] audit: a park point in kauditd
+
+Android's kernel config enables CONFIG_AUDIT (android-base.config), and
+unkernel's snapshots need every kernel thread to reach a park point
+(linux/kw_park.h); kauditd had none, so every snapshot failed with
+"kauditd[29]:R did not park". android-wasm journal#166.
+
+diff --git a/kernel/audit.c b/kernel/audit.c
+index 9412af914..7c4002713 100644
+--- a/kernel/audit.c
++++ b/kernel/audit.c
+@@ -41,6 +41,7 @@
+ #include <linux/slab.h>
+ #include <linux/err.h>
+ #include <linux/kthread.h>
++#include <linux/kw_park.h>
+ #include <linux/kernel.h>
+ #include <linux/syscalls.h>
+ #include <linux/spinlock.h>
+@@ -892,6 +893,12 @@ static int kauditd_thread(void *dummy)
+ 
+ 	set_freezable();
+ 	while (!kthread_should_stop()) {
++		/*
++		 * Park point (CONFIG_KW_PARK): no lock held, no netns reference,
++		 * nothing on the stack linked anywhere; resuming re-enters this
++		 * function, whose only setup (set_freezable) is idempotent.
++		 */
++		kw_park_point(kauditd_thread, NULL);
+ 		/* NOTE: see the lock comments in auditd_send_unicast_skb() */
+ 		rcu_read_lock();
+ 		ac = rcu_dereference(auditd_conn);
+@@ -951,7 +958,8 @@ static int kauditd_thread(void *dummy)
+ 		 *       do the multicast send and rotate records from the
+ 		 *       main queue to the retry/hold queues */
+ 		wait_event_freezable(kauditd_wait,
+-				(skb_queue_len_lockless(&audit_queue) ? 1 : 0));
++				(skb_queue_len_lockless(&audit_queue) ? 1 : 0) ||
++				kw_park_pending());
+ 	}
+ 
+ 	return 0;

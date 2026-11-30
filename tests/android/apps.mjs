@@ -74,8 +74,25 @@ try {
 				so = await libs();
 			}
 			console.log(`[apps] ${pkg}: own native libraries mapped: ${so || "none"}`);
-			if (pkg === "de.markusfisch.android.binaryeye")
-				step(`${pkg}: native arm64 code loaded`, /libzxingcpp_android\.so|base\.apk:r-xp/.test(so), so || "none");
+			// The proof of native arm64 code in an app (journal#130): Termux opens
+			// its terminal through its own JNI library, libtermux.so, at launch.
+			// Binary Eye's decoder loads only on a camera frame, and there is no
+			// camera here, so its line above is information only (journal#191).
+			// On first launch Termux loads libtermux-bootstrap.so, installs its
+			// bootstrap and only then opens a session through libtermux.so
+			// (journal#192): wait for that, and for the session's shell, a
+			// process of Termux's uid other than the app itself.
+			if (pkg === "com.termux") {
+				let shell = "";
+				await a.until(`p=$(pidof ${pkg}); grep -q 'libtermux\\.so$' /proc/$p/maps && echo LIB; ` +
+					`u=$(stat -c %u /data/data/${pkg}); ps -A -o UID,PID,NAME | awk -v u=$u '$1==u && $3!="${pkg}" {print $2, $3}'`,
+				(o) => { shell = o.trim(); return /LIB/.test(o) && /\d+ \S*(sh|bash|login)\b/.test(o); },
+				{ timeoutS: 900, everyS: 10, what: "Termux session" }).catch(() => {});
+				so = await libs();
+				await a.frame(path.join(outDir, `b3-${pkg}-session.png`));
+				step(`${pkg}: its native arm64 JNI library loaded`, /libtermux\.so/.test(so), so || "none");
+				step(`${pkg}: its terminal session runs a shell`, /\d+ \S*(sh|bash|login)\b/.test(shell), shell.replace(/\s*\n\s*/g, " | ") || "none");
+			}
 			const un = await a.sh0(`pm uninstall ${pkg} 2>&1`, 900);
 			step(`${pkg}: pm uninstall`, /^Success/m.test(un), one(un));
 			await a.sh0(`rm -f '${guest}'`);

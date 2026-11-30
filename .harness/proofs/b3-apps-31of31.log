@@ -1,0 +1,105 @@
+[host] warning: unresolved imports: env.__get_vm_area_node
+[android] boot_completed at 387 s
+[apps] wtf stack "invalid display: 0" (after boot):
+11-30 22:07:09.701   416   416 D FileUtils: Rounded bytes from 3149217792 to 4000000000
+11-30 22:07:09.712   294   323 D AudioFlinger: isLowRamDevice:false totalMemory:3149217792 mClientSharedHeapSize:8388608
+11-30 22:07:09.716   416   416 E PowerManagerService: Tried to acquire wake lock for invalid display: 0
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: No service published for: jobscheduler
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: jobscheduler
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:203)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$149.createService(SystemServiceRegistry.java:2232)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:2343)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1918)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2315)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at com.android.providers.settings.SettingsProvider.scheduleWriteFallbackFilesJob(SettingsProvider.java:3061)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at com.android.providers.settings.SettingsProvider$SettingsRegistry$MyHandler.handleMessage(SettingsProvider.java:4075)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at android.os.Handler.dispatchMessage(Handler.java:110)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at android.os.Looper.loopOnce(Looper.java:248)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at android.os.Looper.loop(Looper.java:338)
+11-30 22:07:09.764   416   517 E SystemServiceRegistry: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+11-30 22:07:09.785   416   699 I AS.AudioService: updateIndexFactors() stream:0 index min/max:1/15 indexStepFactor:3.5
+11-30 22:07:09.787   416   416 W SystemServiceManager: Service com.android.server.audio.AudioService$Lifecycle took 64 ms in onStart
+11-30 22:07:09.787   416   416 V SystemServerTiming: StartAudioService took to complete: 662ms
+
+[apps] PASS org.billthefarmer.editor: copied in: 0.3 MiB in 1.5 s, sha256 matches
+[apps] PASS org.billthefarmer.editor: pm install: Success
+[apps] PASS org.billthefarmer.editor: pm list packages: package:org.billthefarmer.editor
+[apps] PASS org.billthefarmer.editor: am start -W: Status: ok | Activity: org.billthefarmer.editor/.Editor | TotalTime: 20780
+[apps] PASS org.billthefarmer.editor: its activity displayed: Displayed org.billthefarmer.editor/.Editor for user 0: +20s780ms
+[android] frame .harness/proofs/b3-org.billthefarmer.editor.png at 508 s
+[apps] PASS org.billthefarmer.editor: resumed on top: topResumedActivity=ActivityRecord{5708291 u0 org.billthefarmer.editor/.Editor t8} | Failed to write while dumping service activity: Broken pipe
+[apps] org.billthefarmer.editor: own native libraries mapped: none
+[apps] PASS org.billthefarmer.editor: pm uninstall: Success
+[apps] PASS com.dessalines.habitmaker: copied in: 2.7 MiB in 1.5 s, sha256 matches
+[apps] PASS com.dessalines.habitmaker: pm install: Success
+[apps] PASS com.dessalines.habitmaker: pm list packages: package:com.dessalines.habitmaker
+[apps] PASS com.dessalines.habitmaker: am start -W: Starting: Intent { cmp=com.dessalines.habitmaker/.MainActivity } | Status: ok | Activity: com.dessalines.habitmaker/.MainActivity | TotalTime: 15502
+[apps] PASS com.dessalines.habitmaker: its activity displayed: Displayed com.dessalines.habitmaker/.MainActivity for user 0: +15s502ms
+[android] frame .harness/proofs/b3-com.dessalines.habitmaker.png at 592 s
+[apps] PASS com.dessalines.habitmaker: resumed on top: topResumedActivity=ActivityRecord{223936289 u0 com.dessalines.habitmaker/.MainActivity t9} | Failed to write while dumping service activity: Broken pipe
+[apps] com.dessalines.habitmaker: own native libraries mapped: none
+[apps] PASS com.dessalines.habitmaker: pm uninstall: Success
+[apps] PASS de.markusfisch.android.binaryeye: copied in: 7.2 MiB in 6.5 s, sha256 matches
+[apps] PASS de.markusfisch.android.binaryeye: pm install: Success
+[apps] PASS de.markusfisch.android.binaryeye: pm list packages: package:de.markusfisch.android.binaryeye
+[apps] PASS de.markusfisch.android.binaryeye: am start -W: Starting: Intent { cmp=de.markusfisch.android.binaryeye/.activity.SplashActivity } | Status: ok | Activity: de.markusfisch.android.binaryeye/.activity.WelcomeActivity | TotalTime: 15563
+[apps] PASS de.markusfisch.android.binaryeye: its activity displayed: Displayed de.markusfisch.android.binaryeye/.activity.WelcomeActivity for user 0: +15s563ms
+[android] frame .harness/proofs/b3-de.markusfisch.android.binaryeye.png at 671 s
+[apps] PASS de.markusfisch.android.binaryeye: resumed on top: topResumedActivity=ActivityRecord{78764119 u0 de.markusfisch.android.binaryeye/.activity.WelcomeActivity t10} | Failed to write while dumping service activity: Broken pipe
+[android] frame .harness/proofs/b3-de.markusfisch.android.binaryeye-scanner.png at 702 s
+[apps] de.markusfisch.android.binaryeye: own native libraries mapped: none
+[apps] PASS de.markusfisch.android.binaryeye: pm uninstall: Success
+[apps] PASS com.termux: copied in: 108.6 MiB in 28.0 s, sha256 matches
+[apps] PASS com.termux: pm install: Success
+[apps] PASS com.termux: pm list packages: package:com.termux
+[apps] PASS com.termux: am start -W: Starting: Intent { cmp=com.termux/.app.TermuxActivity } | Status: ok | Activity: com.termux/.app.TermuxActivity | TotalTime: 8891
+[apps] PASS com.termux: its activity displayed: Displayed com.termux/.app.TermuxActivity for user 0: +8s891ms
+[android] frame .harness/proofs/b3-com.termux.png at 772 s
+[apps] PASS com.termux: resumed on top: topResumedActivity=ActivityRecord{69139689 u0 com.termux/.app.TermuxActivity t11} | Failed to write while dumping service activity: Broken pipe
+[apps] com.termux: own native libraries mapped: libtermux-bootstrap.so
+[android] frame .harness/proofs/b3-com.termux-session.png at 786 s
+[apps] PASS com.termux: its native arm64 JNI library loaded: libtermux-bootstrap.so libtermux.so
+[apps] PASS com.termux: its terminal session runs a shell: LIB | 2353 bash
+[apps] PASS com.termux: pm uninstall: Success
+[apps] PASS no crashes in logcat -b crash: count 0
+[apps] wtf stack "must be FLAG_ONEWAY":
+11-30 22:13:26.612   416   872 E Binder  : Outgoing transactions from this process must be FLAG_ONEWAY
+11-30 22:13:26.612   416   872 E Binder  : java.lang.Throwable
+11-30 22:13:26.612   416   872 E Binder  : 	at android.os.BinderProxy.transact(BinderProxy.java:549)
+11-30 22:13:26.612   416   872 E Binder  : 	at android.content.ContentProviderProxy.openTypedAssetFile(ContentProviderNative.java:812)
+11-30 22:13:26.612   416   872 E Binder  : 	at android.content.ContentResolver.openTypedAssetFileDescriptor(ContentResolver.java:2045)
+11-30 22:13:26.612   416   872 E Binder  : 	at android.content.ContentResolver.openAssetFileDescriptor(ContentResolver.java:1860)
+11-30 22:13:26.612   416   872 E Binder  : 	at android.content.ContentResolver.openInputStream(ContentResolver.java:1530)
+11-30 22:13:26.612   416   872 E Binder  : 	at com.android.providers.settings.SettingsProvider.openRingtone(SettingsProvider.java:880)
+11-30 22:13:26.612   416   872 E Binder  : 	at com.android.providers.settings.SettingsProvider.lambda$mutateSystemSetting$1(SettingsProvider.java:2083)
+11-30 22:13:26.612   416   872 E Binder  : 	at com.android.providers.settings.SettingsProvider.$r8$lambda$GoSUyNcBSpTkjjY_Ryr8POnmkTA(SettingsProvider.java:0)
+11-30 22:13:26.612   416   872 E Binder  : 	at com.android.providers.settings.SettingsProvider$$ExternalSyntheticLambda0.runOrThrow(R8$$SyntheticClass:0)
+11-30 22:13:26.612   416   872 E Binder  : 	at android.os.Binder.withCleanCallingIdentity(Binder.java:475)
+11-30 22:13:26.612   416   872 E Binder  : 	at com.android.providers.settings.SettingsProvider.mutateSystemSetting(SettingsProvider.java:2082)
+11-30 22:13:26.612   416   872 E Binder  : 	at com.android.providers.settings.SettingsProvider.insertSystemSetting(SettingsProvider.java:1955)
+11-30 22:13:26.612   416   872 E Binder  : 	at com.android.providers.settings.SettingsProvider.call(SettingsProvider.java:488)
+11-30 22:13:26.612   416   872 E Binder  : 	at android.content.ContentProvider.call(ContentProvider.java:2709)
+11-30 22:13:26.612   416   872 E Binder  : 	at android.content.ContentProvider$Transport.call(ContentProvider.java:638)
+
+[apps] wtf stack "invalid display: 0":
+
+[apps] wtf stack "UPDATE_CT_LOGS":
+11-30 22:12:14.039   416   522 E ActivityManager: Sending non-protected broadcast android.intent.action.UPDATE_CT_LOGS from system uid 1000 pkg android
+11-30 22:12:14.039   416   522 E ActivityManager: java.lang.Throwable
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.am.BroadcastController.checkBroadcastFromSystem(BroadcastController.java:2145)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.am.BroadcastController.broadcastIntentLockedTraced(BroadcastController.java:1646)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.am.BroadcastController.broadcastIntentLocked(BroadcastController.java:807)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.am.BroadcastController.broadcastIntentInPackage(BroadcastController.java:774)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.am.ActivityManagerService$LocalService.broadcastIntentInPackage(ActivityManagerService.java:17221)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.am.PendingIntentRecord.sendInner(PendingIntentRecord.java:674)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.am.PendingIntentRecord.sendWithResult(PendingIntentRecord.java:380)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.am.ActivityManagerService.sendIntentSender(ActivityManagerService.java:5618)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at android.app.PendingIntent.sendAndReturnResult(PendingIntent.java:1116)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at android.app.PendingIntent.send(PendingIntent.java:1082)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.alarm.AlarmManagerService$DeliveryTracker.deliverLocked(AlarmManagerService.java:5358)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.alarm.AlarmManagerService.deliverAlarmsLocked(AlarmManagerService.java:4322)
+11-30 22:12:14.039   416   522 E ActivityManager: 	at com.android.server.alarm.AlarmManagerService$AlarmThread.run(AlarmManagerService.java:4598)
+11-30 22:12:14.041   416   671 W BestClock: java.time.DateTimeException: No network time available
+11-30 22:12:14.042  1662  1662 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+
+[apps] ok (31/31)

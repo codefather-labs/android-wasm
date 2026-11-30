@@ -1,0 +1,15 @@
+[host] warning: unresolved imports: env.__get_vm_area_node
+[android] boot_completed at 368 s
+[touch] PASS touchscreen known to Android: 3: kwinput touchscreen |       Classes: TOUCH | TOUCH_MT |   Device 3: kwinput touchscreen
+[touch] launcher drawn at 451 s
+[android] frame .harness/proofs/b2-home.png at 452 s
+[touch] home screen drawn at 452 s
+[touch] launcher has input focus at 458 s
+[touch] PASS swipe opens the app list: at 475 s
+[android] frame .harness/proofs/b2-apps.png at 475 s
+[touch] Settings icon drawn at 475 s (8243 colours)
+[android] frame .harness/proofs/b2-apps-drawn.png at 475 s
+[touch] PASS tap opens Settings: Displayed com.android.settings/.Settings for user 0: +24s300ms
+[android] frame .harness/proofs/b2-settings.png at 500 s
+[touch] PASS no input ANR: count 0
+[touch] ok (4/4)

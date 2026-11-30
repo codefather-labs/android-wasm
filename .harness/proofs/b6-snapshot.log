@@ -1,0 +1,24 @@
+[snapshot] PASS snapshot reused: /home/codefather-server/Documents/projects/android-wasm-work/home.kwsnap
+[host] warning: unresolved imports: env.__get_vm_area_node
+[android] frame .harness/proofs/b6-restore1.png at 1 s
+[snapshot] PASS restore 1: home screen with icons: 8.6 s from start (24304 colours)
+[snapshot] PASS restore 1: launcher drawn
+[snapshot] PASS restore 1: netd and system_server alive, no JIT warnings: 256 | 421 | 0
+[snapshot] PASS restore 1: am start Settings: Status: ok TotalTime: 18772
+[snapshot] PASS restore 1: touch opens Settings: topResumedActivity=ActivityRecord{241226040 u0 com.android.settings/.Settings t9}
+[host] warning: unresolved imports: env.__get_vm_area_node
+[android] frame .harness/proofs/b6-restore2.png at 1 s
+[snapshot] PASS restore 2: home screen with icons: 6.3 s from start (24304 colours)
+[snapshot] PASS restore 2: launcher drawn
+[snapshot] PASS restore 2: netd and system_server alive, no JIT warnings: 256 | 421 | 0
+[snapshot] PASS restore 2: am start Settings: Status: ok TotalTime: 21025
+[snapshot] PASS restore 2: touch opens Settings: topResumedActivity=ActivityRecord{110310527 u0 com.android.settings/.Settings t9}
+Failed to write while dumping service 
+[host] warning: unresolved imports: env.__get_vm_area_node
+[android] frame .harness/proofs/b6-restore3.png at 1 s
+[snapshot] PASS restore 3: home screen with icons: 6.5 s from start (24304 colours)
+[snapshot] PASS restore 3: launcher drawn
+[snapshot] PASS restore 3: netd and system_server alive, no JIT warnings: 256 | 421 | 0
+[snapshot] PASS restore 3: am start Settings: Status: ok TotalTime: 22545
+[snapshot] PASS restore 3: touch opens Settings: topResumedActivity=ActivityRecord{125394464 u0 com.android.settings/.Settings t9}
+[snapshot] ok (16/16), snapshot 1741 MiB

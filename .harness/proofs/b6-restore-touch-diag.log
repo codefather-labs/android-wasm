@@ -1,0 +1,107 @@
+[diag] host evdev after restore: mask=15 touchOpen=true state={"keyboard":true,"mouse":true,"tablet":true,"touch":true}
+[diag] 5 s later: mask=15 touchOpen=true
+[diag] touch() returned true,true,true,true,true,true; stats {"delivered":30,"dropped":0}
+[diag] getevent on event3:
+0003 0039 00000000
+0003 0035 0000400b
+0003 0036 00003d8f
+0001 014a 00000001
+0000 0000 00000000
+0003 0039 ffffffff
+0001 014a 00000000
+0000 0000 00000000
+0003 0039 00000001
+0001 014a 00000001
+0000 0000 00000000
+0003 0039 ffffffff
+0001 014a 00000000
+0000 0000 00000000
+0003 0039 00000002
+0001 014a 00000001
+0000 0000 00000000
+0003 0039 ffffffff
+0001 014a 00000000
+0000 0000 00000000
+lines=20
+
+[diag] dumpsys input, touchscreen:
+    4: kwinput touchscreen
+      Classes: TOUCH | TOUCH_MT
+      Path: /dev/input/event3
+      Enabled: true
+      Descriptor: f82c5643fa080da28974e1296ee19f819f7b7d20
+      Location: kwinput/input3
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0006, vendor=0x6b77, product=0x0004, version=0x0001, bluetoothAddress=<not set>
+      KeyLayoutFile: 
+      KeyCharacterMapFile: 
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/virtual
+      KeyState (pressed): <none>
+--
+  Device 2: kwinput touchscreen
+    EventHub Devices: [ 4 ] 
+    Generation: 28
+    IsExternal: false
+    IsWaking: false
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    SysfsRootPath:     /sys/devices/virtual
+    HasMic:     false
+    Sources: TOUCHSCREEN
+    KeyboardType: 0
+    ControllerNum: 0
+    Motion Ranges:
+
+[diag] /dev/input:
+total 0
+crw-rw---- 1 root input 13,  64 2026-11-30 17:07 event0
+crw-rw---- 1 root input 13,  65 2026-11-30 17:07 event1
+crw-rw---- 1 root input 13,  66 2026-11-30 17:07 event2
+crw-rw---- 1 root input 13,  67 2026-11-30 17:07 event3
+
+[diag] touch mapper:
+    AssociatedDisplayPort: <none>
+    AssociatedDisplayUniqueIdByPort: <none>
+    AssociatedDisplayUniqueIdByDescriptor: <none>
+    Touch Input Mapper (mode - DIRECT):
+        DeviceType: TOUCH_SCREEN
+        AssociatedDisplay: hasAssociatedDisplay=true, isExternal=false, displayId=''
+        OrientationAware: true
+        Orientation: Rotation0
+        EnableForInactiveViewport: false
+      Raw Touch Axes:
+        Orientation: unknown range
+        touch.orientation.calibration: none
+      Viewport INTERNAL: displayId=0, uniqueId=local:0, port=0, orientation=0, logicalFrame=[0, 0, 1440, 3120], physicalFrame=[0, 0, 1440, 3120], deviceSize=[1440, 3120], isActive=[1]
+      DisplayBounds: 1440x3120
+      PhysicalFrameInRotatedDisplay: Rect{0, 0, 1440, 3120}
+      InputDeviceOrientation: Rotation0
+        RawToDisplay Transform: (ROT_0) (SCALE )
+
+[diag] after swipe:           mState=5 mIndex=0 mWho=android:fragment:0 mBackStackNesting=0
+              mCurState=5 mStateSaved=false mDestroyed=false
+        mCurState=5 mStateSaved=false mDestroyed=false
+Failed to write while dumping service activity: Broken pipe
+
+[diag] input logcat:
+11-30 17:13:35.699   421   534 W InputReader: Rotary Encoder device configuration file didn't specify scaling factor,default to 1.000000!
+11-30 17:13:35.699   421   534 I InputReader: Rotary Encoder device configuration file didn't specify min log rotation.
+11-30 17:13:59.889   421   533 I InputDispatcher: 63ff5dd com.android.settings/com.android.settings.FallbackHome spent 14915ms processing FocusEvent(hasFocus=true)
+11-30 17:14:12.475   421   546 W StorageUserConnection: Dropping async request as service is not connectedand request doesn't require connecting
+11-30 17:14:12.552   421   546 W StorageUserConnection: Dropping async request as service is not connectedand request doesn't require connecting
+11-30 17:14:12.554   421   546 W StorageUserConnection: Dropping async request as service is not connectedand request doesn't require connecting
+11-30 17:52:30.215   421  1288 W InputReader: Rotary Encoder device configuration file didn't specify resolution!
+11-30 17:52:30.215   421  1288 W InputReader: Rotary Encoder device configuration file didn't specify scaling factor,default to 1.000000!
+11-30 17:52:30.215   421  1288 I InputReader: Rotary Encoder device configuration file didn't specify min log rotation.
+11-30 17:52:31.232   421  1288 W InputReader: Rotary Encoder device configuration file didn't specify resolution!
+11-30 17:52:31.232   421  1288 W InputReader: Rotary Encoder device configuration file didn't specify scaling factor,default to 1.000000!
+11-30 17:52:31.232   421  1288 I InputReader: Rotary Encoder device configuration file didn't specify min log rotation.
+11-30 17:52:46.111   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 14093ms processing MotionEvent(deviceId=2, eventTime=550101564000, source=TOUCHSCR
+11-30 17:52:46.111   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 14031ms processing MotionEvent(deviceId=2, eventTime=550162779000, source=TOUCHSCR
+11-30 17:52:46.114   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 14032ms processing MotionEvent(deviceId=2, eventTime=550162784000, source=TOUCHSCR
+
+[android] frame .harness/proofs/b6-restore-diag.png at 110 s

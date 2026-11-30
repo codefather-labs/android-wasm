@@ -1,0 +1,31 @@
+[tap] app list drawn 0.5 s after the swipe
+[android] frame .harness/proofs/b6-tap-before.png at 11 s
+[tap] before: topResumedActivity=ActivityRecord{205431567 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t7}
+Failed to write while dumping service activity: Broken pipe
+11-30 17:55:40.767   820   869 D WindowManagerShell: setLauncherKeepClearAreaHeight: visible=false, height=420
+11-30 17:55:51.023   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 10101ms processing MotionEvent(deviceId=2, eventTime=518195232000, source=TOUCHSCREEN, displayId=0, ac
+11-30 17:55:51.023   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 10039ms processing MotionEvent(deviceId=2, eventTime=518258143000, source=TOUCHSCREEN, displayId=0, ac
+11-30 17:55:51.023   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 9977ms processing MotionEvent(deviceId=2, eventTime=518319605000, source=TOUCHSCREEN, displayId=0, act
+11-30 17:55:51.023   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 9906ms processing MotionEvent(deviceId=2, eventTime=518390497000, source=TOUCHSCREEN, displayId=0, act
+11-30 17:55:51.027   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 9906ms processing MotionEvent(deviceId=2, eventTime=518390504000, source=TOUCHSCREEN, displayId=0, act
+
+[android] frame .harness/proofs/b6-tap-after20.png at 42 s
+[tap] after20: topResumedActivity=ActivityRecord{74977108 u0 com.android.settings/.Settings t8}
+Failed to write while dumping service activity: Broken pipe
+11-30 17:55:51.023   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 9906ms processing MotionEvent(deviceId=2, eventTime=518390497000, source=TOUCHSCREEN, displayId=0, act
+11-30 17:55:51.027   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 9906ms processing MotionEvent(deviceId=2, eventTime=518390504000, source=TOUCHSCREEN, displayId=0, act
+11-30 17:56:07.000   421  1288 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 xflg=0x4 cmp=com.android.settings/.Settings bnds=[576,777][864,1227]} with LAUNCH_MULTIPLE 
+11-30 17:56:07.940   421   447 W ActivityTaskManager: Activity pause timeout for ActivityRecord{205431567 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t7}
+11-30 17:56:19.685   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 3463ms processing FocusEvent(hasFocus=false)
+11-30 17:56:22.999  1042  1042 D VRI[QuickstepLauncher]: visibilityChanged oldVisibility=true newVisibility=false
+
+[android] frame .harness/proofs/b6-tap-after80.png at 104 s
+[tap] after80: topResumedActivity=ActivityRecord{74977108 u0 com.android.settings/.Settings t8}
+Failed to write while dumping service activity: Broken pipe
+11-30 17:55:51.027   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 9906ms processing MotionEvent(deviceId=2, eventTime=518390504000, source=TOUCHSCREEN, displayId=0, act
+11-30 17:56:07.000   421  1288 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 xflg=0x4 cmp=com.android.settings/.Settings bnds=[576,777][864,1227]} with LAUNCH_MULTIPLE 
+11-30 17:56:07.940   421   447 W ActivityTaskManager: Activity pause timeout for ActivityRecord{205431567 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t7}
+11-30 17:56:19.685   421   533 I InputDispatcher: 99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher spent 3463ms processing FocusEvent(hasFocus=false)
+11-30 17:56:22.999  1042  1042 D VRI[QuickstepLauncher]: visibilityChanged oldVisibility=true newVisibility=false
+11-30 17:56:40.165   421   533 I InputDispatcher: 5e61c50 com.android.settings/com.android.settings.Settings spent 3389ms processing FocusEvent(hasFocus=true)
+

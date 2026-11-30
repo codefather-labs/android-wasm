@@ -18,6 +18,68 @@ import { crc32, deflateSync } from "node:zlib";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The vsock port of the event bridge (kwevents.rc runs kwevpipe 7070). */
+export const EVENT_PORT = 7070;
+
+/**
+ * One logcat line in `-v epoch` format, from the event, system, main or
+ * crash buffer: "  1764509123.456  1234  1250 I tag: message" (the event
+ * buffer prints its fields as the message). Null for other lines.
+ */
+export function parseEvent(line) {
+	const m = line.match(/^\s*(\d+\.\d+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+?)\s*:\s?(.*)$/);
+	if (!m) return null;
+	return { t: Number(m[1]), pid: Number(m[2]), level: m[4], tag: m[5], msg: m[6] };
+}
+
+async function readEvents(conn, onEvent) {
+	const dec = new TextDecoder();
+	let buf = "";
+	try {
+		for await (const chunk of conn.readable) {
+			buf += dec.decode(chunk, { stream: true });
+			let i;
+			while ((i = buf.indexOf("\n")) >= 0) {
+				const e = parseEvent(buf.slice(0, i));
+				buf = buf.slice(i + 1);
+				if (e) onEvent(e);
+			}
+		}
+	} catch {}
+}
+
+/**
+ * With HARNESS_CALLBACK (the multitool harness's callback URL) set, post
+ * Android's milestones there: boot stages, boot completed, an activity
+ * displayed, crashes and ANRs (HARNESS_EVENTS=all: every event). The guest
+ * never learns the URL; this host process forwards (journal#147).
+ */
+const forwarded = new Set();
+const wtfTimes = [];
+const MILESTONE = /^(boot_progress_|wm_boot_animation_done|sf_stop_bootanim|kwevents|am_crash|am_anr|am_wtf)/;
+function forwardEvent(e) {
+	const url = process.env.HARNESS_CALLBACK;
+	if (!url) return;
+	const all = process.env.HARNESS_EVENTS === "all";
+	const displayed = e.tag === "ActivityTaskManager" && /^Displayed /.test(e.msg);
+	const fatal = (e.tag === "AndroidRuntime" && /FATAL/.test(e.msg)) || (e.level === "F" && /^(DEBUG|libc)$/.test(e.tag));
+	if (!all && !MILESTONE.test(e.tag) && !displayed && !fatal) return;
+	// The same warning repeats (am_wtf from early boot, journal#153): post
+	// each distinct tag and message once per process.
+	const key = `${e.tag}\u0000${e.msg}`;
+	if (forwarded.has(key)) return;
+	forwarded.add(key);
+	// Warnings (am_wtf) at most 5 a minute, whatever their text (journal#155).
+	if (e.tag === "am_wtf") {
+		const now = Date.now();
+		while (wtfTimes.length && now - wtfTimes[0] > 60000) wtfTimes.shift();
+		if (wtfTimes.length >= 5) return;
+		wtfTimes.push(now);
+	}
+	const body = { uuid: crypto.randomUUID(), type: "notification", label: `android:${e.tag}`, text: `${e.tag}: ${e.msg}`.slice(0, 500) };
+	fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+}
+
 /** PNG (RGBA, 8 bits, filter 0) of a frame { width, height, data }. */
 export function png(frame) {
 	const { width: w, height: h, data } = frame;
@@ -47,7 +109,7 @@ export function png(frame) {
  * turned off (journal#141).
  */
 export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus = 2, memoryMiB = 3072,
-	consoleLog, persist = false, restore, log = (s) => console.log(s) } = {}) {
+	consoleLog, persist = false, restore, events = true, log = (s) => console.log(s) } = {}) {
 	const [width, height] = size.split("x").map(Number);
 	const unk = process.env.UNKERNEL ?? path.join(homedir(), "Documents/projects/unkernel");
 	const { createKernel } = await import(path.join(unk, "js/node.ts"));
@@ -64,6 +126,10 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 		: { worker: true, cpus, memoryMiB, initrd: null, cmdline };
 	const vm = await createKernel({
 		...boot,
+		// The event bridge (overlay/redroid/files/vendor/etc/init/kwevents.rc)
+		// connects to the host over vsock. A snapshot restores with the
+		// devices it was saved with, so keep this the same for both.
+		vsock: events,
 		disks: [{ kind: "file", path: path.resolve(image), snapshot: !persist }],
 		display: { width, height },
 		onOutput: (b) => {
@@ -74,6 +140,15 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 	});
 	const start = Date.now();
 	let seq = 0;
+	const evs = [];
+	const evWaiters = new Set();
+	if (events && vm.vsock) {
+		vm.vsock.listen(EVENT_PORT, (conn) => void readEvents(conn, (e) => {
+			evs.push(e);
+			for (const w of [...evWaiters]) if (w.pred(e)) { evWaiters.delete(w); w.resolve(e); }
+			forwardEvent(e);
+		}));
+	}
 	const a = {
 		vm, width, height,
 		elapsed: () => Math.round((Date.now() - start) / 1000),
@@ -177,12 +252,43 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 			return o.match(/ActivityRecord\{\S+ \S+ (\S+?\/\S+?)[ }]/)?.[1] ?? "";
 		},
 		/** Save the machine to `file` (and stop it with `stop`); returns its size in bytes. */
-		async save(file, { stop = false } = {}) {
-			const snap = await vm.snapshot({ stop });
+		async save(file, { stop = false, tries = 6 } = {}) {
+			// unkernel parks every task for the copy and gives up (EBUSY)
+			// when one does not park within its deadline, e.g. a busy app
+			// on a slow, loaded host (journal#156); the machine then runs on,
+			// so try again a little later.
+			let snap;
+			for (let i = 1; ; i++) {
+				try {
+					snap = await vm.snapshot({ stop });
+					break;
+				} catch (e) {
+					if (i >= tries || !/did not park|errno 16/.test(String(e))) throw e;
+					log(`[android] snapshot attempt ${i}: ${String(e).split("\n")[0]}; retrying`);
+					await sleep(15000);
+				}
+			}
 			const bytes = encodeSnapshot(snap);
 			writeFileSync(file, bytes);
 			log(`[android] snapshot ${file}: ${(bytes.length / 1048576).toFixed(0)} MiB at ${a.elapsed()} s`);
 			return bytes.length;
+		},
+		/** Android events from the bridge so far: { t, pid, level, tag, msg }. */
+		events: () => evs,
+		/**
+		 * The first event (already seen or coming) for which pred(e) holds.
+		 * Waits up to timeoutS seconds of host time.
+		 */
+		waitEvent(pred, { timeoutS = 1800, what = "event" } = {}) {
+			const seen = evs.find(pred);
+			if (seen) return Promise.resolve(seen);
+			return new Promise((resolve, reject) => {
+				const w = { pred, resolve };
+				evWaiters.add(w);
+				setTimeout(() => {
+					if (evWaiters.delete(w)) reject(new Error(`timeout waiting for ${what}`));
+				}, timeoutS * 1000);
+			});
 		},
 		console: () => con,
 		stop: () => vm.stop(),

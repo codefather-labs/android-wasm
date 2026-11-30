@@ -77,9 +77,29 @@ if [ -d "$here/overlay/redroid/files" ]; then
 			echo "overlay: $rel already exists in redroid (redroid changed?)" >&2
 			exit 1
 		fi
-		sudo install -D -m 0644 -o 0 -g 0 "$here/overlay/redroid/files/$rel" "$root/$rel"
+		case "$rel" in */bin/*) mode=0755 ;; *) mode=0644 ;; esac
+		sudo install -D -m "$mode" -o 0 -g 0 "$here/overlay/redroid/files/$rel" "$root/$rel"
 		echo "overlay: added file $rel"
 	done || exit 1
+fi
+
+# The overlay: small helpers from overlay/redroid/src/*.c, built static for
+# arm64 with zig (ZIG, default ~/.local/opt/zig-x86_64-linux-0.16.0/zig) and
+# installed as vendor/bin/NAME (root, 0755); an existing file stops the build.
+if [ -d "$here/overlay/redroid/src" ]; then
+	zig=${ZIG:-$HOME/.local/opt/zig-x86_64-linux-0.16.0/zig}
+	tmp=$(mktemp -d)
+	for c in "$here"/overlay/redroid/src/*.c; do
+		name=$(basename "$c" .c)
+		if sudo test -e "$root/vendor/bin/$name"; then
+			echo "overlay: vendor/bin/$name already exists in redroid (redroid changed?)" >&2
+			exit 1
+		fi
+		"$zig" cc -target aarch64-linux-musl -static -O2 -s -Wall -o "$tmp/$name" "$c" || exit 1
+		sudo install -D -m 0755 -o 0 -g 0 "$tmp/$name" "$root/vendor/bin/$name"
+		echo "overlay: built vendor/bin/$name"
+	done
+	rm -rf "$tmp"
 fi
 
 rm -f "$out"

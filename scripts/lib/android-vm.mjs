@@ -307,12 +307,15 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 		},
 		/** Android events from the bridge so far: { t, pid, level, tag, msg }. */
 		events: () => evs,
+		/** A mark in the event list: pass it as `after` to wait for new events only. */
+		mark: () => evs.length,
 		/**
-		 * The first event (already seen or coming) for which pred(e) holds.
-		 * Waits up to timeoutS seconds of host time.
+		 * The first event (already seen or coming) for which pred(e) holds,
+		 * among those from index `after` on (a.mark()). Waits up to timeoutS
+		 * seconds of host time.
 		 */
-		waitEvent(pred, { timeoutS = 1800, what = "event" } = {}) {
-			const seen = evs.find(pred);
+		waitEvent(pred, { timeoutS = 1800, what = "event", after = 0 } = {}) {
+			const seen = evs.slice(after).find(pred);
 			if (seen) return Promise.resolve(seen);
 			return new Promise((resolve, reject) => {
 				const w = { pred, resolve };

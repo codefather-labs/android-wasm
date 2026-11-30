@@ -40,15 +40,31 @@ try {
 	const ld = await a.waitEvent(displayed("com.android.launcher3"), { what: "launcher Displayed" });
 	step("launcher Displayed event", !!ld, ld.msg);
 
-	await a.sh0("am start -n com.android.settings/.Settings");
-	const ps = await a.waitEvent((e) => e.tag === "am_proc_start" && /com\.android\.settings/.test(e.msg),
-		{ timeoutS: 900, what: "am_proc_start settings" });
-	step("am_proc_start for Settings", !!ps, ps.msg);
-	const sd = await a.waitEvent(displayed("com.android.settings"), { timeoutS: 900, what: "Settings Displayed" });
-	step("Settings Displayed event", !!sd, sd.msg);
+	// From here on only new events count: the boot already produced an
+	// am_proc_start and a Displayed for com.android.settings (FallbackHome).
+	// Settings is force-stopped first, so `am start` has to start a process.
 	await a.sh0("am force-stop com.android.settings");
-	const pd = await a.waitEvent((e) => e.tag === "am_proc_died" && /com\.android\.settings/.test(e.msg),
-		{ timeoutS: 600, what: "am_proc_died settings" });
+	let m = a.mark();
+	await a.sh0("am start -W -n com.android.settings/.Settings", 900);
+	const ps = await a.waitEvent((e) => e.tag === "am_proc_start" && /com\.android\.settings/.test(e.msg),
+		{ timeoutS: 900, what: "am_proc_start settings", after: m });
+	step("am_proc_start for Settings", !!ps, ps.msg);
+	const sd = await a.waitEvent(displayed("com.android.settings/.Settings"), { timeoutS: 900, what: "Settings Displayed", after: m });
+	step("Settings Displayed event", !!sd, sd.msg);
+	const pid = ps.msg.match(/^\[\d+,(\d+),/)?.[1];
+	m = a.mark();
+	await a.sh0("am force-stop com.android.settings");
+	// A marker through the same bridge: is it alive after the stop?
+	await a.sh0("log -t kwevents marker-after-stop");
+	const mk = await a.waitEvent((e) => e.tag === "kwevents" && /marker-after-stop/.test(e.msg),
+		{ timeoutS: 300, what: "bridge marker", after: m });
+	step("bridge alive after force-stop", !!mk, `guest ${mk.t}`);
+	const pd = await a.waitEvent((e) => e.tag === "am_proc_died" && new RegExp(`^\\[\\d+,${pid},`).test(e.msg),
+		{ timeoutS: 300, what: "am_proc_died settings", after: m }).catch(async (e) => {
+		console.log("[events] guest event log for Settings:\n" +
+			await a.sh0(`logcat -d -b events | grep -E 'settings|${pid}' | tail -8`));
+		throw e;
+	});
 	step("am_proc_died for Settings", !!pd, pd.msg);
 } catch (e) {
 	step("scenario", false, String(e));

@@ -14,6 +14,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -162,6 +163,7 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 	const evWaiters = new Set();
 	if (events && vm.vsock) {
 		vm.vsock.listen(EVENT_PORT, (conn) => void readEvents(conn, (e) => {
+			e.h = Date.now() / 1000; // host receive time; e.t is the guest's (epoch s)
 			evs.push(e);
 			for (const w of [...evWaiters]) if (w.pred(e)) { evWaiters.delete(w); w.resolve(e); }
 			forwardEvent(e);
@@ -305,8 +307,34 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 			log(`[android] snapshot ${file}: ${(bytes.length / 1048576).toFixed(0)} MiB at ${a.elapsed()} s`);
 			return bytes.length;
 		},
-		/** Android events from the bridge so far: { t, pid, level, tag, msg }. */
+		/** Android events from the bridge so far: { t, h, pid, level, tag, msg } (t guest time, h host receive time). */
 		events: () => evs,
+		/**
+		 * Copy a host file into the guest at guestPath, over vsock (journal#130):
+		 * the host listens on `port`, the guest's /vendor/bin/kwvsget connects
+		 * and writes what it reads to guestPath. Checks the guest copy's
+		 * sha256 against the host file's; returns { bytes, seconds }.
+		 */
+		async push(file, guestPath, { port = 7071, timeoutS = 1800 } = {}) {
+			const data = readFileSync(file);
+			const sum = createHash("sha256").update(data).digest("hex");
+			const t0 = Date.now();
+			const l = vm.vsock.listen(port, (conn) => void (async () => {
+				const w = conn.writable.getWriter();
+				for (let off = 0; off < data.length; off += 65536) await w.write(data.subarray(off, off + 65536));
+				await w.close();
+			})());
+			try {
+				const q = guestPath.replace(/'/g, "'\\''");
+				const out = await a.sh0(`/vendor/bin/kwvsget ${port} > '${q}'; echo rc=$?; sha256sum '${q}'`, timeoutS);
+				if (!/rc=0/.test(out)) throw new Error(`kwvsget failed: ${out.trim()}`);
+				const got = out.match(/\b([0-9a-f]{64})\b/)?.[1];
+				if (got !== sum) throw new Error(`push ${file}: sha256 ${got} in the guest, ${sum} on the host`);
+			} finally {
+				l.close();
+			}
+			return { bytes: data.length, seconds: (Date.now() - t0) / 1000 };
+		},
 		/** A mark in the event list: pass it as `after` to wait for new events only. */
 		mark: () => evs.length,
 		/**

@@ -82,6 +82,16 @@ try {
 } catch (e) {
 	step("scenario", false, String(e));
 }
+// Delay from logcat to the host: host receive time minus the guest's own
+// timestamp, for the milestones (the guest clock follows the host's).
+{
+	const ms = a.events().filter((e) => /^(boot_progress_|kwevents|wm_boot_animation_done|sf_stop_bootanim)/.test(e.tag) ||
+		(e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed")));
+	const d = ms.map((e) => e.h - e.t).sort((x, y) => x - y);
+	const max = d.at(-1) ?? NaN, med = d[Math.floor(d.length / 2)] ?? NaN;
+	step("milestones reach the host within 5 s of their logcat time", d.length > 0 && max <= 5,
+		`${d.length} events, median ${med.toFixed(2)} s, max ${max.toFixed(2)} s`);
+}
 writeFileSync(outFile, a.events().map((e) => JSON.stringify(e)).join("\n") + "\n");
 console.log(`[events] ${a.events().length} events written to ${outFile}`);
 a.stop();

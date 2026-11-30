@@ -1,6 +1,6 @@
 # Lines removed from a redroid root file system before it becomes the guest's
 # disk (scripts/build-android-image.sh). One edit per line:
-#   FILE<TAB>EXTENDED-REGEX
+#   FILE<TAB>REGEX (read by both grep -E and Python re: no [[:classes:]])
 # Every regex must match at least one line, or the build stops: an edit that
 # no longer applies means redroid changed and the overlay must be revisited.
 #
@@ -10,3 +10,12 @@
 # root 0600 mode instead of the ueventd.rc rules. (journal#61, journal#63)
 vendor/build.prop	^# disable ueventd cold-boot for performance$
 vendor/build.prop	^ro\.cold_boot_done=true$
+#
+# redroid's ipconfigstore writes eth0's current IPv4 address as a static
+# Ethernet configuration, which suits a container whose address Docker set
+# before boot. Here eth0 has no address yet at post-fs-data (unkernel answers
+# DHCP), so the static configuration has no address, Android 16's IpClient
+# throws a NullPointerException in setIPv4Address, the network stack dies and
+# system_server goes down with it ("Lost network stack"). Without it, Android
+# runs DHCP on eth0 as a phone does. (journal#119)
+vendor/etc/init/redroid.common.rc	^ *exec - system system -- /vendor/bin/ipconfigstore$

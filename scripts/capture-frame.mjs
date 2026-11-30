@@ -20,7 +20,9 @@ if (!image || !out) {
 	process.exit(2);
 }
 const SECONDS = Number(secsArg);
-const SETTLE = 30;
+// SETTLE (env): seconds to let the home screen draw after boot_completed and
+// after the launcher resumes (default 30).
+const SETTLE = Number(process.env.SETTLE ?? 30);
 const [width, height] = sizeArg.split("x").map(Number);
 const unk = process.env.UNKERNEL ?? path.join(homedir(), "Documents/projects/unkernel");
 const { createKernel } = await import(path.join(unk, "js/node.ts"));
@@ -95,7 +97,7 @@ const vm = await createKernel({
 	display: { width, height },
 	onOutput: (b) => {
 		const text = Buffer.from(b).toString("latin1");
-		console_ = (console_ + text).slice(-4096);
+		console_ = (console_ + text).slice(-65536);
 		if (consoleLog) appendFileSync(consoleLog, text);
 	},
 });
@@ -163,6 +165,19 @@ if (bootedAt === null) {
 
 // The home screen: press HOME until the launcher is the resumed activity, let
 // it draw its icons, save; then swipe up for the app list and save that too.
+// BEFORE_HOME (env): a shell command run as root once boot completes, before
+// the launcher is brought up (for experiments such as a property change);
+// its output goes to the log. BEFORE_HOME_WAIT: seconds to collect it (30).
+if (process.env.BEFORE_HOME) {
+	// Its output goes to a file first and is printed afterwards with kernel
+	// messages muted, so console noise does not push it out of the buffer.
+	const q = (c) => c.replace(/'/g, "'\\''");
+	await sh(`su 0 sh -c '(${q(process.env.BEFORE_HOME)}) > /data/local/tmp/before_home.txt 2>&1'`,
+		Number(process.env.BEFORE_HOME_WAIT ?? 30) * 1000);
+	await sh("su 0 dmesg -n 1", 3000);
+	const o = await sh("su 0 cat /data/local/tmp/before_home.txt", 15000);
+	console.log(`[capture] BEFORE_HOME output:\n${o}`);
+}
 let launcher = null;
 for (let i = 0; i < 40 && !launcher; i++) {
 	await sh("input keyevent KEYCODE_HOME", 3000);

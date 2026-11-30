@@ -38,8 +38,11 @@ while IFS="$(printf '\t')" read -r file re; do
 	sudo python3 -I -c 'import re, sys
 p, rx = sys.argv[1], re.compile(sys.argv[2])
 with open(p, "r+") as f:
-    kept = [l for l in f if not rx.search(l.rstrip("\n"))]
-    f.seek(0); f.writelines(kept); f.truncate()' "$f" "$re"
+    lines = f.readlines()
+    kept = [l for l in lines if not rx.search(l.rstrip("\n"))]
+    if len(kept) == len(lines):
+        sys.exit("overlay: python removed nothing (a regex only grep understands?)")
+    f.seek(0); f.writelines(kept); f.truncate()' "$f" "$re" || exit 1
 	echo "overlay: $file: removed /$re/"
 done
 

@@ -19,3 +19,9 @@ vendor/build.prop	^ro\.cold_boot_done=true$
 # system_server goes down with it ("Lost network stack"). Without it, Android
 # runs DHCP on eth0 as a phone does. (journal#119)
 vendor/etc/init/redroid.common.rc	^ *exec - system system -- /vendor/bin/ipconfigstore$
+#
+# redroid empties /dev/input at early-init: in a container the host's input
+# nodes do not belong to Android. Under unkernel they are kwinput's keyboard,
+# mouse, tablet and touchscreen, which Android must see. (journal#134,
+# journal#135)
+vendor/etc/init/redroid.common.rc	^ *exec -- /bin/rm -rf /dev/input$

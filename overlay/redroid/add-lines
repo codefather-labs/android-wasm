@@ -7,5 +7,8 @@
 # among them, by ro.hw_timeout_multiplier (Build.HW_TIMEOUT_MULTIPLIER). Under
 # emulation the system server is many times slower than on a phone, and with
 # the default of 1 the Watchdog kills it in the middle of the first boot.
-# (journal#75, journal#76)
-vendor/build.prop	ro.hw_timeout_multiplier=5
+# (journal#75, journal#76) It is 20, not 5: the input-dispatch ANR timeout is
+# 5 s times the multiplier (InputConstants.java DEFAULT_DISPATCHING_TIMEOUT),
+# and at 5 (25 s) the launcher's first app-list draw at 1440x3120 raised
+# "Quickstep isn't responding" (journal#142).
+vendor/build.prop	ro.hw_timeout_multiplier=20

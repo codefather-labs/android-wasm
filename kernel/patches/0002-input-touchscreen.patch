@@ -1,0 +1,349 @@
+From: android-wasm
+Subject: [PATCH] input: a touchscreen in the host API and the CLI
+
+InputHost gains touch(slot, x, y, down) for kwinput's multi-touch
+touchscreen (device 3, CONFIG_INPUT_KWINPUT_TOUCHSCREEN in the kernel), with
+its open bit, release on close, snapshot state and the worker protocol
+(touchPos, touchSlot). The CLI takes {touch=SLOT,X,Y}, {touch=SLOT:0} and
+{tap=X,Y}. For Android guests (android-wasm journal#135).
+
+diff --git a/js/cli.ts b/js/cli.ts
+index fdf944b..bbe4a06 100644
+--- a/js/cli.ts
++++ b/js/cli.ts
+@@ -588,7 +588,7 @@ try {
+ 		display: displaySize ?? (flag("display") || flag("gpu")),
+ 		gpu: flag("gpu"),
+ 		onDisplay: (m: DisplayMode | null) => log(m ? `[host] display: ${m.width}x${m.height}, stride ${m.stride}` : "[host] display: closed"),
+-		onInput: (s: InputState) => log(`[host] evdev: keyboard ${s.keyboard ? "open" : "closed"}, mouse ${s.mouse ? "open" : "closed"}, tablet ${s.tablet ? "open" : "closed"}`),
++		onInput: (s: InputState) => log(`[host] evdev: keyboard ${s.keyboard ? "open" : "closed"}, mouse ${s.mouse ? "open" : "closed"}, tablet ${s.tablet ? "open" : "closed"}, touchscreen ${s.touch ? "open" : "closed"}`),
+ 		sound: sound.option,
+ 		vsock: !flag("no-vsock"),
+ 		shm: flag("shm"),
+@@ -629,15 +629,16 @@ if (interactive) {
+ 	// "\n" = Enter, "^C" = Ctrl-C, "{N}" = wait N seconds before the rest,
+ 	// "{sync}" = request a sync, "{fb=FILE}" = save the display's frame,
+ 	// "{save=FILE}", "{suspend=FILE}" = save a snapshot (and stop),
+-	// {key=..}, {rel=..}, {btn=..}, {wheel=..}, {abs=..}, {abtn=..}, {awheel=..} = evdev input.
+-	const parts = scripted.replace(/\\n/g, "\n").replace(/\^C/g, "\x03").split(/\{([\d.]+|sync|(?:fb|save|suspend|key|rel|btn|wheel|abs|abtn|awheel)=[^}]+)\}/);
++	// {key=..}, {rel=..}, {btn=..}, {wheel=..}, {abs=..}, {abtn=..}, {awheel=..},
++	// {touch=..}, {tap=..} = evdev input.
++	const parts = scripted.replace(/\\n/g, "\n").replace(/\^C/g, "\x03").split(/\{([\d.]+|sync|(?:fb|save|suspend|key|rel|btn|wheel|abs|abtn|awheel|touch|tap)=[^}]+)\}/);
+ 	let at = Number(opt("input-delay", "0")) * 1000;
+ 	parts.forEach((p, i) => {
+ 		if (i % 2 && p === "sync") setTimeout(requestSync, at);
+ 		else if (i % 2 && p.startsWith("fb=")) setTimeout(() => void dumpFrame(p.slice(3)), at);
+ 		else if (i % 2 && p.startsWith("save=")) setTimeout(() => void saveSnapshot(p.slice(5), false), at);
+ 		else if (i % 2 && p.startsWith("suspend=")) setTimeout(() => void saveSnapshot(p.slice(8), true), at);
+-		else if (i % 2 && /^(key|rel|btn|wheel|abs|abtn|awheel)=/.test(p)) setTimeout(() => injectInput(p), at);
++		else if (i % 2 && /^(key|rel|btn|wheel|abs|abtn|awheel|touch|tap)=/.test(p)) setTimeout(() => injectInput(p), at);
+ 		else if (i % 2) at += Number(p) * 1000;
+ 		else if (p) setTimeout(() => vm.write(p), at);
+ 	});
+@@ -679,7 +680,9 @@ function requestSync(): void {
+ }
+ 
+ // An evdev token from --input: key=K[:1|0], rel=DX,DY, btn=B:1|0, wheel=N,
+-// abs=X,Y (pixels of the mode, or X%,Y%), abtn=B:1|0, awheel=N.
++// abs=X,Y (pixels of the mode, or X%,Y%), abtn=B:1|0, awheel=N, and for a
++// kernel with the touchscreen touch=SLOT,X,Y (contact down or moved),
++// touch=SLOT:0 (lifted) and tap=X,Y (slot 0 down and up).
+ function injectInput(token: string): void {
+ 	const ev = vm.evdev;
+ 	const [what, arg = ""] = token.split("=", 2) as [string, string];
+@@ -703,6 +706,20 @@ function injectInput(token: string): void {
+ 		const [x, y] = arg.split(",").map((v, i) => v.endsWith("%") ? Number(v.slice(0, -1)) / 100
+ 			: (Number(v) + 0.5) / ((i ? m?.height : m?.width) ?? 1)) as [number, number];
+ 		note(`tablet to ${arg} (${x.toFixed(5)}, ${y.toFixed(5)})`, ev.moveTo(x, y));
++	} else if (what === "touch" || what === "tap") {
++		const m = vm.display?.mode ?? displaySize ?? { width: 640, height: 480 };
++		const norm = (v: string, i: number): number => v.endsWith("%") ? Number(v.slice(0, -1)) / 100
++			: (Number(v) + 0.5) / ((i ? m?.height : m?.width) ?? 1);
++		if (what === "tap") {
++			const [x, y] = arg.split(",").map(norm) as [number, number];
++			note(`tap ${arg}`, ev.touch(0, x, y, true));
++			note("tap up", ev.touch(0, 0, 0, false));
++		} else if (state === "0") {
++			note(`touch ${a} up`, ev.touch(Number(a), 0, 0, false));
++		} else {
++			const [slot, xs = "0", ys = "0"] = a!.split(",");
++			note(`touch ${slot} at ${xs},${ys}`, ev.touch(Number(slot), norm(xs, 0), norm(ys, 1), true));
++		}
+ 	} else if (what === "awheel") {
+ 		note(`tablet wheel ${Number(arg)}`, ev.tabletWheel(Number(arg)));
+ 	} else if (what === "rel") {
+diff --git a/js/core/input.ts b/js/core/input.ts
+index 9289fc8..e62c437 100644
+--- a/js/core/input.ts
++++ b/js/core/input.ts
+@@ -31,6 +31,13 @@ export const REL_Y = 1;
+ export const REL_WHEEL = 8;
+ export const ABS_X = 0;
+ export const ABS_Y = 1;
++export const ABS_MT_SLOT = 0x2f;
++export const ABS_MT_POSITION_X = 0x35;
++export const ABS_MT_POSITION_Y = 0x36;
++export const ABS_MT_TRACKING_ID = 0x39;
++export const BTN_TOUCH = 0x14a;
++/** Contacts the touchscreen tracks at once (the kernel's MT slots). */
++export const TOUCH_SLOTS = 10;
+ /** The tablet's ABS_X/ABS_Y range is 0..ABS_MAX. */
+ export const ABS_MAX = 32767;
+ export const BTN_LEFT = 0x110;
+@@ -40,6 +47,12 @@ export const BTN_MIDDLE = 0x112;
+ export const INPUT_KEYBOARD = 0;
+ export const INPUT_MOUSE = 1;
+ export const INPUT_TABLET = 2;
++/**
++ * A multi-touch touchscreen (protocol B, TOUCH_SLOTS slots, INPUT_PROP_DIRECT),
++ * registered only by kernels built with CONFIG_INPUT_KWINPUT_TOUCHSCREEN (for
++ * Android guests); positions are normalised like the tablet's.
++ */
++export const INPUT_TOUCH = 3;
+ 
+ const ENODEV = 19;
+ /** Queued events at most (each 4 numbers); further motion is dropped. */
+@@ -52,6 +65,8 @@ export interface InputState {
+ 	mouse: boolean;
+ 	/** The absolute pointer (tablet). A kernel without it never sets this. */
+ 	tablet: boolean;
++	/** The touchscreen. Only kernels with CONFIG_INPUT_KWINPUT_TOUCHSCREEN have it. */
++	touch: boolean;
+ }
+ 
+ /**
+@@ -66,6 +81,7 @@ export interface Evdev {
+ 	readonly keyboardOpen: boolean;
+ 	readonly mouseOpen: boolean;
+ 	readonly tabletOpen: boolean;
++	readonly touchOpen: boolean;
+ 	readonly state: InputState;
+ 	key(code: number, down: boolean): boolean;
+ 	button(code: number, down: boolean): boolean;
+@@ -74,6 +90,12 @@ export interface Evdev {
+ 	moveTo(x: number, y: number): boolean;
+ 	tabletButton(code: number, down: boolean): boolean;
+ 	tabletWheel(clicks: number): boolean;
++	/**
++	 * Touch contact `slot` (0..TOUCH_SLOTS-1) down at, or moved to, (x, y)
++	 * normalised like moveTo(); `down` false lifts it. Dropped while the
++	 * touchscreen is closed.
++	 */
++	touch(slot: number, x: number, y: number, down: boolean): boolean;
+ 	releaseAll(): void;
+ }
+ 
+@@ -96,6 +118,8 @@ export interface InputSnapshot {
+ 	keys: number[];
+ 	buttons: number[];
+ 	tabletButtons: number[];
++	/** Touch slots down (older snapshots: none). */
++	touches?: number[];
+ 	/** Events the guest had not read yet, flat: device, type, code, value. */
+ 	queue: number[];
+ }
+@@ -119,6 +143,11 @@ export class InputHost implements Evdev {
+ 	#keys = new Set<number>();
+ 	#buttons = new Set<number>();
+ 	#tabletButtons = new Set<number>();
++	/** Touch slots down, and the next tracking id. */
++	#touches = new Set<number>();
++	#trackingId = 0;
++	/** Position for the next touchSlot() (touchPos()), normalised. */
++	#touchAt: [number, number] = [0, 0];
+ 	/** Last absolute position sent (device units), to skip repeats. */
+ 	#abs: [number, number] = [-1, -1];
+ 	#memory: () => WebAssembly.Memory;
+@@ -147,8 +176,13 @@ export class InputHost implements Evdev {
+ 		return !!(this.mask & (1 << INPUT_TABLET));
+ 	}
+ 
++	/** Some program has the touchscreen open. */
++	get touchOpen(): boolean {
++		return !!(this.mask & (1 << INPUT_TOUCH));
++	}
++
+ 	get state(): InputState {
+-		return { keyboard: this.keyboardOpen, mouse: this.mouseOpen, tablet: this.tabletOpen };
++		return { keyboard: this.keyboardOpen, mouse: this.mouseOpen, tablet: this.tabletOpen, touch: this.touchOpen };
+ 	}
+ 
+ 	/**
+@@ -228,18 +262,54 @@ export class InputHost implements Evdev {
+ 		return clicks ? this.#send(INPUT_TABLET, [EV_REL, REL_WHEEL, clicks]) : true;
+ 	}
+ 
++	touch(slot: number, x: number, y: number, down: boolean): boolean {
++		this.touchPos(x, y);
++		return this.touchSlot(slot, down);
++	}
++
++	/** @internal The position for the next touchSlot() (the worker protocol sends the two apart). */
++	touchPos(x: number, y: number): void {
++		this.#touchAt = [x, y];
++	}
++
++	/** @internal Contact `slot` down at (or moved to) the touchPos() position, or lifted. */
++	touchSlot(slot: number, down: boolean): boolean {
++		slot = Math.trunc(slot);
++		if (!(slot >= 0 && slot < TOUCH_SLOTS)) return false;
++		const ev: number[] = [EV_ABS, ABS_MT_SLOT, slot];
++		const before = this.#touches.size;
++		if (down) {
++			if (!this.touchOpen || this.#queue.length >= MAX_QUEUED * 4) return this.#drop();
++			const [x, y] = this.#touchAt;
++			if (!this.#touches.has(slot)) {
++				this.#touches.add(slot);
++				ev.push(EV_ABS, ABS_MT_TRACKING_ID, this.#trackingId);
++				this.#trackingId = (this.#trackingId + 1) & 0xffff;
++			}
++			ev.push(EV_ABS, ABS_MT_POSITION_X, Math.min(ABS_MAX, Math.max(0, Math.floor(x * (ABS_MAX + 1)))));
++			ev.push(EV_ABS, ABS_MT_POSITION_Y, Math.min(ABS_MAX, Math.max(0, Math.floor(y * (ABS_MAX + 1)))));
++		} else {
++			if (!this.#touches.delete(slot)) return false;
++			ev.push(EV_ABS, ABS_MT_TRACKING_ID, -1);
++		}
++		if (before === 0 && this.#touches.size > 0) ev.push(EV_KEY, BTN_TOUCH, 1);
++		if (before > 0 && this.#touches.size === 0) ev.push(EV_KEY, BTN_TOUCH, 0);
++		return this.#send(INPUT_TOUCH, ev);
++	}
++
+ 	/** Release every key and button the guest saw pressed (e.g. when the page loses focus). */
+ 	releaseAll(): void {
+ 		for (const c of [...this.#keys]) this.key(c, false);
+ 		for (const b of [...this.#buttons]) this.button(b, false);
+ 		for (const b of [...this.#tabletButtons]) this.tabletButton(b, false);
++		for (const s of [...this.#touches]) this.touchSlot(s, false);
+ 	}
+ 
+ 	/** The state a snapshot keeps. */
+ 	saveState(): InputSnapshot {
+ 		return {
+ 			mask: this.mask, keys: [...this.#keys], buttons: [...this.#buttons], tabletButtons: [...this.#tabletButtons],
+-			queue: this.#queue.slice(),
++			touches: [...this.#touches], queue: this.#queue.slice(),
+ 		};
+ 	}
+ 
+@@ -256,6 +326,7 @@ export class InputHost implements Evdev {
+ 		this.#keys = new Set(s.keys);
+ 		this.#buttons = new Set(s.buttons);
+ 		this.#tabletButtons = new Set(s.tabletButtons);
++		this.#touches = new Set(s.touches ?? []);
+ 		this.#abs = [-1, -1];
+ 		this.releaseAll();
+ 		if (this.#queue.length) this.#raise();
+@@ -306,6 +377,7 @@ export class InputHost implements Evdev {
+ 				if (closed & (1 << INPUT_MOUSE)) for (const b of [...this.#buttons]) this.button(b, false);
+ 				if (closed & (1 << INPUT_TABLET)) for (const b of [...this.#tabletButtons]) this.tabletButton(b, false);
+ 				if (closed & (1 << INPUT_TABLET)) this.#abs = [-1, -1];
++				if (closed & (1 << INPUT_TOUCH)) for (const s of [...this.#touches]) this.touchSlot(s, false);
+ 				try { this.#onChange?.(this.state); } catch {}
+ 			},
+ 		};
+diff --git a/js/core/worker-devices.ts b/js/core/worker-devices.ts
+index 8249a26..7bf9f72 100644
+--- a/js/core/worker-devices.ts
++++ b/js/core/worker-devices.ts
+@@ -39,7 +39,7 @@
+ //   (worker-serve.ts).
+ 
+ import { xrgbToRgba, type DisplayFrame, type DisplayMode } from "./display.ts";
+-import { INPUT_KEYBOARD, INPUT_MOUSE, INPUT_TABLET, type Evdev, type InputState } from "./input.ts";
++import { INPUT_KEYBOARD, INPUT_MOUSE, INPUT_TABLET, INPUT_TOUCH, type Evdev, type InputState } from "./input.ts";
+ import type { SoundChunk, SoundEvent, SoundFormat, SoundSink, SoundState } from "./sound.ts";
+ import { SoundRingReader } from "./sound-ring.ts";
+ import { EVDEV_OP, type ToWorker } from "./worker-protocol.ts";
+@@ -66,6 +66,7 @@ export class RemoteEvdev implements Evdev {
+ 	#keys = new Set<number>();
+ 	#buttons = new Set<number>();
+ 	#tabletButtons = new Set<number>();
++	#touches = new Set<number>();
+ 	#shared: SharedOwner | undefined;
+ 
+ 	constructor(post: (msg: ToWorker) => void, shared?: SharedOwner) {
+@@ -76,8 +77,9 @@ export class RemoteEvdev implements Evdev {
+ 	get keyboardOpen(): boolean { return !!(this.mask & (1 << INPUT_KEYBOARD)); }
+ 	get mouseOpen(): boolean { return !!(this.mask & (1 << INPUT_MOUSE)); }
+ 	get tabletOpen(): boolean { return !!(this.mask & (1 << INPUT_TABLET)); }
++	get touchOpen(): boolean { return !!(this.mask & (1 << INPUT_TOUCH)); }
+ 	get state(): InputState {
+-		return { keyboard: this.keyboardOpen, mouse: this.mouseOpen, tablet: this.tabletOpen };
++		return { keyboard: this.keyboardOpen, mouse: this.mouseOpen, tablet: this.tabletOpen, touch: this.touchOpen };
+ 	}
+ 
+ 	/** @internal The worker reported the open mask: keys on a device that closed were released there. */
+@@ -87,6 +89,7 @@ export class RemoteEvdev implements Evdev {
+ 		if (closed & (1 << INPUT_KEYBOARD)) this.#keys.clear();
+ 		if (closed & (1 << INPUT_MOUSE)) this.#buttons.clear();
+ 		if (closed & (1 << INPUT_TABLET)) this.#tabletButtons.clear();
++		if (closed & (1 << INPUT_TOUCH)) this.#touches.clear();
+ 	}
+ 
+ 	#held(set: Set<number>, open: boolean, op: number, code: number, down: boolean): boolean {
+@@ -139,10 +142,26 @@ export class RemoteEvdev implements Evdev {
+ 		return true;
+ 	}
+ 
++	touch(slot: number, x: number, y: number, down: boolean): boolean {
++		if (down) {
++			if (!this.touchOpen) return false;
++			// A new contact goes out at once; moves of a held one batch like motion.
++			const moving = this.#touches.has(slot);
++			this.#touches.add(slot);
++			this.#queue(EVDEV_OP.touchPos, x, y, moving);
++			this.#queue(EVDEV_OP.touchSlot, slot, 1, moving);
++			return true;
++		}
++		if (!this.#touches.delete(slot)) return false;
++		this.#queue(EVDEV_OP.touchSlot, slot, 0);
++		return true;
++	}
++
+ 	releaseAll(): void {
+ 		for (const c of [...this.#keys]) this.key(c, false);
+ 		for (const b of [...this.#buttons]) this.button(b, false);
+ 		for (const b of [...this.#tabletButtons]) this.tabletButton(b, false);
++		for (const s of [...this.#touches]) this.touch(s, 0, 0, false);
+ 	}
+ 
+ 	#queue(op: number, a: number, b: number, motion = false): void {
+diff --git a/js/core/worker-protocol.ts b/js/core/worker-protocol.ts
+index 44abd25..b4683d3 100644
+--- a/js/core/worker-protocol.ts
++++ b/js/core/worker-protocol.ts
+@@ -103,7 +103,7 @@ export interface WorkerBootSpec {
+  * Evdev calls in an "evdev" message: flat triples (op, a, b), applied in
+  * order to the worker's InputHost. Booleans are 1 or 0.
+  */
+-export const EVDEV_OP = { key: 0, button: 1, move: 2, wheel: 3, moveTo: 4, tabletButton: 5, tabletWheel: 6, releaseAll: 7 } as const;
++export const EVDEV_OP = { key: 0, button: 1, move: 2, wheel: 3, moveTo: 4, tabletButton: 5, tabletWheel: 6, releaseAll: 7, touchPos: 8, touchSlot: 9 } as const;
+ 
+ /** An ExitResult with `error` reduced to something structured clone accepts. */
+ export interface WorkerExit {
+diff --git a/js/core/worker-serve.ts b/js/core/worker-serve.ts
+index 7dbdad9..a988800 100644
+--- a/js/core/worker-serve.ts
++++ b/js/core/worker-serve.ts
+@@ -324,7 +324,7 @@ export function serveKernel(port: WorkerPort, options: ServeKernelOptions = {}):
+ 					shared?.onMode(mode); // a new frame buffer goes first
+ 					post({ t: "display", mode });
+ 				} : undefined,
+-				onInput: spec.display ? (s) => post({ t: "input-state", mask: (s.keyboard ? 1 : 0) | (s.mouse ? 2 : 0) | (s.tablet ? 4 : 0) }) : undefined,
++				onInput: spec.display ? (s) => post({ t: "input-state", mask: (s.keyboard ? 1 : 0) | (s.mouse ? 2 : 0) | (s.tablet ? 4 : 0) | (s.touch ? 8 : 0) }) : undefined,
+ 				sound: sound ?? false,
+ 				// The protocol (VsockHost) runs on the owner; this side passes the packets.
+ 				vsock: spec.vsock ? { raw: { onPacket: onVsockPacket, onInit: (guestCid, rxMax) => post({ t: "vsock-ready", guestCid, rxMax }), keep: spec.vsockKeep } } : false,
+diff --git a/js/core/worker-shared.ts b/js/core/worker-shared.ts
+index 802464b..ba31d26 100644
+--- a/js/core/worker-shared.ts
++++ b/js/core/worker-shared.ts
+@@ -408,6 +408,8 @@ export function applyEvdev(ev: InputHost, op: number, a: number, b: number): voi
+ 	case EVDEV_OP.tabletButton: ev.tabletButton(a, !!b); break;
+ 	case EVDEV_OP.tabletWheel: ev.tabletWheel(a); break;
+ 	case EVDEV_OP.releaseAll: ev.releaseAll(); break;
++	case EVDEV_OP.touchPos: ev.touchPos(a, b); break;
++	case EVDEV_OP.touchSlot: ev.touchSlot(a, !!b); break;
+ 	}
+ }
+ 

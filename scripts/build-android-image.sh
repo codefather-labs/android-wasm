@@ -66,6 +66,22 @@ with open(p, "r+") as f:
 	echo "overlay: $file: added '$line'"
 done
 
+# The overlay: whole files under overlay/redroid/files, put at the same path
+# in the root (owner root, mode 0644, directories 0755). A file redroid
+# already has stops the build: redroid changed, and the overlay must be
+# revisited rather than overwrite it.
+if [ -d "$here/overlay/redroid/files" ]; then
+	(cd "$here/overlay/redroid/files" && find . -type f) | while read -r rel; do
+		rel=${rel#./}
+		if sudo test -e "$root/$rel"; then
+			echo "overlay: $rel already exists in redroid (redroid changed?)" >&2
+			exit 1
+		fi
+		sudo install -D -m 0644 -o 0 -g 0 "$here/overlay/redroid/files/$rel" "$root/$rel"
+		echo "overlay: added file $rel"
+	done || exit 1
+fi
+
 rm -f "$out"
 sudo mke2fs -q -t ext4 -L kwandroid -d "$root" -E root_owner=0:0 "$out" 4G
 sudo chown "$(id -u):$(id -g)" "$out"

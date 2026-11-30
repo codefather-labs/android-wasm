@@ -1,0 +1,141 @@
+From: android-wasm
+Subject: [PATCH] kwinput: an optional multi-touch touchscreen
+
+With CONFIG_INPUT_KWINPUT_TOUCHSCREEN, kwinput registers a fourth device:
+a direct multi-touch touchscreen (protocol B, 10 slots), fed by the host's
+touch() (js/core/input.ts). Android takes it as its touchscreen; the
+tablet has no BTN_TOUCH and stays a desktop pointer. android-wasm
+journal#135.
+
+diff --git a/drivers/input/Kconfig b/drivers/input/Kconfig
+index 92a39d434..6266755ad 100644
+--- a/drivers/input/Kconfig
++++ b/drivers/input/Kconfig
+@@ -161,6 +161,14 @@ config INPUT_KWINPUT
+ 	  host of a unkernel instance (js/core/input.ts). They are
+ 	  registered only when the host has a display (FB_KWFB).
+ 
++config INPUT_KWINPUT_TOUCHSCREEN
++	bool "kwinput: a multi-touch touchscreen"
++	depends on INPUT_KWINPUT
++	help
++	  Also offer the host's touch input as a multi-touch touchscreen
++	  (protocol B, 10 contacts, a direct device), as phones have. Android
++	  takes it as its touchscreen. Desktop guests do not need it.
++
+ config INPUT_KUNIT_TEST
+ 	tristate "KUnit tests for Input" if !KUNIT_ALL_TESTS
+ 	depends on INPUT && KUNIT
+diff --git a/drivers/input/kwinput.c b/drivers/input/kwinput.c
+index 39d2d9ca4..39bd9f98f 100644
+--- a/drivers/input/kwinput.c
++++ b/drivers/input/kwinput.c
+@@ -15,6 +15,11 @@
+  *    libinput take absolute axes with mouse buttons and without BTN_TOUCH
+  *    or a stylus as a mouse (ID_INPUT_MOUSE) with absolute motion, and X's
+  *    evdev driver as an absolute pointer scaled to the screen.
++ *  - with CONFIG_INPUT_KWINPUT_TOUCHSCREEN, a multi-touch touchscreen
++ *    (event3: protocol B with KWINPUT_TOUCH_SLOTS slots, BTN_TOUCH,
++ *    INPUT_PROP_DIRECT, ABS_MT_POSITION_X/Y over 0..KWINPUT_ABS_MAX), for
++ *    guests that expect a phone's input, such as Android. The host sends the
++ *    slot events itself (js/core/input.ts touch()).
+  * Separate devices, so that each classifies the usual way.
+  *
+  * The host queues events and raises WASM_IRQ_INPUT in wasm_host_irqs; like
+@@ -37,6 +42,7 @@
+ 
+ #include <linux/init.h>
+ #include <linux/input.h>
++#include <linux/input/mt.h>
+ #include <linux/interrupt.h>
+ #include <linux/module.h>
+ #include <asm/irq.h>
+@@ -44,7 +50,7 @@
+ 
+ /* One event, written by the host (js/core/input.ts). */
+ struct kwinput_event {
+-	u16 dev;	/* KWINPUT_KEYBOARD, KWINPUT_MOUSE or KWINPUT_TABLET */
++	u16 dev;	/* KWINPUT_KEYBOARD, _MOUSE, _TABLET or _TOUCH */
+ 	u16 type;
+ 	u16 code;
+ 	u16 reserved;
+@@ -54,7 +60,9 @@ struct kwinput_event {
+ #define KWINPUT_KEYBOARD	0
+ #define KWINPUT_MOUSE		1
+ #define KWINPUT_TABLET		2
+-#define KWINPUT_NDEV		3
++#define KWINPUT_TOUCH		3	/* CONFIG_INPUT_KWINPUT_TOUCHSCREEN */
++#define KWINPUT_NDEV		4
++#define KWINPUT_TOUCH_SLOTS	10
+ #define KWINPUT_ABS_MAX		32767
+ #define KWINPUT_BATCH		64
+ 
+@@ -82,7 +90,7 @@ static irqreturn_t kwinput_irq(int irq, void *dev_id)
+ 		for (i = 0; i < n; i++) {
+ 			const struct kwinput_event *e = &kwinput_buf[i];
+ 
+-			if (e->dev < KWINPUT_NDEV)
++			if (e->dev < KWINPUT_NDEV && kwinput_dev[e->dev])
+ 				input_event(kwinput_dev[e->dev], e->type,
+ 					    e->code, e->value);
+ 		}
+@@ -146,7 +154,8 @@ static struct input_dev *__init kwinput_alloc(unsigned long which,
+ 		return NULL;
+ 	dev->name = name;
+ 	dev->phys = which == KWINPUT_KEYBOARD ? "kwinput/input0" :
+-		    which == KWINPUT_MOUSE ? "kwinput/input1" : "kwinput/input2";
++		    which == KWINPUT_MOUSE ? "kwinput/input1" :
++		    which == KWINPUT_TABLET ? "kwinput/input2" : "kwinput/input3";
+ 	dev->id.bustype = BUS_VIRTUAL;
+ 	dev->id.vendor = 0x6b77;	/* "kw" */
+ 	dev->id.product = product;
+@@ -157,6 +166,36 @@ static struct input_dev *__init kwinput_alloc(unsigned long which,
+ 	return dev;
+ }
+ 
++/* The touchscreen (CONFIG_INPUT_KWINPUT_TOUCHSCREEN); after the others. */
++static int __init kwinput_touch_init(void)
++{
++	struct input_dev *ts;
++	int err;
++
++	if (!IS_ENABLED(CONFIG_INPUT_KWINPUT_TOUCHSCREEN))
++		return 0;
++	ts = kwinput_alloc(KWINPUT_TOUCH, "kwinput touchscreen", 4);
++	if (!ts)
++		return -ENOMEM;
++	input_set_abs_params(ts, ABS_MT_POSITION_X, 0, KWINPUT_ABS_MAX, 0, 0);
++	input_set_abs_params(ts, ABS_MT_POSITION_Y, 0, KWINPUT_ABS_MAX, 0, 0);
++	/* Slots, tracking ids, BTN_TOUCH, ABS_X/ABS_Y and INPUT_PROP_DIRECT. */
++	err = input_mt_init_slots(ts, KWINPUT_TOUCH_SLOTS, INPUT_MT_DIRECT);
++	if (err)
++		goto err_free;
++	kwinput_dev[KWINPUT_TOUCH] = ts;
++	err = input_register_device(ts);
++	if (err) {
++		kwinput_dev[KWINPUT_TOUCH] = NULL;
++		goto err_free;
++	}
++	return 0;
++
++err_free:
++	input_free_device(ts);
++	return err;
++}
++
+ static int __init kwinput_init(void)
+ {
+ 	struct input_dev *kbd, *mouse, *tablet;
+@@ -217,7 +256,11 @@ static int __init kwinput_init(void)
+ 		kbd = mouse = NULL;
+ 		goto err_irq;
+ 	}
+-	pr_info("kwinput: host keyboard, mouse and tablet\n");
++	err = kwinput_touch_init();
++	if (err)
++		pr_warn("kwinput: no touchscreen (%d)\n", err);
++	pr_info("kwinput: host keyboard, mouse and tablet%s\n",
++		kwinput_dev[KWINPUT_TOUCH] ? ", touchscreen" : "");
+ 	return 0;
+ 
+ err_irq:

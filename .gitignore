@@ -9,3 +9,4 @@ tests/bpf/bpf_smoke
 tests/bpf/ringbuf_test
 tests/bpf/jit_alu
 tests/bpf/host/emitter.inc
+.harness/callback.local

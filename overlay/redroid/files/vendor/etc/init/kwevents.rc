@@ -3,7 +3,7 @@
 # (vendor/bin/kwevpipe, built from overlay/redroid/src/kwevpipe.c). The host
 # side is scripts/lib/android-vm.mjs; it may forward them to the harness.
 # Development tooling: nothing is sent unless the host listens on the port.
-service kwevents /system/bin/sh -c "/system/bin/logcat -v epoch -b events -b system -b main -b crash -s kwevents:V boot_progress_start:V boot_progress_preload_start:V boot_progress_preload_end:V boot_progress_system_run:V boot_progress_pms_start:V boot_progress_pms_ready:V boot_progress_ams_ready:V boot_progress_enable_screen:V wm_boot_animation_done:V sf_stop_bootanim:V am_proc_start:V am_proc_died:V am_crash:V am_anr:V am_activity_launch_time:V am_wtf:V ActivityTaskManager:I AndroidRuntime:E DEBUG:F libc:F | /vendor/bin/kwevpipe 7070"
+service kwevents /system/bin/sh -c "/system/bin/logcat -v epoch -b events -b system -b main -b crash -s kwevents:V boot_progress_start:V boot_progress_preload_start:V boot_progress_preload_end:V boot_progress_system_run:V boot_progress_pms_start:V boot_progress_pms_ready:V boot_progress_ams_ready:V boot_progress_enable_screen:V wm_boot_animation_done:V sf_stop_bootanim:V am_proc_start:V am_proc_died:V am_kill:V am_crash:V am_anr:V am_activity_launch_time:V am_wtf:V ActivityTaskManager:I AndroidRuntime:E DEBUG:F libc:F | /vendor/bin/kwevpipe 7070"
     class late_start
     user root
     group log

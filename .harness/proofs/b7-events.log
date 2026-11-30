@@ -1,0 +1,16 @@
+[host] warning: unresolved imports: env.__get_vm_area_node
+[events] boot_progress_start at guest 1796068360.307 (host 11 s)
+[events] boot_progress_system_run at guest 1796068371.722 (host 21 s)
+[events] boot_progress_ams_ready at guest 1796068682.116 (host 331 s)
+[events] boot_progress_enable_screen at guest 1796068704.131 (host 353 s)
+[events] PASS boot stages in order: boot_progress_start < boot_progress_system_run < boot_progress_ams_ready < boot_progress_enable_screen
+[events] PASS boot_completed event: guest 1796068712.302
+[android] boot_completed at 363 s
+[events] PASS launcher Displayed event: Displayed com.android.launcher3/.uioverrides.QuickstepLauncher for user 0: +1m6s257ms
+[events] PASS am_proc_start for Settings: [0,1801,1000,com.android.settings,next-top-activity,{com.android.settings/com.android.settings.Settings}]
+[events] PASS Settings Displayed event: Displayed com.android.settings/.Settings for user 0: +20s931ms
+[events] PASS bridge alive after force-stop: guest 1796068833.392
+[events] PASS am_kill for Settings (force-stop): [0,1801,com.android.settings,0,stop com.android.settings due to from pid 1843,265836]
+[events] PASS am_proc_died for Settings (SIGKILL): [0,1856,com.android.settings,0,2]
+[events] 334 events written to .harness/proofs/b7-events.jsonl
+[events] ok (8/8)

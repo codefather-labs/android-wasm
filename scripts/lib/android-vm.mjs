@@ -38,6 +38,19 @@ export function region(f, x, y, w, h) {
 	return { colours: seen.size, luma: n ? luma / n : 0 };
 }
 
+/**
+ * Linux key codes (include/uapi/linux/input-event-codes.h) for typeText():
+ * letters by their QWERTY rows, digits, and a few named keys.
+ */
+export const KEY = (() => {
+	const k = { ENTER: 28, BACKSPACE: 14, LEFTSHIFT: 42, SPACE: 57, MINUS: 12, DOT: 52, TAB: 15 };
+	"1234567890".split("").forEach((c, i) => (k[c] = 2 + i));
+	"qwertyuiop".split("").forEach((c, i) => (k[c] = 16 + i));
+	"asdfghjkl".split("").forEach((c, i) => (k[c] = 30 + i));
+	"zxcvbnm".split("").forEach((c, i) => (k[c] = 44 + i));
+	return k;
+})();
+
 export const EVENT_PORT = 7070;
 
 /**
@@ -266,6 +279,24 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 		},
 		region: (f, x, y, w, h) => region(f, x, y, w, h),
 		/** Touch at display pixels; `down` false lifts slot `slot`. */
+		/** Press and release one key on the evdev keyboard, by Linux key code. */
+		async key(code, { shift = false, holdMs = 60 } = {}) {
+			if (shift && !vm.evdev.key(KEY.LEFTSHIFT, true)) throw new Error("keyboard not open");
+			if (!vm.evdev.key(code, true)) throw new Error("keyboard not open");
+			await sleep(holdMs);
+			vm.evdev.key(code, false);
+			if (shift) vm.evdev.key(KEY.LEFTSHIFT, false);
+			await sleep(holdMs);
+		},
+		/** Type ASCII letters, digits, space, '-' and '.' on the evdev keyboard. */
+		async typeText(text, opts) {
+			for (const ch of text) {
+				const lo = ch.toLowerCase();
+				const code = KEY[lo] ?? KEY[{ " ": "SPACE", "-": "MINUS", ".": "DOT", "\n": "ENTER" }[ch]];
+				if (code === undefined) throw new Error(`typeText: no key for ${JSON.stringify(ch)}`);
+				await a.key(code, { ...opts, shift: ch !== lo });
+			}
+		},
 		touch(slot, x, y, down = true) {
 			return vm.evdev.touch(slot, (x + 0.5) / width, (y + 0.5) / height, down);
 		},

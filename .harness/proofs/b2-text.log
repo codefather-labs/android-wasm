@@ -1,0 +1,41 @@
+[text] keyboard open: true, touch open: true
+[text] Android's input devices:
+    1: kwinput keyboard
+      Classes: KEYBOARD | ALPHAKEY
+    2: kwinput mouse
+      Classes: CURSOR
+    3: kwinput tablet
+      Classes: ROTARY_ENCODER
+    4: kwinput touchscreen
+      Classes: TOUCH | TOUCH_MT
+      Classes: KEYBOARD | ALPHAKEY | DPAD | VIRTUAL
+    KeyboardType: 2
+    KeyboardType: 0
+    KeyboardType: 0
+    KeyboardType: 0
+    KeyboardType: 2
+      0: name=584e06c Taskbar, id=96, displayId=0, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY | WATCH_OUTSIDE_TOUCH | SLIPPERY, alpha=1, frame=[0,2940][1440,3120], globalScale=1, applicationInfo.name=, applicationInfo.token=<null
+      1: name=2e831d5 StatusBar, id=89, displayId=0, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY, alpha=1, frame=[0,0][1440,90], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=[0,0][1440,90], o
+      2: name=Dim layer#59, id=59, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=820, owne
+      3: name=Dim layer#58, id=58, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_VISIBLE, alpha=1, frame=[0,0][0,0], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=820, owne
+      4: name=99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher, id=99, displayId=0, inputConfig=DUPLICATE_TOUCH_TO_WALLPAPER, alpha=1, frame=[0,0][1440,3120], globalScale=1, applicationInfo.name=Ac
+      5: name=8b3c06e ActivityRecordInputSink com.android.launcher3/.uioverrides.QuickstepLauncher, id=81, displayId=0, inputConfig=NO_INPUT_CHANNEL | NOT_FOCUSABLE, alpha=1, frame=[0,0][0,0], globalScale=0, applicationInfo.name=,
+      6: name=Wallpaper BBQ wrapper#75, id=75, displayId=0, inputConfig=NO_INPUT_CHANNEL, alpha=1, frame=[-72,-156][3018,3276], globalScale=1, applicationInfo.name=, applicationInfo.token=<null>, touchableRegion=<empty>, ownerPid=
+      7: name=9f5cf5e com.android.systemui.wallpapers.ImageWallpaper, id=74, displayId=0, inputConfig=NOT_FOCUSABLE | NOT_TOUCHABLE | IS_WALLPAPER, alpha=1, frame=[-72,-156][-72,-156], globalScale=1, applicationInfo.name=, applica
+    0: 'PointerEventDispatcher0', 
+    500: channelName='584e06c Taskbar', status=NORMAL, monitor=false, responsive=true
+    502: channelName='8bb2bc6 InputMethod', status=NORMAL, monitor=false, responsive=true
+    450: channelName='9f5cf5e com.android.systemui.wallpapers.ImageWallpaper', status=NORMAL, monitor=false, responsive=true
+    485: channelName='2e831d5 StatusBar', status=NORMAL, monitor=false, responsive=true
+    433: channelName='207be8c ScreenDecorOverlay', status=NORMAL, monitor=false, responsive=true
+    489: channelName='5cd18e2 NotificationShade', status=NORMAL, monitor=false, responsive=true
+    505: channelName='99436a2 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher', status=NORMAL, monitor=false, responsive=true
+
+[text] PASS Android has an alphabetic hardware keyboard (ALPHAKEY): Classes: KEYBOARD | ALPHAKEY
+[text] PASS a touch swipe scrolls Settings' list: left the screen: Network &amp; internet, WiâFi, hotspot, Connected devices, Bluetooth, pairing; came in: Battery, 0%, System, Languages, gestures, time, backup
+[android] frame .harness/proofs/b2-scrolled.png at 100 s
+[text] PASS Settings search activity found: com.android.settings.intelligence/.search.SearchActivity
+[text] PASS text typed on the evdev keyboard lands in the search field: a android.widget.AutoCompleteTextView holds "wifi"
+[android] frame .harness/proofs/b2-search-wifi.png at 231 s
+[text] search results mentioning Wi-Fi: wifi | Wi-Fi | Wi-Fi scanning | Wi-Fi certificate | Wi-Fi scanning
+[text] ok (4/4)

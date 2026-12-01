@@ -142,6 +142,20 @@
               "type": "integer"
             }
           }
+        },
+        "board": {
+          "type": "string",
+          "description": "ro.product.board (Build.BOARD). Not ro.board.platform: that one picks HAL modules (journal#225)."
+        },
+        "metadata": {
+          "description": "The device's software metadata, exact strings from the phone (spec journal#228): ro.build.* and ro.<partition>.build.*. The functional version (ro.build.version.release, sdk, codename...) is never allowed here: it stays the image's.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^ro\\.([a-z_]+\\.)?build\\.((fingerprint|id|display\\.id|date|date\\.utc|type|tags|description|flavor|product|user|host)|version\\.(incremental|security_patch))$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       }
     },

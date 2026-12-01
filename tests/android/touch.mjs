@@ -55,17 +55,23 @@ try {
 	// frame (its light background mid-screen). The view dump is no proof: its
 	// AllApps container exists even when closed, at size 0x0.
 	await a.swipe(a.width / 2, a.height * 0.9, a.width / 2, a.height * 0.3, 500);
-	const sx = Math.round(a.width * 0.5), sy = Math.round(a.height * 0.305);
-	const list = await a.waitFrame((f) => mid(f) > 180 && a.region(f, sx - 80, sy - 80, 160, 160).colours >= 8,
-		{ timeoutS: 600, everyS: 2, what: "app list with Settings" }).catch(() => null);
+	const list = await a.waitFrame((f) => mid(f) > 180, { timeoutS: 600, everyS: 2, what: "app list" }).catch(() => null);
 	step("swipe opens the app list", !!list, list ? `at ${a.elapsed()} s` : "the frame still shows the home screen");
 	await a.frame(out("b2-apps.png"));
 	if (!list) {
 		console.log("[touch] input log:\n" + await a.sh0("logcat -d | grep -E 'InputDispatcher|InputReader|ViewRootImpl.*(Motion|drop)' | tail -12"));
 		throw new Error("no app list");
 	}
-	const n = list.colours;
-	console.log(`[touch] Settings icon drawn at ${a.elapsed()} s (${n} colours)`);
+	// Settings by its label on screen, in whatever language the preset sets
+	// (journal#219): a fixed position breaks when the list's order changes.
+	let icon = null;
+	for (let i = 0; i < 12 && !icon; i++) {
+		icon = a.uiNodes(await a.uiDump()).find((n) => /^(Settings|Настройки)$/.test(n.text || n.desc) && n.w > 0 && n.y > a.height * 0.1);
+		if (!icon) await new Promise((r) => setTimeout(r, 10000));
+	}
+	if (!icon) throw new Error("no Settings icon in the app list's view tree");
+	const sx = icon.x, sy = icon.y;
+	console.log(`[touch] Settings icon "${icon.text || icon.desc}" at ${sx},${sy} (${a.elapsed()} s)`);
 	await a.frame(out("b2-apps-drawn.png"));
 	const m = a.mark();
 	await a.tap(sx, sy);

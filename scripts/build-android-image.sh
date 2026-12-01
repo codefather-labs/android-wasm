@@ -1,16 +1,38 @@
 #!/bin/sh
 # Build the guest's Android disk from a redroid image:
-#   scripts/build-android-image.sh TAG OUT.ext4 [WORKDIR]
+#   scripts/build-android-image.sh TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml]
 # e.g. scripts/build-android-image.sh 15.0.0_64only-latest android15.ext4
 # Pulls redroid/redroid:TAG for arm64, unpacks it with owners and xattrs,
 # applies overlay/redroid (lines removed from redroid's container setup that do
 # not fit a real kernel) and writes a 4 GiB ext4 image labelled kwandroid.
+# With --preset, the device preset's identity is written into the image's
+# build.prop files and OUT.preset.json is written beside the image for the
+# driver (scripts/preset.py, spec journal#218); an invalid preset stops the
+# build before anything is pulled.
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-tag="${1:?usage: $0 TAG OUT.ext4 [WORKDIR]}"
-out="${2:?usage: $0 TAG OUT.ext4 [WORKDIR]}"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml]"
+preset=
+set -- "$@" --end
+while [ "$1" != --end ]; do
+	case "$1" in
+	--preset) preset="${2:?$usage}"; shift 2 ;;
+	*) set -- "$@" "$1"; shift ;;
+	esac
+done
+shift
+tag="${1:?$usage}"
+out="${2:?$usage}"
 work="${3:-$(dirname "$out")}"
+# The preset is read and checked as the user (tomllib, jsonschema), before
+# any work; applied as root after the overlay.
+preset_json=
+if [ -n "$preset" ]; then
+	preset_json=$(mktemp)
+	python3 "$here/scripts/preset.py" validate "$preset" "$here/devices/schema.json" > "$preset_json"
+	echo "preset: $preset is valid"
+fi
 image="redroid/redroid:$tag"
 root="$work/root-$tag"
 tar="$work/rootfs-$tag.tar"
@@ -100,6 +122,14 @@ if [ -d "$here/overlay/redroid/src" ]; then
 		echo "overlay: built vendor/bin/$name"
 	done
 	rm -rf "$tmp"
+fi
+
+# The device preset: identity into build.prop, OUT.preset.json beside the image.
+rm -f "$out.preset.json"
+if [ -n "$preset_json" ]; then
+	sudo python3 -I "$here/scripts/preset.py" apply "$root" "$preset_json" "$out.preset.json"
+	sudo chown "$(id -u):$(id -g)" "$out.preset.json"
+	rm -f "$preset_json"
 fi
 
 rm -f "$out"

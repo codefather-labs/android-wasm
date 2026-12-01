@@ -11,7 +11,7 @@
 //   a.stop();
 //
 // UNKERNEL points at the unkernel checkout (default ~/Documents/projects/unkernel).
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -140,8 +140,20 @@ export function png(frame) {
  * devtmpfs.mount=0 for kernels built before CONFIG_DEVTMPFS_MOUNT was
  * turned off (journal#141).
  */
-export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus = 2, memoryMiB = 3072,
+export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 	consoleLog, persist = false, restore, events = true, log = (s) => console.log(s) } = {}) {
+	// The device preset the image was built with (IMAGE.preset.json, written
+	// by build-android-image.sh --preset; spec journal#218): the screen,
+	// density, CPUs and memory come from it. Arguments given here still win.
+	const presetFile = `${image}.preset.json`;
+	const preset = existsSync(presetFile) ? JSON.parse(readFileSync(presetFile, "utf8")) : null;
+	const p = preset?.preset;
+	size ??= p ? `${p.display.width}x${p.display.height}` : "1440x3120";
+	dpi ??= p?.display.density ?? 600;
+	cpus ??= p?.hardware.cpus ?? 2;
+	memoryMiB ??= p?.hardware.memory_mib ?? 3072;
+	if (p) log(`[android] preset ${p.device.id}: ${p.build.manufacturer} ${p.build.model}, ${size} @${dpi}, ${cpus} CPUs, ${memoryMiB} MiB`);
+	if (preset?.warning) log(`[android] preset WARNING: ${preset.warning}`);
 	const [width, height] = size.split("x").map(Number);
 	const unk = process.env.UNKERNEL ?? path.join(homedir(), "Documents/projects/unkernel");
 	const { createKernel } = await import(path.join(unk, "js/node.ts"));
@@ -182,7 +194,11 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 			forwardEvent(e);
 		}));
 	}
+	// The version-mismatch warning also goes to the harness, as a bridge event.
+	if (preset?.warning) forwardEvent({ t: Date.now() / 1000, pid: 0, level: "W", tag: "kwevents", msg: `preset: ${preset.warning}` });
 	const a = {
+		/** The preset the image was built with (IMAGE.preset.json), or null. */
+		preset,
 		vm, width, height,
 		elapsed: () => Math.round((Date.now() - start) / 1000),
 		/**
@@ -265,6 +281,32 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 		 * frame with the test's result as `ok`. For checks colours alone
 		 * cannot make, e.g. a light app list over a dark wallpaper.
 		 */
+		/**
+		 * The screen's view tree as uiautomator XML, through androidCmd()
+		 * (a Java tool, journal#199). A dump can come back with no root node
+		 * ("null root node returned by UiTestAutomationBridge", journal#211):
+		 * retried for up to `tries` × `everyS` seconds before it throws.
+		 */
+		async uiDump({ tries = 20, everyS = 10 } = {}) {
+			let err = "";
+			for (let i = 0; i < tries; i++) {
+				const o = await a.sh0(a.androidCmd("uiautomator dump /data/local/tmp/ui.xml 2>&1; echo XML; cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml"), 600);
+				const at = o.indexOf("XML");
+				err = o.slice(0, at).trim();
+				const xml = o.slice(at + 3);
+				if (/<node /.test(xml)) return xml;
+				await sleep(everyS * 1000);
+			}
+			throw new Error(`uiautomator gave no view tree: ${err.slice(0, 200)}`);
+		},
+		/** The nodes of a uiDump(): text, content-desc, class and the centre of their bounds. */
+		uiNodes(xml) {
+			return [...xml.matchAll(/<node ([^>]*?)\/?>/g)].map((m) => {
+				const at = (k) => m[1].match(new RegExp(`${k}="([^"]*)"`))?.[1] ?? "";
+				const b = at("bounds").match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/)?.slice(1).map(Number) ?? [0, 0, 0, 0];
+				return { text: at("text"), desc: at("content-desc"), cls: at("class"), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1, w: b[2] - b[0], h: b[3] - b[1] };
+			});
+		},
 		async waitFrame(test, { timeoutS = 900, everyS = 5, what = "frame" } = {}) {
 			const t0 = Date.now();
 			for (;;) {

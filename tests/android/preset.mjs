@@ -21,7 +21,8 @@ const p = a.preset?.preset;
 try {
 	step("the image carries a preset", !!p, p ? `${p.device.id}; warning: ${a.preset.warning ?? "none"}` : `no ${image}.preset.json`);
 	await a.waitBoot();
-	const prop = async (keys) => Object.fromEntries((await a.sh0(keys.map((k) => `echo ${k}=$(getprop ${k})`).join("; ")))
+	// Quoted: an unquoted $(...) would collapse "Nov  3" in the build date.
+	const prop = async (keys) => Object.fromEntries((await a.sh0(keys.map((k) => `echo "${k}=$(getprop ${k})"`).join("; ")))
 		.trim().split("\n").map((l) => l.split("=")).map(([k, ...v]) => [k.trim(), v.join("=").trim()]));
 	const want = {
 		"ro.product.manufacturer": p.build.manufacturer, "ro.product.brand": p.build.brand, "ro.product.model": p.build.model,
@@ -42,7 +43,7 @@ try {
 	const gotMeta = await prop(Object.keys(meta));
 	const wrongMeta = Object.entries(meta).filter(([k, v]) => gotMeta[k] !== v).map(([k, v]) => `${k}=${gotMeta[k]} (want ${v})`);
 	step(`the ${Object.keys(meta).length} metadata properties are the phone's`, Object.keys(meta).length > 0 && wrongMeta.length === 0,
-		wrongMeta.slice(0, 4).join("; ") || `fingerprint ${gotMeta["ro.build.fingerprint"]}`);
+		wrongMeta.length ? `${wrongMeta.length} wrong: ${wrongMeta.join("; ")}` : `fingerprint ${gotMeta["ro.build.fingerprint"]}`);
 	const ver = await prop(["ro.build.version.sdk", "ro.build.version.release"]);
 	step("the functional version stays the image's", ver["ro.build.version.sdk"] === a.preset.image.sdk && ver["ro.build.version.release"] === a.preset.image.release,
 		`${ver["ro.build.version.release"]} / SDK ${ver["ro.build.version.sdk"]}`);

@@ -27,7 +27,10 @@ import sys
 # its own ro.product.<partition>.* identity, from which init derives
 # ro.product.{brand,device,manufacturer,model,name}. /product and
 # /system_ext are symlinks into /system; /odm is a directory of its own
-# beside /vendor/odm.
+# beside /vendor/odm. The dlkm partitions have their own files under /vendor
+# (/vendor_dlkm/etc -> /vendor/vendor_dlkm/etc), which init reads after
+# /vendor/build.prop: their ro.<dlkm>.build.* must be written there, or the
+# image's own values win (journal#234).
 PARTS = [
     ("system", "system/build.prop"),
     ("vendor", "vendor/build.prop"),
@@ -35,6 +38,8 @@ PARTS = [
     ("system_ext", "system/system_ext/etc/build.prop"),
     ("odm", "vendor/odm/etc/build.prop"),
     ("odm", "odm/etc/build.prop"),
+    ("vendor_dlkm", "vendor/vendor_dlkm/etc/build.prop"),
+    ("odm_dlkm", "vendor/odm_dlkm/etc/build.prop"),
 ]
 
 
@@ -130,7 +135,7 @@ def apply(root, preset_json, out_json):
     # partitions this image does not have (bootimage, the dlkm ones) to
     # /vendor/build.prop, so the whole set reads as on the phone.
     meta = b.get("metadata", {})
-    have = {part for part, _ in PARTS}
+    have = {part for part, rel in PARTS if rel in done}
     set_props(os.path.join(root, "system/build.prop"), {k: v for k, v in meta.items() if k.startswith("ro.build.")})
     set_props(os.path.join(root, "vendor/build.prop"),
               {k: v for k, v in meta.items() if not k.startswith("ro.build.") and k.split(".")[1] not in have})

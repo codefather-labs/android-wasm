@@ -162,6 +162,7 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		"androidboot.redroid_gpu_mode=guest androidboot.selinux=permissive androidboot.console=hvc0 " +
 		`androidboot.redroid_dpi=${Number(dpi)}`;
 	let con = "";
+	const conDec = new TextDecoder("utf-8");
 	// A restore (`restore`: a snapshot file) resumes the saved machine: same
 	// kernel, CPUs and devices; the disk must be the one it was saved with,
 	// unchanged, so it runs with snapshot (in-memory) writes.
@@ -177,7 +178,10 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		disks: [{ kind: "file", path: path.resolve(image), snapshot: !persist }],
 		display: { width, height },
 		onOutput: (b) => {
-			const t = Buffer.from(b).toString("latin1");
+			// UTF-8, streamed: a character split across two chunks decodes
+			// whole. Latin-1 turned every non-ASCII label (a ru-RU preset's
+			// "Настройки") into mojibake (journal#232).
+			const t = conDec.decode(Buffer.from(b), { stream: true });
 			con = (con + t).slice(-262144);
 			if (consoleLog) appendFileSync(consoleLog, t);
 		},

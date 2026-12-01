@@ -64,12 +64,18 @@ try {
 	}
 	// Settings by its label on screen, in whatever language the preset sets
 	// (journal#219): a fixed position breaks when the list's order changes.
-	let icon = null;
+	let icon = null, labels = [];
 	for (let i = 0; i < 12 && !icon; i++) {
-		icon = a.uiNodes(await a.uiDump()).find((n) => /^(Settings|Настройки)$/.test(n.text || n.desc) && n.w > 0 && n.y > a.height * 0.1);
+		const nodes = a.uiNodes(await a.uiDump());
+		labels = nodes.filter((n) => n.text || n.desc).map((n) => `${n.text || n.desc}@${n.x},${n.y}`);
+		console.log(`[touch] dump ${i + 1} at ${a.elapsed()} s: ${nodes.length} nodes, ${labels.length} labelled`);
+		icon = nodes.find((n) => /^(Settings|Настройки)$/.test(n.text || n.desc) && n.w > 0 && n.y > a.height * 0.1);
 		if (!icon) await new Promise((r) => setTimeout(r, 10000));
 	}
-	if (!icon) throw new Error("no Settings icon in the app list's view tree");
+	if (!icon) {
+		await a.frame(out("b2-apps-noicon.png"));
+		throw new Error(`no Settings icon in the app list's view tree; last labels: ${labels.slice(0, 30).join(" | ") || "(none)"}`);
+	}
 	const sx = icon.x, sy = icon.y;
 	console.log(`[touch] Settings icon "${icon.text || icon.desc}" at ${sx},${sy} (${a.elapsed()} s)`);
 	await a.frame(out("b2-apps-drawn.png"));

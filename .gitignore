@@ -10,3 +10,4 @@ tests/bpf/ringbuf_test
 tests/bpf/jit_alu
 tests/bpf/host/emitter.inc
 .harness/callback.local
+__pycache__/

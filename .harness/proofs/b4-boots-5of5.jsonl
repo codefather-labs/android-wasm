@@ -1,0 +1,6 @@
+{"boot":1,"boot_completed_s":371,"launcher_displayed":"+1m33s551ms","launcher_visible_s":479,"kernel_oops_warn":0,"am_crash":0,"am_anr":0,"ok":true}
+{"boot":2,"boot_completed_s":385,"launcher_displayed":"+1m12s14ms","launcher_visible_s":473,"kernel_oops_warn":0,"am_crash":0,"am_anr":0,"ok":true}
+{"boot":3,"boot_completed_s":368,"launcher_displayed":"+1m19s232ms","launcher_visible_s":454,"kernel_oops_warn":0,"am_crash":0,"am_anr":0,"ok":true}
+{"boot":4,"boot_completed_s":370,"launcher_displayed":"+1m34s164ms","launcher_visible_s":470,"kernel_oops_warn":0,"am_crash":0,"am_anr":0,"ok":true}
+{"boot":5,"boot_completed_s":352,"launcher_displayed":"+1m7s737ms","launcher_visible_s":435,"kernel_oops_warn":0,"am_crash":0,"am_anr":0,"ok":true}
+{"ok":false,"error":"no soak result"}

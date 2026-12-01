@@ -1,0 +1,28 @@
+[diag] classpath env file:
+total 8
+-rw------- 1 system system 4477 2026-11-30 17:07 classpath
+export BOOTCLASSPATH /apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.a
+export DEX2OATBOOTCLASSPATH /apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/ape
+export SYSTEMSERVERCLASSPATH /system/framework/com.android.location.provider.jar:/system/framework/services.jar:/apex/co
+export STANDALONE_SYSTEMSERVER_JARS /apex/com.android.bt/javalib/service-bluetooth.jar:/apex/com.android.devicelock/java
+shell-has:
+3
+
+[diag] monkey with the default namespace and the classpath env:
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.android.contacts/.activities.PeopleActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.android.contacts/.activities.PeopleActivity } in package com.android.contacts
+    // Injection Failed
+Events injected: 5
+:Sending rotation degree=0, persist=false
+:Dropped: keys=0 pointers=1 trackballs=0 flips=0 rotations=0
+## Network stats: elapsed time=486ms (0ms mobile, 0ms wifi, 486ms not connected)
+// Monkey finished
+
+[diag] monkey, default namespace and full classpath env, 20 events:
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-2.0)
+Events injected: 20
+:Sending rotation degree=0, persist=false
+:Dropped: keys=0 pointers=0 trackballs=0 flips=0 rotations=0
+## Network stats: elapsed time=19062ms (0ms mobile, 0ms wifi, 19062ms not connected)
+// Monkey finished
+

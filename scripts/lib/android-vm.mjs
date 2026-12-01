@@ -194,6 +194,19 @@ export async function bootAndroid({ image, size = "1440x3120", dpi = 600, cpus =
 			}
 		},
 		/** The same as root. */
+		/**
+		 * Wrap a command to run like a service Android started after boot:
+		 * in init's (the default) mount namespace, which has every APEX, with
+		 * init's classpath exports. The console shell runs in the early
+		 * bootstrap namespace without the ART APEX or BOOTCLASSPATH, so Java
+		 * tools run through app_process (monkey, uiautomator, am instrument)
+		 * fail there (journal#199). Pass the result to sh0() or write it to
+		 * the console.
+		 */
+		androidCmd(cmd) {
+			const env = "for l in $(sed -n 's/^export \\([A-Z0-9_]*\\) \\(.*\\)$/\\1=\\2/p' /data/system/environ/classpath); do export \"$l\"; done";
+			return `nsenter -t 1 -m -- sh -c '${(env + "; " + cmd).replace(/'/g, "'\\''")}'`;
+		},
 		sh0(cmd, timeoutS) {
 			return a.sh(`su 0 sh -c '${cmd.replace(/'/g, "'\\''")}'`, timeoutS);
 		},

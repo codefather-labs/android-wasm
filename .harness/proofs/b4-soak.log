@@ -1,0 +1,36 @@
+[host] warning: unresolved imports: env.__get_vm_area_node
+[soak] monkey running (processes, log lines): 1 105
+[soak] {"min":1,"ss":"404","kernel":0,"mem_kib":1695996,"monkey":"1"}
+[soak] {"min":2,"ss":"404","kernel":0,"mem_kib":1725856,"monkey":"1"}
+[soak] {"min":3,"ss":"404","kernel":0,"mem_kib":1652468,"monkey":"1"}
+[soak] {"min":5,"ss":"404","kernel":0,"mem_kib":1657508,"monkey":"1"}
+[soak] {"min":6,"ss":"404","kernel":0,"mem_kib":1577724,"monkey":"1"}
+[soak] {"min":7,"ss":"404","kernel":0,"mem_kib":1399840,"monkey":"1"}
+[soak] {"min":8,"ss":"404","kernel":0,"mem_kib":1439808,"monkey":"1"}
+[soak] {"min":10,"ss":"404","kernel":0,"mem_kib":1398180,"monkey":"1"}
+[soak] {"min":11,"ss":"404","kernel":0,"mem_kib":1423664,"monkey":"1"}
+[soak] {"min":12,"ss":"404","kernel":0,"mem_kib":1369868,"monkey":"1"}
+[soak] {"min":14,"ss":"404","kernel":0,"mem_kib":1533756,"monkey":"1"}
+[soak] {"min":15,"ss":"404","kernel":0,"mem_kib":1471976,"monkey":"1"}
+[soak] {"min":16,"ss":"404","kernel":0,"mem_kib":1445416,"monkey":"1"}
+[soak] {"min":17,"ss":"404","kernel":0,"mem_kib":1417512,"monkey":"1"}
+[soak] {"min":18,"ss":"404","kernel":0,"mem_kib":1544424,"monkey":"1"}
+[soak] {"min":19,"ss":"404","kernel":0,"mem_kib":1465112,"monkey":"1"}
+[soak] {"min":20,"ss":"404","kernel":0,"mem_kib":1489064,"monkey":"1"}
+[soak] {"min":21,"ss":"404","kernel":0,"mem_kib":1386140,"monkey":"1"}
+[soak] {"min":22,"ss":"404","kernel":0,"mem_kib":1467008,"monkey":"1"}
+[soak] {"min":24,"ss":"404","kernel":0,"mem_kib":1286516,"monkey":"1"}
+[soak] {"min":25,"ss":"404","kernel":0,"mem_kib":1273832,"monkey":"1"}
+[soak] {"min":26,"ss":"404","kernel":0,"mem_kib":1366916,"monkey":"1"}
+[soak] {"min":27,"ss":"404","kernel":0,"mem_kib":1286988,"monkey":"1"}
+[soak] {"min":28,"ss":"404","kernel":0,"mem_kib":1362088,"monkey":"1"}
+[soak] {"min":30,"ss":"404","kernel":0,"mem_kib":1241708,"monkey":"1"}
+[soak] {"min":31,"ss":"404","kernel":0,"mem_kib":1391224,"monkey":"0"}
+[soak] monkey tail:
+    // Injection Failed
+    // Injection Failed
+    // Injection Failed
+    // Injection Failed
+    // Injection Failed
+
+{"minutes":30,"ok":true,"packages":["com.android.launcher3","com.android.contacts","com.android.calendar","com.android.deskclock","com.android.documentsui","com.android.gallery3d","com.android.quicksearchbox","org.chromium.webview_shell"],"system_server_pid":"404","monkey_started":true,"system_server_deaths":0,"soft_reboots":0,"kernel_oops_warn":0,"mem_kib":{"first":1695996,"min":1241708,"last":1391224},"crashes":[],"anrs":[],"monkey_events":744,"monkey_injection_failed":578,"monkey_app_switches":65,"monkey_ran_to_end":true}

@@ -1,0 +1,14 @@
+[host] warning: unresolved imports: env.__get_vm_area_node
+[android] boot_completed at 605 s
+[launcher] first Displayed at host 775 s: Displayed com.android.launcher3/.uioverrides.QuickstepLauncher for user 0: +1m50s98ms
+[android] frame .harness/proofs/b1-launcher-1min.png at 908 s
+[launcher] PASS frame 1 min after the first display shows the hotseat icons: 20994 colours
+[android] frame .harness/proofs/b1-launcher-5min.png at 1076 s
+[launcher] PASS frame 5 min after the first display shows the hotseat icons: 20995 colours
+[launcher] PASS no new launcher Displayed after the first: none
+[launcher] PASS no launcher relaunch (am_relaunch*_activity) during boot and the key events: count 0
+[launcher] configuration changes and relaunches after the first display:
+(none)
+[launcher] PASS no configuration change after the first display
+[launcher] window configuration:  mLidKeyboardAccessibility=0 mLidNavigationAccessibility=0 getLidBehavior=LID_BEHAVIOR_NONE <No KeyboardShortcutInfo available for this shortcut> <No KeyboardShortcutInfo available for this shortcut> Failed to write while dumping service window: Broken pipe 
+[launcher] ok (5/5)

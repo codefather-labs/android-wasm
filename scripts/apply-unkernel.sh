@@ -7,7 +7,8 @@
 #   (kernel/patches/linux/*.patch) into the checkout;
 # - hooks kernel/build.sh's build_kernel so that, with UNKERNEL_ANDROID=1, the
 #   Linux patches are applied to the kernel tree and kw_android.config is added
-#   as the last config fragment.
+#   as a config fragment, and UNKERNEL_EXTRA_CONFIG=FILE adds FILE as the last
+#   one (for test kernels; give them their own KOUT/KOUT_SMP).
 # Idempotent: re-running it on an applied tree changes nothing.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -48,7 +49,7 @@ done
 
 # The build_kernel hook. An older android-wasm hook (fragment only) is replaced
 # by restoring build.sh first; the hook is the only change made to that file.
-marker='# android-wasm hook v2'
+marker='# android-wasm hook v3'
 if ! grep -q "$marker" "$build"; then
 	if grep -q 'kw_android.config' "$build"; then
 		git -C "$unk" checkout -- kernel/build.sh
@@ -73,6 +74,13 @@ new = old + (
     '\t\tcmp -s "$root/kernel/kw_android.config" "$ksrc/arch/wasm/configs/kw_android.config" ||\n'
     '\t\t\tcp "$root/kernel/kw_android.config" "$ksrc/arch/wasm/configs/"\n'
     '\t\tfrags+=(kw_android.config)\n'
+    '\tfi\n'
+    '\t# An optional extra fragment for test kernels (e.g. CONFIG_TEST_BPF), built\n'
+    '\t# into their own KOUT/KOUT_SMP so the production kernel stays as it is.\n'
+    '\tif [ -n "${UNKERNEL_EXTRA_CONFIG:-}" ]; then\n'
+    '\t\tcmp -s "$UNKERNEL_EXTRA_CONFIG" "$ksrc/arch/wasm/configs/kw_extra.config" ||\n'
+    '\t\t\tcp "$UNKERNEL_EXTRA_CONFIG" "$ksrc/arch/wasm/configs/kw_extra.config"\n'
+    '\t\tfrags+=(kw_extra.config)\n'
     '\tfi\n')
 open(p, "w").write(s.replace(old, new, 1))
 PY

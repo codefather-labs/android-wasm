@@ -1,0 +1,1189 @@
+[host] kernel vendor/build/testbpf/kernel/vmlinux32.wasm, initrd vendor/build/initramfs/base.cpio
+[host] warning: unresolved imports: env.__get_vm_area_node
+[    0.000000] Linux version 7.3.4+ (unkernel@unkernel) (Ubuntu clang version 21.1.8 (6ubuntu1), LLD 22.1.8 (https://github.com/llvm/llvm-project.git 638eb71bc1b1952f07bc1c49ab32714524389f1f)) #a9f979d8a4b0 Sat Nov 28 18:57:55 UTC 2026
+[    0.000000] random: crng init done
+[    0.000000] Zone ranges:
+[    0.000000]   Normal   [mem 0x0000000000010000-0x000000007fffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000000010000-0x000000007fffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000000010000-0x000000007fffffff]
+[    0.000000] On node 0, zone Normal: 16 pages in unavailable ranges
+[    0.000000] Kernel command line: console=hvc0
+[    0.000000] printk: log buffer data + meta data: 131072 + 458752 = 589824 bytes
+[    0.000000] Dentry cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 524272
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] execmem: Invalid parameters for execmem allocator, module loading will fail
+[    0.000000] NR_IRQS: 32
+[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.000012] sched_clock: 64 bits at 1000MHz, resolution 1ns, wraps every 4398046511103ns
+[    0.000017] clocksource: wasm_clock: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns
+[    0.000480] printk: legacy console [hvc0] enabled
+[    0.001624] pid_max: default: 32768 minimum: 301
+[    0.002142] Mount-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.002208] Mountpoint-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.003417] VFS: Finished mounting rootfs on nullfs
+[    0.007924] kwemu: features fp asimd aes pmull sha1 sha2 crc32 atomics cpuid sha3 sha512 (kwemu implements 0xff, enabled 0xff)
+[    0.008675] Memory: 2047028K/2097088K available (0K kernel code, 5301K rwdata, 976K rodata, 28K init, 9598K bss, 49428K reserved, 0K cma-reserved)
+[    0.010112] devtmpfs: initialized
+[    0.010937] posixtimers hash table entries: 512 (order: 0, 4096 bytes, linear)
+[    0.011018] futex hash table entries: 256 (6144 bytes on 1 NUMA nodes, total 6 KiB, linear).
+[    0.011397] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.011766] audit: initializing netlink subsys (disabled)
+[    0.012406] audit: type=2000 audit(1796119480.476:1): state=initialized audit_enabled=0 res=1
+[    0.013273] Advanced Linux Sound Architecture Driver Initialized.
+[    0.014667] clocksource: Switched to clocksource wasm_clock
+[    0.015837] NET: Registered PF_INET protocol family
+[    0.016097] IP idents hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    0.017923] tcp_listen_portaddr_hash hash table entries: 1024 (order: 1, 8192 bytes, linear)
+[    0.017972] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.018006] TCP established hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    0.018096] TCP bind hash table entries: 16384 (order: 6, 262144 bytes, linear)
+[    0.018230] TCP: Hash tables configured (established 16384 bind 16384)
+[    0.018380] UDP hash table entries: 1024 (order: 4, 65536 bytes, linear)
+[    0.018557] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.019277] Unpacking initramfs...
+[    0.021213] workingset: timestamp_bits=62 (anon: 57) max_order=19 bucket_order=0 (anon: 0)
+[    0.021693] fuse: init (API version 7.46)
+[    0.021794] 9p: Installing v9fs 9p2000 file system support
+[    0.022390] io scheduler mq-deadline registered
+[    0.022432] io scheduler kyber registered
+[    0.022573] test_bpf: #0 TAX jited:1 61 25 26 PASS
+[    0.026916] Freeing initrd memory: 1744K
+[    0.027099] test_bpf: #1 TXA jited:1 52 19 19 PASS
+[    0.027374] test_bpf: #2 ADD_SUB_MUL_K jited:1 33 PASS
+[    0.027531] test_bpf: #3 DIV_MOD_KX jited:1 42 PASS
+[    0.027679] test_bpf: #4 AND_OR_LSH_K jited:1 29 19 PASS
+[    0.027815] test_bpf: #5 LD_IMM_0 jited:1 37 PASS
+[    0.027936] test_bpf: #6 LD_IND jited:1 105 32 32 PASS
+[    0.028228] test_bpf: #7 LD_ABS jited:1 57 32 35 PASS
+[    0.028448] test_bpf: #8 LD_ABS_LL jited:1 58 29 PASS
+[    0.028647] test_bpf: #9 LD_IND_LL jited:1 38 22 22 PASS
+[    0.028867] test_bpf: #10 LD_ABS_NET jited:1 66 28 PASS
+[    0.029068] test_bpf: #11 LD_IND_NET jited:1 42 22 31 PASS
+[    0.029265] test_bpf: #12 LD_PKTTYPE jited:1 32 17 PASS
+[    0.029407] test_bpf: #13 LD_MARK jited:1 44 14 PASS
+[    0.029552] test_bpf: #14 LD_RXHASH jited:1 24 14 PASS
+[    0.029669] test_bpf: #15 LD_QUEUE jited:1 19 10 PASS
+[    0.029780] test_bpf: #16 LD_PROTOCOL jited:1 33 14 PASS
+[    0.029914] test_bpf: #17 LD_VLAN_TAG jited:1 21 10 PASS
+[    0.030068] test_bpf: #18 LD_VLAN_TAG_PRESENT jited:1 22 12 PASS
+[    0.030190] test_bpf: #19 LD_IFINDEX jited:1 21 11 PASS
+[    0.030304] test_bpf: #20 LD_HATYPE jited:1 21 11 PASS
+[    0.030411] test_bpf: #21 LD_CPU jited:1 40 22 PASS
+[    0.030547] test_bpf: #22 LD_NLATTR jited:1 38 29 PASS
+[    0.030689] test_bpf: #23 LD_NLATTR_NEST jited:1 88 111 PASS
+[    0.031013] test_bpf: #24 LD_PAYLOAD_OFF jited:1 382 236 PASS
+[    0.031734] test_bpf: #25 LD_ANC_XOR jited:1 25 10 PASS
+[    0.031880] test_bpf: #26 SPILL_FILL jited:1 24 13 14 PASS
+[    0.032024] test_bpf: #27 JEQ jited:1 40 14 14 PASS
+[    0.032191] test_bpf: #28 JGT jited:1 41 14 13 PASS
+[    0.032368] test_bpf: #29 JGE (jt 0), test 1 jited:1 45 14 13 PASS
+[    0.032544] test_bpf: #30 JGE (jt 0), test 2 jited:1 30 13 13 PASS
+[    0.032881] test_bpf: #31 JGE jited:1 45 22 25 PASS
+[    0.033121] test_bpf: #32 JSET jited:1 44 28 21 PASS
+[    0.033324] test_bpf: #33 tcpdump port 22 jited:1 63 26 29 PASS
+[    0.033563] test_bpf: #34 tcpdump complex jited:1 69 27 57 PASS
+[    0.033827] test_bpf: #35 RET_A jited:1 24 11 PASS
+[    0.033943] test_bpf: #36 INT: ADD trivial jited:1 20 PASS
+[    0.034047] test_bpf: #37 INT: MUL_X jited:1 21 PASS
+[    0.034149] test_bpf: #38 INT: MUL_X2 jited:1 21 PASS
+[    0.034246] test_bpf: #39 INT: MUL32_X jited:1 22 PASS
+[    0.034347] test_bpf: #40 INT: ADD 64-bit jited:1 50 PASS
+[    0.034474] test_bpf: #41 INT: ADD 32-bit jited:1 51 PASS
+[    0.034606] test_bpf: #42 INT: SUB jited:1 40 PASS
+[    0.034731] test_bpf: #43 INT: XOR jited:1 42 PASS
+[    0.034855] test_bpf: #44 INT: MUL jited:1 35 PASS
+[    0.034970] test_bpf: #45 MOV REG64 jited:1 20 PASS
+[    0.035092] test_bpf: #46 MOV REG32 jited:1 21 PASS
+[    0.035186] test_bpf: #47 LD IMM64 jited:1 19 PASS
+[    0.035280] test_bpf: #48 INT: ALU MIX jited:1 27 PASS
+[    0.035388] test_bpf: #49 INT: shifts by register jited:1 29 PASS
+[    0.035502] test_bpf: #50 check: missing ret PASS
+[    0.035526] test_bpf: #51 check: div_k_0 PASS
+[    0.035548] test_bpf: #52 check: unknown insn PASS
+[    0.035566] test_bpf: #53 check: out of range spill/fill PASS
+[    0.035590] test_bpf: #54 JUMPS + HOLES jited:1 155 PASS
+[    0.035879] test_bpf: #55 check: RET X PASS
+[    0.035897] test_bpf: #56 check: LDX + RET X PASS
+[    0.035951] test_bpf: #57 M[]: alt STX + LDX jited:1 48 PASS
+[    0.036132] test_bpf: #58 M[]: full STX + full LDX jited:1 31 PASS
+[    0.036272] test_bpf: #59 check: SKF_AD_MAX PASS
+[    0.036299] test_bpf: #60 LD [SKF_AD_OFF-1] jited:1 42 PASS
+[    0.036439] test_bpf: #61 load 64-bit immediate jited:1 24 PASS
+[    0.036547] test_bpf: #62 ALU_MOV_X: dst = 2 jited:1 19 PASS
+[    0.036656] test_bpf: #63 ALU_MOV_X: dst = 4294967295 jited:1 22 PASS
+[    0.036768] test_bpf: #64 ALU64_MOV_X: dst = 2 jited:1 42 PASS
+[    0.036894] test_bpf: #65 ALU64_MOV_X: dst = 4294967295 jited:1 19 PASS
+[    0.036981] test_bpf: #66 ALU_MOV_K: dst = 2 jited:1 19 PASS
+[    0.037095] test_bpf: #67 ALU_MOV_K: dst = 4294967295 jited:1 19 PASS
+[    0.037202] test_bpf: #68 ALU_MOV_K: 0x0000ffffffff0000 = 0x00000000ffffffff jited:1 20 PASS
+[    0.037295] test_bpf: #69 ALU_MOV_K: small negative jited:1 18 PASS
+[    0.037377] test_bpf: #70 ALU_MOV_K: small negative zero extension jited:1 18 PASS
+[    0.037461] test_bpf: #71 ALU_MOV_K: large negative jited:1 18 PASS
+[    0.037548] test_bpf: #72 ALU_MOV_K: large negative zero extension jited:1 18 PASS
+[    0.037633] test_bpf: #73 ALU64_MOV_K: dst = 2 jited:1 18 PASS
+[    0.037715] test_bpf: #74 ALU64_MOV_K: dst = 2147483647 jited:1 18 PASS
+[    0.037797] test_bpf: #75 ALU64_OR_K: dst = 0x0 jited:1 20 PASS
+[    0.037878] test_bpf: #76 ALU64_MOV_K: dst = -1 jited:1 19 PASS
+[    0.037960] test_bpf: #77 ALU64_MOV_K: small negative jited:1 18 PASS
+[    0.038047] test_bpf: #78 ALU64_MOV_K: small negative sign extension jited:1 18 PASS
+[    0.038131] test_bpf: #79 ALU64_MOV_K: large negative jited:1 18 PASS
+[    0.038220] test_bpf: #80 ALU64_MOV_K: large negative sign extension jited:1 18 PASS
+[    0.038303] test_bpf: #81 ALU_MOVSX | BPF_B jited:1 21 PASS
+[    0.038397] test_bpf: #82 ALU_MOVSX | BPF_H jited:1 21 PASS
+[    0.038487] test_bpf: #83 ALU64_MOVSX | BPF_B jited:1 20 PASS
+[    0.038577] test_bpf: #84 ALU64_MOVSX | BPF_H jited:1 19 PASS
+[    0.038658] test_bpf: #85 ALU64_MOVSX | BPF_W jited:1 20 PASS
+[    0.038748] test_bpf: #86 ALU_ADD_X: 1 + 2 = 3 jited:1 18 PASS
+[    0.038828] test_bpf: #87 ALU_ADD_X: 1 + 4294967294 = 4294967295 jited:1 19 PASS
+[    0.038937] test_bpf: #88 ALU_ADD_X: 2 + 4294967294 = 0 jited:1 26 PASS
+[    0.039030] test_bpf: #89 ALU64_ADD_X: 1 + 2 = 3 jited:1 19 PASS
+[    0.039123] test_bpf: #90 ALU64_ADD_X: 1 + 4294967294 = 4294967295 jited:1 19 PASS
+[    0.039213] test_bpf: #91 ALU64_ADD_X: 2 + 4294967294 = 4294967296 jited:1 20 PASS
+[    0.039300] test_bpf: #92 ALU_ADD_K: 1 + 2 = 3 jited:1 18 PASS
+[    0.039375] test_bpf: #93 ALU_ADD_K: 3 + 0 = 3 jited:1 19 PASS
+[    0.039486] test_bpf: #94 ALU_ADD_K: 1 + 4294967294 = 4294967295 jited:1 18 PASS
+[    0.039572] test_bpf: #95 ALU_ADD_K: 4294967294 + 2 = 0 jited:1 19 PASS
+[    0.039663] test_bpf: #96 ALU_ADD_K: 0 + (-1) = 0x00000000ffffffff jited:1 23 PASS
+[    0.039766] test_bpf: #97 ALU_ADD_K: 0 + 0xffff = 0xffff jited:1 19 PASS
+[    0.039854] test_bpf: #98 ALU_ADD_K: 0 + 0x7fffffff = 0x7fffffff jited:1 19 PASS
+[    0.039938] test_bpf: #99 ALU_ADD_K: 0 + 0x80000000 = 0x80000000 jited:1 25 PASS
+[    0.040031] test_bpf: #100 ALU_ADD_K: 0 + 0x80008000 = 0x80008000 jited:1 20 PASS
+[    0.040125] test_bpf: #101 ALU64_ADD_K: 1 + 2 = 3 jited:1 17 PASS
+[    0.040205] test_bpf: #102 ALU64_ADD_K: 3 + 0 = 3 jited:1 17 PASS
+[    0.040283] test_bpf: #103 ALU64_ADD_K: 1 + 2147483646 = 2147483647 jited:1 17 PASS
+[    0.040375] test_bpf: #104 ALU64_ADD_K: 4294967294 + 2 = 4294967296 jited:1 19 PASS
+[    0.040461] test_bpf: #105 ALU64_ADD_K: 2147483646 + -2147483647 = -1 jited:1 17 PASS
+[    0.040561] test_bpf: #106 ALU64_ADD_K: 1 + 0 = 1 jited:1 20 PASS
+[    0.040654] test_bpf: #107 ALU64_ADD_K: 0 + (-1) = 0xffffffffffffffff jited:1 18 PASS
+[    0.040740] test_bpf: #108 ALU64_ADD_K: 0 + 0xffff = 0xffff jited:1 19 PASS
+[    0.040821] test_bpf: #109 ALU64_ADD_K: 0 + 0x7fffffff = 0x7fffffff jited:1 20 PASS
+[    0.040907] test_bpf: #110 ALU64_ADD_K: 0 + 0x80000000 = 0xffffffff80000000 jited:1 19 PASS
+[    0.041001] test_bpf: #111 ALU_ADD_K: 0 + 0x80008000 = 0xffffffff80008000 jited:1 20 PASS
+[    0.041100] test_bpf: #112 ALU_SUB_X: 3 - 1 = 2 jited:1 18 PASS
+[    0.041182] test_bpf: #113 ALU_SUB_X: 4294967295 - 4294967294 = 1 jited:1 17 PASS
+[    0.041275] test_bpf: #114 ALU64_SUB_X: 3 - 1 = 2 jited:1 18 PASS
+[    0.041363] test_bpf: #115 ALU64_SUB_X: 4294967295 - 4294967294 = 1 jited:1 17 PASS
+[    0.041445] test_bpf: #116 ALU_SUB_K: 3 - 1 = 2 jited:1 17 PASS
+[    0.041523] test_bpf: #117 ALU_SUB_K: 3 - 0 = 3 jited:1 17 PASS
+[    0.041603] test_bpf: #118 ALU_SUB_K: 4294967295 - 4294967294 = 1 jited:1 18 PASS
+[    0.041704] test_bpf: #119 ALU64_SUB_K: 3 - 1 = 2 jited:1 25 PASS
+[    0.041817] test_bpf: #120 ALU64_SUB_K: 3 - 0 = 3 jited:1 19 PASS
+[    0.041910] test_bpf: #121 ALU64_SUB_K: 4294967294 - 4294967295 = -1 jited:1 18 PASS
+[    0.042028] test_bpf: #122 ALU64_ADD_K: 2147483646 - 2147483647 = -1 jited:1 23 PASS
+[    0.042130] test_bpf: #123 ALU_MUL_X: 2 * 3 = 6 jited:1 18 PASS
+[    0.042219] test_bpf: #124 ALU_MUL_X: 2 * 0x7FFFFFF8 = 0xFFFFFFF0 jited:1 18 PASS
+[    0.042298] test_bpf: #125 ALU_MUL_X: -1 * -1 = 1 jited:1 18 PASS
+[    0.042386] test_bpf: #126 ALU64_MUL_X: 2 * 3 = 6 jited:1 17 PASS
+[    0.042461] test_bpf: #127 ALU64_MUL_X: 1 * 2147483647 = 2147483647 jited:1 17 PASS
+[    0.042551] test_bpf: #128 ALU64_MUL_X: 64x64 multiply, low word jited:1 18 PASS
+[    0.042631] test_bpf: #129 ALU64_MUL_X: 64x64 multiply, high word jited:1 18 PASS
+[    0.042726] test_bpf: #130 ALU_MUL_K: 2 * 3 = 6 jited:1 18 PASS
+[    0.042813] test_bpf: #131 ALU_MUL_K: 3 * 1 = 3 jited:1 18 PASS
+[    0.042893] test_bpf: #132 ALU_MUL_K: 2 * 0x7FFFFFF8 = 0xFFFFFFF0 jited:1 19 PASS
+[    0.043003] test_bpf: #133 ALU_MUL_K: 1 * (-1) = 0x00000000ffffffff jited:1 20 PASS
+[    0.043108] test_bpf: #134 ALU64_MUL_K: 2 * 3 = 6 jited:1 20 PASS
+[    0.043213] test_bpf: #135 ALU64_MUL_K: 3 * 1 = 3 jited:1 26 PASS
+[    0.043329] test_bpf: #136 ALU64_MUL_K: 1 * 2147483647 = 2147483647 jited:1 18 PASS
+[    0.043424] test_bpf: #137 ALU64_MUL_K: 1 * -2147483647 = -2147483647 jited:1 18 PASS
+[    0.043509] test_bpf: #138 ALU64_MUL_K: 1 * (-1) = 0xffffffffffffffff jited:1 35 PASS
+[    0.043615] test_bpf: #139 ALU64_MUL_K: 64x32 multiply, low word jited:1 29 PASS
+[    0.043720] test_bpf: #140 ALU64_MUL_K: 64x32 multiply, high word jited:1 18 PASS
+[    0.043809] test_bpf: #141 ALU_DIV_X: 6 / 2 = 3 jited:1 21 PASS
+[    0.043902] test_bpf: #142 ALU_DIV_X: 4294967295 / 4294967295 = 1 jited:1 21 PASS
+[    0.044012] test_bpf: #143 ALU64_DIV_X: 6 / 2 = 3 jited:1 22 PASS
+[    0.044112] test_bpf: #144 ALU64_DIV_X: 2147483647 / 2147483647 = 1 jited:1 19 PASS
+[    0.044199] test_bpf: #145 ALU64_DIV_X: 0xffffffffffffffff / (-1) = 0x0000000000000001 jited:1 21 PASS
+[    0.044290] test_bpf: #146 ALU_DIV_K: 6 / 2 = 3 jited:1 20 PASS
+[    0.044376] test_bpf: #147 ALU_DIV_K: 3 / 1 = 3 jited:1 20 PASS
+[    0.044647] test_bpf: #148 ALU_DIV_K: 4294967295 / 4294967295 = 1 jited:1 24 PASS
+[    0.044766] test_bpf: #149 ALU_DIV_K: 0xffffffffffffffff / (-1) = 0x1 jited:1 32 PASS
+[    0.044866] test_bpf: #150 ALU64_DIV_K: 6 / 2 = 3 jited:1 20 PASS
+[    0.045299] test_bpf: #151 ALU64_DIV_K: 3 / 1 = 3 jited:1 25 PASS
+[    0.045429] test_bpf: #152 ALU64_DIV_K: 2147483647 / 2147483647 = 1 jited:1 20 PASS
+[    0.045528] test_bpf: #153 ALU64_DIV_K: 0xffffffffffffffff / (-1) = 0x0000000000000001 jited:1 22 PASS
+[    0.045630] test_bpf: #154 ALU_MOD_X: 3 % 2 = 1 jited:1 21 PASS
+[    0.045728] test_bpf: #155 ALU_MOD_X: 4294967295 % 4294967293 = 2 jited:1 22 PASS
+[    0.045821] test_bpf: #156 ALU64_MOD_X: 3 % 2 = 1 jited:1 20 PASS
+[    0.045900] test_bpf: #157 ALU64_MOD_X: 2147483647 % 2147483645 = 2 jited:1 20 PASS
+[    0.045981] test_bpf: #158 ALU_MOD_K: 3 % 2 = 1 jited:1 22 PASS
+[    0.046384] test_bpf: #159 ALU_MOD_K: 3 % 1 = 0 jited:1 22 PASS
+[    0.046505] test_bpf: #160 ALU_MOD_K: 4294967295 % 4294967293 = 2 jited:1 21 PASS
+[    0.046605] test_bpf: #161 ALU64_MOD_K: 3 % 2 = 1 jited:1 20 PASS
+[    0.046705] test_bpf: #162 ALU64_MOD_K: 3 % 1 = 0 jited:1 23 PASS
+[    0.046817] test_bpf: #163 ALU64_MOD_K: 2147483647 % 2147483645 = 2 jited:1 31 PASS
+[    0.046976] test_bpf: #164 ALU_SDIV_X: -6 / 2 = -3 jited:1 23 PASS
+[    0.047099] test_bpf: #165 ALU_SDIV_K: -6 / 2 = -3 jited:1 22 PASS
+[    0.047196] test_bpf: #166 ALU64_SDIV_X: -6 / 2 = -3 jited:1 92 PASS
+[    0.047560] test_bpf: #167 ALU64_SDIV_K: -6 / 2 = -3 jited:1 221 PASS
+[    0.048422] test_bpf: #168 ALU_SMOD_X: -7 % 2 = -1 jited:1 26 PASS
+[    0.049020] test_bpf: #169 ALU_SMOD_K: -7 % 2 = -1 jited:1 23 PASS
+[    0.049134] test_bpf: #170 ALU64_SMOD_X: -7 % 2 = -1 jited:1 24 PASS
+[    0.049242] test_bpf: #171 ALU64_SMOD_K: -7 % 2 = -1 jited:1 22 PASS
+[    0.049358] test_bpf: #172 ALU_AND_X: 3 & 2 = 2 jited:1 31 PASS
+[    0.049509] test_bpf: #173 ALU_AND_X: 0xffffffff & 0xffffffff = 0xffffffff jited:1 25 PASS
+[    0.049657] test_bpf: #174 ALU64_AND_X: 3 & 2 = 2 jited:1 21 PASS
+[    0.049802] test_bpf: #175 ALU64_AND_X: 0xffffffff & 0xffffffff = 0xffffffff jited:1 19 PASS
+[    0.049913] test_bpf: #176 ALU_AND_K: 3 & 2 = 2 jited:1 27 PASS
+[    0.050022] test_bpf: #177 ALU_AND_K: 0xffffffff & 0xffffffff = 0xffffffff jited:1 19 PASS
+[    0.050122] test_bpf: #178 ALU_AND_K: Small immediate jited:1 25 PASS
+[    0.050222] test_bpf: #179 ALU_AND_K: Large immediate jited:1 20 PASS
+[    0.050317] test_bpf: #180 ALU_AND_K: Zero extension jited:1 22 PASS
+[    0.050419] test_bpf: #181 ALU64_AND_K: 3 & 2 = 2 jited:1 26 PASS
+[    0.050535] test_bpf: #182 ALU64_AND_K: 0xffffffff & 0xffffffff = 0xffffffff jited:1 24 PASS
+[    0.050649] test_bpf: #183 ALU64_AND_K: 0x0000ffffffff0000 & 0x0 = 0x0000000000000000 jited:1 31 PASS
+[    0.050773] test_bpf: #184 ALU64_AND_K: 0x0000ffffffff0000 & -1 = 0x0000ffffffff0000 jited:1 20 PASS
+[    0.050878] test_bpf: #185 ALU64_AND_K: 0xffffffffffffffff & -1 = 0xffffffffffffffff jited:1 37 PASS
+[    0.051180] test_bpf: #186 ALU64_AND_K: Sign extension 1 jited:1 31 PASS
+[    0.051292] test_bpf: #187 ALU64_AND_K: Sign extension 2 jited:1 21 PASS
+[    0.051390] test_bpf: #188 ALU_OR_X: 1 | 2 = 3 jited:1 19 PASS
+[    0.051488] test_bpf: #189 ALU_OR_X: 0x0 | 0xffffffff = 0xffffffff jited:1 24 PASS
+[    0.051589] test_bpf: #190 ALU64_OR_X: 1 | 2 = 3 jited:1 22 PASS
+[    0.051688] test_bpf: #191 ALU64_OR_X: 0 | 0xffffffff = 0xffffffff jited:1 27 PASS
+[    0.051792] test_bpf: #192 ALU_OR_K: 1 | 2 = 3 jited:1 23 PASS
+[    0.051898] test_bpf: #193 ALU_OR_K: 0 & 0xffffffff = 0xffffffff jited:1 18 PASS
+[    0.052009] test_bpf: #194 ALU_OR_K: Small immediate jited:1 24 PASS
+[    0.052109] test_bpf: #195 ALU_OR_K: Large immediate jited:1 20 PASS
+[    0.052201] test_bpf: #196 ALU_OR_K: Zero extension jited:1 27 PASS
+[    0.052305] test_bpf: #197 ALU64_OR_K: 1 | 2 = 3 jited:1 20 PASS
+[    0.052440] test_bpf: #198 ALU64_OR_K: 0 & 0xffffffff = 0xffffffff jited:1 21 PASS
+[    0.052554] test_bpf: #199 ALU64_OR_K: 0x0000ffffffff0000 | 0x0 = 0x0000ffffffff0000 jited:1 26 PASS
+[    0.052699] test_bpf: #200 ALU64_OR_K: 0x0000ffffffff0000 | -1 = 0xffffffffffffffff jited:1 30 PASS
+[    0.052817] test_bpf: #201 ALU64_OR_K: 0x000000000000000 | -1 = 0xffffffffffffffff jited:1 43 PASS
+[    0.052943] test_bpf: #202 ALU64_OR_K: Sign extension 1 jited:1 23 PASS
+[    0.053055] test_bpf: #203 ALU64_OR_K: Sign extension 2 jited:1 20 PASS
+[    0.053151] test_bpf: #204 ALU_XOR_X: 5 ^ 6 = 3 jited:1 32 PASS
+[    0.053265] test_bpf: #205 ALU_XOR_X: 0x1 ^ 0xffffffff = 0xfffffffe jited:1 26 PASS
+[    0.053377] test_bpf: #206 ALU64_XOR_X: 5 ^ 6 = 3 jited:1 24 PASS
+[    0.053483] test_bpf: #207 ALU64_XOR_X: 1 ^ 0xffffffff = 0xfffffffe jited:1 18 PASS
+[    0.053579] test_bpf: #208 ALU_XOR_K: 5 ^ 6 = 3 jited:1 18 PASS
+[    0.053672] test_bpf: #209 ALU_XOR_K: 1 ^ 0xffffffff = 0xfffffffe jited:1 23 PASS
+[    0.053771] test_bpf: #210 ALU_XOR_K: Small immediate jited:1 22 PASS
+[    0.053865] test_bpf: #211 ALU_XOR_K: Large immediate jited:1 27 PASS
+[    0.053967] test_bpf: #212 ALU_XOR_K: Zero extension jited:1 22 PASS
+[    0.054101] test_bpf: #213 ALU64_XOR_K: 5 ^ 6 = 3 jited:1 21 PASS
+[    0.054198] test_bpf: #214 ALU64_XOR_K: 1 ^ 0xffffffff = 0xfffffffe jited:1 23 PASS
+[    0.054322] test_bpf: #215 ALU64_XOR_K: 0x0000ffffffff0000 ^ 0x0 = 0x0000ffffffff0000 jited:1 26 PASS
+[    0.054430] test_bpf: #216 ALU64_XOR_K: 0x0000ffffffff0000 ^ -1 = 0xffff00000000ffff jited:1 24 PASS
+[    0.054537] test_bpf: #217 ALU64_XOR_K: 0x000000000000000 ^ -1 = 0xffffffffffffffff jited:1 21 PASS
+[    0.054641] test_bpf: #218 ALU64_XOR_K: Sign extension 1 jited:1 21 PASS
+[    0.054760] test_bpf: #219 ALU64_XOR_K: Sign extension 2 jited:1 24 PASS
+[    0.054863] test_bpf: #220 ALU_LSH_X: 1 << 1 = 2 jited:1 22 PASS
+[    0.054963] test_bpf: #221 ALU_LSH_X: 1 << 31 = 0x80000000 jited:1 29 PASS
+[    0.055088] test_bpf: #222 ALU_LSH_X: 0x12345678 << 12 = 0x45678000 jited:1 19 PASS
+[    0.055187] test_bpf: #223 ALU64_LSH_X: 1 << 1 = 2 jited:1 19 PASS
+[    0.055297] test_bpf: #224 ALU64_LSH_X: 1 << 31 = 0x80000000 jited:1 22 PASS
+[    0.055398] test_bpf: #225 ALU64_LSH_X: Shift < 32, low word jited:1 22 PASS
+[    0.055503] test_bpf: #226 ALU64_LSH_X: Shift < 32, high word jited:1 21 PASS
+[    0.055597] test_bpf: #227 ALU64_LSH_X: Shift > 32, low word jited:1 19 PASS
+[    0.055697] test_bpf: #228 ALU64_LSH_X: Shift > 32, high word jited:1 23 PASS
+[    0.055794] test_bpf: #229 ALU64_LSH_X: Shift == 32, low word jited:1 21 PASS
+[    0.055895] test_bpf: #230 ALU64_LSH_X: Shift == 32, high word jited:1 25 PASS
+[    0.056001] test_bpf: #231 ALU64_LSH_X: Zero shift, low word jited:1 19 PASS
+[    0.056101] test_bpf: #232 ALU64_LSH_X: Zero shift, high word jited:1 21 PASS
+[    0.056200] test_bpf: #233 ALU_LSH_K: 1 << 1 = 2 jited:1 24 PASS
+[    0.056295] test_bpf: #234 ALU_LSH_K: 1 << 31 = 0x80000000 jited:1 20 PASS
+[    0.056392] test_bpf: #235 ALU_LSH_K: 0x12345678 << 12 = 0x45678000 jited:1 23 PASS
+[    0.056491] test_bpf: #236 ALU_LSH_K: 0x12345678 << 0 = 0x12345678 jited:1 18 PASS
+[    0.056584] test_bpf: #237 ALU64_LSH_K: 1 << 1 = 2 jited:1 18 PASS
+[    0.056679] test_bpf: #238 ALU64_LSH_K: 1 << 31 = 0x80000000 jited:1 26 PASS
+[    0.056777] test_bpf: #239 ALU64_LSH_K: Shift < 32, low word jited:1 21 PASS
+[    0.056873] test_bpf: #240 ALU64_LSH_K: Shift < 32, high word jited:1 26 PASS
+[    0.056971] test_bpf: #241 ALU64_LSH_K: Shift > 32, low word jited:1 18 PASS
+[    0.057072] test_bpf: #242 ALU64_LSH_K: Shift > 32, high word jited:1 19 PASS
+[    0.057165] test_bpf: #243 ALU64_LSH_K: Shift == 32, low word jited:1 21 PASS
+[    0.057268] test_bpf: #244 ALU64_LSH_K: Shift == 32, high word jited:1 21 PASS
+[    0.057367] test_bpf: #245 ALU64_LSH_K: Zero shift jited:1 24 PASS
+[    0.057460] test_bpf: #246 ALU_RSH_X: 2 >> 1 = 1 jited:1 19 PASS
+[    0.057551] test_bpf: #247 ALU_RSH_X: 0x80000000 >> 31 = 1 jited:1 18 PASS
+[    0.057640] test_bpf: #248 ALU_RSH_X: 0x12345678 >> 20 = 0x123 jited:1 23 PASS
+[    0.057734] test_bpf: #249 ALU64_RSH_X: 2 >> 1 = 1 jited:1 23 PASS
+[    0.057862] test_bpf: #250 ALU64_RSH_X: 0x80000000 >> 31 = 1 jited:1 21 PASS
+[    0.057958] test_bpf: #251 ALU64_RSH_X: Shift < 32, low word jited:1 20 PASS
+[    0.058063] test_bpf: #252 ALU64_RSH_X: Shift < 32, high word jited:1 33 PASS
+[    0.058171] test_bpf: #253 ALU64_RSH_X: Shift > 32, low word jited:1 21 PASS
+[    0.058267] test_bpf: #254 ALU64_RSH_X: Shift > 32, high word jited:1 27 PASS
+[    0.058372] test_bpf: #255 ALU64_RSH_X: Shift == 32, low word jited:1 25 PASS
+[    0.058469] test_bpf: #256 ALU64_RSH_X: Shift == 32, high word jited:1 18 PASS
+[    0.058563] test_bpf: #257 ALU64_RSH_X: Zero shift, low word jited:1 18 PASS
+[    0.058653] test_bpf: #258 ALU64_RSH_X: Zero shift, high word jited:1 23 PASS
+[    0.058750] test_bpf: #259 ALU_RSH_K: 2 >> 1 = 1 jited:1 23 PASS
+[    0.058851] test_bpf: #260 ALU_RSH_K: 0x80000000 >> 31 = 1 jited:1 23 PASS
+[    0.058948] test_bpf: #261 ALU_RSH_K: 0x12345678 >> 20 = 0x123 jited:1 31 PASS
+[    0.059058] test_bpf: #262 ALU_RSH_K: 0x12345678 >> 0 = 0x12345678 jited:1 23 PASS
+[    0.059204] test_bpf: #263 ALU64_RSH_K: 2 >> 1 = 1 jited:1 21 PASS
+[    0.059295] test_bpf: #264 ALU64_RSH_K: 0x80000000 >> 31 = 1 jited:1 20 PASS
+[    0.059390] test_bpf: #265 ALU64_RSH_K: Shift < 32, low word jited:1 24 PASS
+[    0.059485] test_bpf: #266 ALU64_RSH_K: Shift < 32, high word jited:1 18 PASS
+[    0.059578] test_bpf: #267 ALU64_RSH_K: Shift > 32, low word jited:1 22 PASS
+[    0.059671] test_bpf: #268 ALU64_RSH_K: Shift > 32, high word jited:1 20 PASS
+[    0.059763] test_bpf: #269 ALU64_RSH_K: Shift == 32, low word jited:1 22 PASS
+[    0.059862] test_bpf: #270 ALU64_RSH_K: Shift == 32, high word jited:1 18 PASS
+[    0.059954] test_bpf: #271 ALU64_RSH_K: Zero shift jited:1 18 PASS
+[    0.060071] test_bpf: #272 ALU32_ARSH_X: -1234 >> 7 = -10 jited:1 24 PASS
+[    0.060173] test_bpf: #273 ALU64_ARSH_X: 0xff00ff0000000000 >> 40 = 0xffffffffffff00ff jited:1 22 PASS
+[    0.060277] test_bpf: #274 ALU64_ARSH_X: Shift < 32, low word jited:1 24 PASS
+[    0.060390] test_bpf: #275 ALU64_ARSH_X: Shift < 32, high word jited:1 19 PASS
+[    0.060491] test_bpf: #276 ALU64_ARSH_X: Shift > 32, low word jited:1 23 PASS
+[    0.060608] test_bpf: #277 ALU64_ARSH_X: Shift > 32, high word jited:1 21 PASS
+[    0.060703] test_bpf: #278 ALU64_ARSH_X: Shift == 32, low word jited:1 22 PASS
+[    0.060796] test_bpf: #279 ALU64_ARSH_X: Shift == 32, high word jited:1 20 PASS
+[    0.060887] test_bpf: #280 ALU64_ARSH_X: Zero shift, low word jited:1 18 PASS
+[    0.060980] test_bpf: #281 ALU64_ARSH_X: Zero shift, high word jited:1 22 PASS
+[    0.061088] test_bpf: #282 ALU32_ARSH_K: -1234 >> 7 = -10 jited:1 22 PASS
+[    0.061184] test_bpf: #283 ALU32_ARSH_K: -1234 >> 0 = -1234 jited:1 25 PASS
+[    0.061274] test_bpf: #284 ALU64_ARSH_K: 0xff00ff0000000000 >> 40 = 0xffffffffffff00ff jited:1 19 PASS
+[    0.061384] test_bpf: #285 ALU64_ARSH_K: Shift < 32, low word jited:1 18 PASS
+[    0.061480] test_bpf: #286 ALU64_ARSH_K: Shift < 32, high word jited:1 24 PASS
+[    0.061582] test_bpf: #287 ALU64_ARSH_K: Shift > 32, low word jited:1 20 PASS
+[    0.061676] test_bpf: #288 ALU64_ARSH_K: Shift > 32, high word jited:1 24 PASS
+[    0.061771] test_bpf: #289 ALU64_ARSH_K: Shift == 32, low word jited:1 18 PASS
+[    0.061862] test_bpf: #290 ALU64_ARSH_K: Shift == 32, high word jited:1 21 PASS
+[    0.061966] test_bpf: #291 ALU64_ARSH_K: Zero shift jited:1 27 PASS
+[    0.062075] test_bpf: #292 ALU_NEG: -(3) = -3 jited:1 21 PASS
+[    0.062189] test_bpf: #293 ALU_NEG: -(-3) = 3 jited:1 24 PASS
+[    0.062286] test_bpf: #294 ALU64_NEG: -(3) = -3 jited:1 19 PASS
+[    0.062376] test_bpf: #295 ALU64_NEG: -(-3) = 3 jited:1 18 PASS
+[    0.062466] test_bpf: #296 ALU_END_FROM_BE 16: 0x0123456789abcdef -> 0xcdef jited:1 21 PASS
+[    0.062563] test_bpf: #297 ALU_END_FROM_BE 32: 0x0123456789abcdef -> 0x89abcdef jited:1 23 PASS
+[    0.062671] test_bpf: #298 ALU_END_FROM_BE 64: 0x0123456789abcdef -> 0x89abcdef jited:1 25 PASS
+[    0.062769] test_bpf: #299 ALU_END_FROM_BE 64: 0x0123456789abcdef >> 32 -> 0x01234567 jited:1 19 PASS
+[    0.063401] test_bpf: #300 ALU_END_FROM_BE 16: 0xfedcba9876543210 -> 0x3210 jited:1 27 PASS
+[    0.063531] test_bpf: #301 ALU_END_FROM_BE 32: 0xfedcba9876543210 -> 0x76543210 jited:1 20 PASS
+[    0.063630] test_bpf: #302 ALU_END_FROM_BE 64: 0xfedcba9876543210 -> 0x76543210 jited:1 20 PASS
+[    0.063746] test_bpf: #303 ALU_END_FROM_BE 64: 0xfedcba9876543210 >> 32 -> 0xfedcba98 jited:1 25 PASS
+[    0.063849] test_bpf: #304 ALU_END_FROM_LE 16: 0x0123456789abcdef -> 0xefcd jited:1 20 PASS
+[    0.063939] test_bpf: #305 ALU_END_FROM_LE 32: 0x0123456789abcdef -> 0xefcdab89 jited:1 24 PASS
+[    0.064260] test_bpf: #306 ALU_END_FROM_LE 64: 0x0123456789abcdef -> 0x67452301 jited:1 18 PASS
+[    0.064353] test_bpf: #307 ALU_END_FROM_LE 64: 0x0123456789abcdef >> 32 -> 0xefcdab89 jited:1 18 PASS
+[    0.064443] test_bpf: #308 ALU_END_FROM_LE 16: 0xfedcba9876543210 -> 0x1032 jited:1 33 PASS
+[    0.064550] test_bpf: #309 ALU_END_FROM_LE 32: 0xfedcba9876543210 -> 0x10325476 jited:1 23 PASS
+[    0.064649] test_bpf: #310 ALU_END_FROM_LE 64: 0xfedcba9876543210 -> 0x10325476 jited:1 23 PASS
+[    0.064745] test_bpf: #311 ALU_END_FROM_LE 64: 0xfedcba9876543210 >> 32 -> 0x98badcfe jited:1 18 PASS
+[    0.064834] test_bpf: #312 BSWAP 16: 0x0123456789abcdef -> 0xefcd jited:1 18 PASS
+[    0.064924] test_bpf: #313 BSWAP 32: 0x0123456789abcdef -> 0xefcdab89 jited:1 36 PASS
+[    0.065042] test_bpf: #314 BSWAP 64: 0x0123456789abcdef -> 0x67452301 jited:1 27 PASS
+[    0.065144] test_bpf: #315 BSWAP 64: 0x0123456789abcdef >> 32 -> 0xefcdab89 jited:1 26 PASS
+[    0.065239] test_bpf: #316 BSWAP 16: 0xfedcba9876543210 -> 0x1032 jited:1 18 PASS
+[    0.065331] test_bpf: #317 BSWAP 32: 0xfedcba9876543210 -> 0x10325476 jited:1 28 PASS
+[    0.065431] test_bpf: #318 BSWAP 64: 0xfedcba9876543210 -> 0x98badcfe jited:1 21 PASS
+[    0.065526] test_bpf: #319 BSWAP 64: 0xfedcba9876543210 >> 32 -> 0x10325476 jited:1 23 PASS
+[    0.065624] test_bpf: #320 BPF_LDX_MEM | BPF_B, base jited:1 23 PASS
+[    0.065722] test_bpf: #321 BPF_LDX_MEM | BPF_B, MSB set jited:1 21 PASS
+[    0.065813] test_bpf: #322 BPF_LDX_MEM | BPF_B, negative offset jited:1 29 PASS
+[    0.065918] test_bpf: #323 BPF_LDX_MEM | BPF_B, small positive offset jited:1 27 PASS
+[    0.066020] test_bpf: #324 BPF_LDX_MEM | BPF_B, large positive offset jited:1 26 PASS
+[    0.066119] test_bpf: #325 BPF_LDX_MEM | BPF_H, base jited:1 26 PASS
+[    0.066218] test_bpf: #326 BPF_LDX_MEM | BPF_H, MSB set jited:1 20 PASS
+[    0.066306] test_bpf: #327 BPF_LDX_MEM | BPF_H, negative offset jited:1 25 PASS
+[    0.066403] test_bpf: #328 BPF_LDX_MEM | BPF_H, small positive offset jited:1 21 PASS
+[    0.066496] test_bpf: #329 BPF_LDX_MEM | BPF_H, large positive offset jited:1 29 PASS
+[    0.066598] test_bpf: #330 BPF_LDX_MEM | BPF_H, unaligned positive offset jited:1 20 PASS
+[    0.066689] test_bpf: #331 BPF_LDX_MEM | BPF_W, base jited:1 20 PASS
+[    0.066777] test_bpf: #332 BPF_LDX_MEM | BPF_W, MSB set jited:1 25 PASS
+[    0.066870] test_bpf: #333 BPF_LDX_MEM | BPF_W, negative offset jited:1 22 PASS
+[    0.066961] test_bpf: #334 BPF_LDX_MEM | BPF_W, small positive offset jited:1 26 PASS
+[    0.067076] test_bpf: #335 BPF_LDX_MEM | BPF_W, large positive offset jited:1 21 PASS
+[    0.067185] test_bpf: #336 BPF_LDX_MEM | BPF_W, unaligned positive offset jited:1 22 PASS
+[    0.067281] test_bpf: #337 BPF_LDX_MEM | BPF_DW, base jited:1 25 PASS
+[    0.067375] test_bpf: #338 BPF_LDX_MEM | BPF_DW, MSB set jited:1 23 PASS
+[    0.067473] test_bpf: #339 BPF_LDX_MEM | BPF_DW, negative offset jited:1 27 PASS
+[    0.067568] test_bpf: #340 BPF_LDX_MEM | BPF_DW, small positive offset jited:1 20 PASS
+[    0.067658] test_bpf: #341 BPF_LDX_MEM | BPF_DW, large positive offset jited:1 20 PASS
+[    0.067747] test_bpf: #342 BPF_LDX_MEM | BPF_DW, unaligned positive offset jited:1 25 PASS
+[    0.067843] test_bpf: #343 BPF_LDX_MEMSX | BPF_B jited:1 22 PASS
+[    0.067935] test_bpf: #344 BPF_LDX_MEMSX | BPF_H jited:1 36 PASS
+[    0.068044] test_bpf: #345 BPF_LDX_MEMSX | BPF_W jited:1 21 PASS
+[    0.068142] test_bpf: #346 BPF_STX_MEM | BPF_B jited:1 23 PASS
+[    0.068234] test_bpf: #347 BPF_STX_MEM | BPF_B, MSB set jited:1 27 PASS
+[    0.068331] test_bpf: #348 BPF_STX_MEM | BPF_H jited:1 24 PASS
+[    0.068444] test_bpf: #349 BPF_STX_MEM | BPF_H, MSB set jited:1 27 PASS
+[    0.068560] test_bpf: #350 BPF_STX_MEM | BPF_W jited:1 41 PASS
+[    0.068722] test_bpf: #351 BPF_STX_MEM | BPF_W, MSB set jited:1 45 PASS
+[    0.068874] test_bpf: #352 ST_MEM_B: Store/Load byte: max negative jited:1 23 PASS
+[    0.068977] test_bpf: #353 ST_MEM_B: Store/Load byte: max positive jited:1 21 PASS
+[    0.069136] test_bpf: #354 STX_MEM_B: Store/Load byte: max negative jited:1 21 PASS
+[    0.069236] test_bpf: #355 ST_MEM_H: Store/Load half word: max negative jited:1 23 PASS
+[    0.069340] test_bpf: #356 ST_MEM_H: Store/Load half word: max positive jited:1 19 PASS
+[    0.069429] test_bpf: #357 STX_MEM_H: Store/Load half word: max negative jited:1 19 PASS
+[    0.069523] test_bpf: #358 ST_MEM_W: Store/Load word: max negative jited:1 22 PASS
+[    0.069618] test_bpf: #359 ST_MEM_W: Store/Load word: max positive jited:1 22 PASS
+[    0.069712] test_bpf: #360 STX_MEM_W: Store/Load word: max negative jited:1 25 PASS
+[    0.069806] test_bpf: #361 ST_MEM_DW: Store/Load double word: max negative jited:1 19 PASS
+[    0.069894] test_bpf: #362 ST_MEM_DW: Store/Load double word: max negative 2 jited:1 20 PASS
+[    0.069989] test_bpf: #363 ST_MEM_DW: Store/Load double word: max positive jited:1 25 PASS
+[    0.070101] test_bpf: #364 STX_MEM_DW: Store/Load double word: max negative jited:1 22 PASS
+[    0.070194] test_bpf: #365 STX_MEM_DW: Store double word: first word in memory jited:1 28 PASS
+[    0.070294] test_bpf: #366 STX_MEM_DW: Store double word: second word in memory jited:1 19 PASS
+[    0.070392] test_bpf: #367 STX_XADD_W: X + 1 + 1 + 1 + ... jited:1 8464 PASS
+[    0.079318] test_bpf: #368 STX_XADD_DW: X + 1 + 1 + 1 + ... jited:1 7772 PASS
+[    0.087617] test_bpf: #369 BPF_ATOMIC | BPF_W, BPF_ADD: Test: 0x12 + 0xab = 0xbd jited:1 40 PASS
+[    0.087853] test_bpf: #370 BPF_ATOMIC | BPF_W, BPF_ADD: Test side effects, r10: 0x12 + 0xab = 0xbd jited:1 22 PASS
+[    0.087968] test_bpf: #371 BPF_ATOMIC | BPF_W, BPF_ADD: Test side effects, r0: 0x12 + 0xab = 0xbd jited:1 22 PASS
+[    0.088097] test_bpf: #372 BPF_ATOMIC | BPF_W, BPF_ADD: Test fetch: 0x12 + 0xab = 0xbd jited:1 20 PASS
+[    0.088198] test_bpf: #373 BPF_ATOMIC | BPF_W, BPF_ADD | BPF_FETCH: Test: 0x12 + 0xab = 0xbd jited:1 22 PASS
+[    0.088324] test_bpf: #374 BPF_ATOMIC | BPF_W, BPF_ADD | BPF_FETCH: Test side effects, r10: 0x12 + 0xab = 0xbd jited:1 40 PASS
+[    0.088455] test_bpf: #375 BPF_ATOMIC | BPF_W, BPF_ADD | BPF_FETCH: Test side effects, r0: 0x12 + 0xab = 0xbd jited:1 22 PASS
+[    0.088561] test_bpf: #376 BPF_ATOMIC | BPF_W, BPF_ADD | BPF_FETCH: Test fetch: 0x12 + 0xab = 0xbd jited:1 21 PASS
+[    0.088661] test_bpf: #377 BPF_ATOMIC | BPF_DW, BPF_ADD: Test: 0x12 + 0xab = 0xbd jited:1 21 PASS
+[    0.088764] test_bpf: #378 BPF_ATOMIC | BPF_DW, BPF_ADD: Test side effects, r10: 0x12 + 0xab = 0xbd jited:1 30 PASS
+[    0.088872] test_bpf: #379 BPF_ATOMIC | BPF_DW, BPF_ADD: Test side effects, r0: 0x12 + 0xab = 0xbd jited:1 21 PASS
+[    0.088967] test_bpf: #380 BPF_ATOMIC | BPF_DW, BPF_ADD: Test fetch: 0x12 + 0xab = 0xbd jited:1 24 PASS
+[    0.089077] test_bpf: #381 BPF_ATOMIC | BPF_DW, BPF_ADD | BPF_FETCH: Test: 0x12 + 0xab = 0xbd jited:1 22 PASS
+[    0.089189] test_bpf: #382 BPF_ATOMIC | BPF_DW, BPF_ADD | BPF_FETCH: Test side effects, r10: 0x12 + 0xab = 0xbd jited:1 22 PASS
+[    0.089293] test_bpf: #383 BPF_ATOMIC | BPF_DW, BPF_ADD | BPF_FETCH: Test side effects, r0: 0x12 + 0xab = 0xbd jited:1 20 PASS
+[    0.089390] test_bpf: #384 BPF_ATOMIC | BPF_DW, BPF_ADD | BPF_FETCH: Test fetch: 0x12 + 0xab = 0xbd jited:1 26 PASS
+[    0.089499] test_bpf: #385 BPF_ATOMIC | BPF_W, BPF_AND: Test: 0x12 & 0xab = 0x02 jited:1 23 PASS
+[    0.089623] test_bpf: #386 BPF_ATOMIC | BPF_W, BPF_AND: Test side effects, r10: 0x12 & 0xab = 0x02 jited:1 22 PASS
+[    0.089729] test_bpf: #387 BPF_ATOMIC | BPF_W, BPF_AND: Test side effects, r0: 0x12 & 0xab = 0x02 jited:1 21 PASS
+[    0.089831] test_bpf: #388 BPF_ATOMIC | BPF_W, BPF_AND: Test fetch: 0x12 & 0xab = 0x02 jited:1 22 PASS
+[    0.089932] test_bpf: #389 BPF_ATOMIC | BPF_W, BPF_AND | BPF_FETCH: Test: 0x12 & 0xab = 0x02 jited:1 24 PASS
+[    0.090063] test_bpf: #390 BPF_ATOMIC | BPF_W, BPF_AND | BPF_FETCH: Test side effects, r10: 0x12 & 0xab = 0x02 jited:1 23 PASS
+[    0.090172] test_bpf: #391 BPF_ATOMIC | BPF_W, BPF_AND | BPF_FETCH: Test side effects, r0: 0x12 & 0xab = 0x02 jited:1 21 PASS
+[    0.090279] test_bpf: #392 BPF_ATOMIC | BPF_W, BPF_AND | BPF_FETCH: Test fetch: 0x12 & 0xab = 0x02 jited:1 23 PASS
+[    0.090632] test_bpf: #393 BPF_ATOMIC | BPF_DW, BPF_AND: Test: 0x12 & 0xab = 0x02 jited:1 21 PASS
+[    0.090734] test_bpf: #394 BPF_ATOMIC | BPF_DW, BPF_AND: Test side effects, r10: 0x12 & 0xab = 0x02 jited:1 23 PASS
+[    0.090836] test_bpf: #395 BPF_ATOMIC | BPF_DW, BPF_AND: Test side effects, r0: 0x12 & 0xab = 0x02 jited:1 21 PASS
+[    0.090931] test_bpf: #396 BPF_ATOMIC | BPF_DW, BPF_AND: Test fetch: 0x12 & 0xab = 0x02 jited:1 29 PASS
+[    0.091037] test_bpf: #397 BPF_ATOMIC | BPF_DW, BPF_AND | BPF_FETCH: Test: 0x12 & 0xab = 0x02 jited:1 22 PASS
+[    0.091140] test_bpf: #398 BPF_ATOMIC | BPF_DW, BPF_AND | BPF_FETCH: Test side effects, r10: 0x12 & 0xab = 0x02 jited:1 22 PASS
+[    0.091242] test_bpf: #399 BPF_ATOMIC | BPF_DW, BPF_AND | BPF_FETCH: Test side effects, r0: 0x12 & 0xab = 0x02 jited:1 21 PASS
+[    0.091352] test_bpf: #400 BPF_ATOMIC | BPF_DW, BPF_AND | BPF_FETCH: Test fetch: 0x12 & 0xab = 0x02 jited:1 21 PASS
+[    0.091449] test_bpf: #401 BPF_ATOMIC | BPF_W, BPF_OR: Test: 0x12 | 0xab = 0xbb jited:1 22 PASS
+[    0.091550] test_bpf: #402 BPF_ATOMIC | BPF_W, BPF_OR: Test side effects, r10: 0x12 | 0xab = 0xbb jited:1 22 PASS
+[    0.091657] test_bpf: #403 BPF_ATOMIC | BPF_W, BPF_OR: Test side effects, r0: 0x12 | 0xab = 0xbb jited:1 21 PASS
+[    0.091757] test_bpf: #404 BPF_ATOMIC | BPF_W, BPF_OR: Test fetch: 0x12 | 0xab = 0xbb jited:1 22 PASS
+[    0.091856] test_bpf: #405 BPF_ATOMIC | BPF_W, BPF_OR | BPF_FETCH: Test: 0x12 | 0xab = 0xbb jited:1 22 PASS
+[    0.091953] test_bpf: #406 BPF_ATOMIC | BPF_W, BPF_OR | BPF_FETCH: Test side effects, r10: 0x12 | 0xab = 0xbb jited:1 24 PASS
+[    0.092073] test_bpf: #407 BPF_ATOMIC | BPF_W, BPF_OR | BPF_FETCH: Test side effects, r0: 0x12 | 0xab = 0xbb jited:1 23 PASS
+[    0.092180] test_bpf: #408 BPF_ATOMIC | BPF_W, BPF_OR | BPF_FETCH: Test fetch: 0x12 | 0xab = 0xbb jited:1 21 PASS
+[    0.092275] test_bpf: #409 BPF_ATOMIC | BPF_DW, BPF_OR: Test: 0x12 | 0xab = 0xbb jited:1 21 PASS
+[    0.092377] test_bpf: #410 BPF_ATOMIC | BPF_DW, BPF_OR: Test side effects, r10: 0x12 | 0xab = 0xbb jited:1 36 PASS
+[    0.092495] test_bpf: #411 BPF_ATOMIC | BPF_DW, BPF_OR: Test side effects, r0: 0x12 | 0xab = 0xbb jited:1 22 PASS
+[    0.092597] test_bpf: #412 BPF_ATOMIC | BPF_DW, BPF_OR: Test fetch: 0x12 | 0xab = 0xbb jited:1 21 PASS
+[    0.092700] test_bpf: #413 BPF_ATOMIC | BPF_DW, BPF_OR | BPF_FETCH: Test: 0x12 | 0xab = 0xbb jited:1 30 PASS
+[    0.092823] test_bpf: #414 BPF_ATOMIC | BPF_DW, BPF_OR | BPF_FETCH: Test side effects, r10: 0x12 | 0xab = 0xbb jited:1 39 PASS
+[    0.093318] test_bpf: #415 BPF_ATOMIC | BPF_DW, BPF_OR | BPF_FETCH: Test side effects, r0: 0x12 | 0xab = 0xbb jited:1 37 PASS
+[    0.093521] test_bpf: #416 BPF_ATOMIC | BPF_DW, BPF_OR | BPF_FETCH: Test fetch: 0x12 | 0xab = 0xbb jited:1 32 PASS
+[    0.093705] test_bpf: #417 BPF_ATOMIC | BPF_W, BPF_XOR: Test: 0x12 ^ 0xab = 0xb9 jited:1 34 PASS
+[    0.093885] test_bpf: #418 BPF_ATOMIC | BPF_W, BPF_XOR: Test side effects, r10: 0x12 ^ 0xab = 0xb9 jited:1 58 PASS
+[    0.094117] test_bpf: #419 BPF_ATOMIC | BPF_W, BPF_XOR: Test side effects, r0: 0x12 ^ 0xab = 0xb9 jited:1 38 PASS
+[    0.094353] test_bpf: #420 BPF_ATOMIC | BPF_W, BPF_XOR: Test fetch: 0x12 ^ 0xab = 0xb9 jited:1 39 PASS
+[    0.094581] test_bpf: #421 BPF_ATOMIC | BPF_W, BPF_XOR | BPF_FETCH: Test: 0x12 ^ 0xab = 0xb9 jited:1 38 PASS
+[    0.094807] test_bpf: #422 BPF_ATOMIC | BPF_W, BPF_XOR | BPF_FETCH: Test side effects, r10: 0x12 ^ 0xab = 0xb9 jited:1 49 PASS
+[    0.095063] test_bpf: #423 BPF_ATOMIC | BPF_W, BPF_XOR | BPF_FETCH: Test side effects, r0: 0x12 ^ 0xab = 0xb9 jited:1 36 PASS
+[    0.095306] test_bpf: #424 BPF_ATOMIC | BPF_W, BPF_XOR | BPF_FETCH: Test fetch: 0x12 ^ 0xab = 0xb9 jited:1 42 PASS
+[    0.095553] test_bpf: #425 BPF_ATOMIC | BPF_DW, BPF_XOR: Test: 0x12 ^ 0xab = 0xb9 jited:1 44 PASS
+[    0.095805] test_bpf: #426 BPF_ATOMIC | BPF_DW, BPF_XOR: Test side effects, r10: 0x12 ^ 0xab = 0xb9 jited:1 50 PASS
+[    0.096070] test_bpf: #427 BPF_ATOMIC | BPF_DW, BPF_XOR: Test side effects, r0: 0x12 ^ 0xab = 0xb9 jited:1 39 PASS
+[    0.096300] test_bpf: #428 BPF_ATOMIC | BPF_DW, BPF_XOR: Test fetch: 0x12 ^ 0xab = 0xb9 jited:1 37 PASS
+[    0.096514] test_bpf: #429 BPF_ATOMIC | BPF_DW, BPF_XOR | BPF_FETCH: Test: 0x12 ^ 0xab = 0xb9 jited:1 39 PASS
+[    0.096723] test_bpf: #430 BPF_ATOMIC | BPF_DW, BPF_XOR | BPF_FETCH: Test side effects, r10: 0x12 ^ 0xab = 0xb9 jited:1 41 PASS
+[    0.096945] test_bpf: #431 BPF_ATOMIC | BPF_DW, BPF_XOR | BPF_FETCH: Test side effects, r0: 0x12 ^ 0xab = 0xb9 jited:1 36 PASS
+[    0.097176] test_bpf: #432 BPF_ATOMIC | BPF_DW, BPF_XOR | BPF_FETCH: Test fetch: 0x12 ^ 0xab = 0xb9 jited:1 41 PASS
+[    0.097381] test_bpf: #433 BPF_ATOMIC | BPF_W, BPF_XCHG: Test: 0x12 xchg 0xab = 0xab jited:1 41 PASS
+[    0.097598] test_bpf: #434 BPF_ATOMIC | BPF_W, BPF_XCHG: Test side effects, r10: 0x12 xchg 0xab = 0xab jited:1 39 PASS
+[    0.097822] test_bpf: #435 BPF_ATOMIC | BPF_W, BPF_XCHG: Test side effects, r0: 0x12 xchg 0xab = 0xab jited:1 61 PASS
+[    0.098093] test_bpf: #436 BPF_ATOMIC | BPF_W, BPF_XCHG: Test fetch: 0x12 xchg 0xab = 0xab jited:1 27 PASS
+[    0.098281] test_bpf: #437 BPF_ATOMIC | BPF_DW, BPF_XCHG: Test: 0x12 xchg 0xab = 0xab jited:1 26 PASS
+[    0.098453] test_bpf: #438 BPF_ATOMIC | BPF_DW, BPF_XCHG: Test side effects, r10: 0x12 xchg 0xab = 0xab jited:1 48 PASS
+[    0.104585] test_bpf: #439 BPF_ATOMIC | BPF_DW, BPF_XCHG: Test side effects, r0: 0x12 xchg 0xab = 0xab jited:1 28 PASS
+[    0.105050] test_bpf: #440 BPF_ATOMIC | BPF_DW, BPF_XCHG: Test fetch: 0x12 xchg 0xab = 0xab jited:1 27 PASS
+[    0.105230] test_bpf: #441 BPF_ATOMIC | BPF_W, BPF_CMPXCHG: Test successful return jited:1 25 PASS
+[    0.105382] test_bpf: #442 BPF_ATOMIC | BPF_W, BPF_CMPXCHG: Test successful store jited:1 26 PASS
+[    0.105529] test_bpf: #443 BPF_ATOMIC | BPF_W, BPF_CMPXCHG: Test failure return jited:1 24 PASS
+[    0.105673] test_bpf: #444 BPF_ATOMIC | BPF_W, BPF_CMPXCHG: Test failure store jited:1 24 PASS
+[    0.105818] test_bpf: #445 BPF_ATOMIC | BPF_W, BPF_CMPXCHG: Test side effects jited:1 25 PASS
+[    0.105960] test_bpf: #446 BPF_ATOMIC | BPF_DW, BPF_CMPXCHG: Test successful return jited:1 28 PASS
+[    0.106131] test_bpf: #447 BPF_ATOMIC | BPF_DW, BPF_CMPXCHG: Test successful store jited:1 28 PASS
+[    0.106280] test_bpf: #448 BPF_ATOMIC | BPF_DW, BPF_CMPXCHG: Test failure return jited:1 25 PASS
+[    0.106420] test_bpf: #449 BPF_ATOMIC | BPF_DW, BPF_CMPXCHG: Test failure store jited:1 26 PASS
+[    0.106567] test_bpf: #450 BPF_ATOMIC | BPF_DW, BPF_CMPXCHG: Test side effects jited:1 28 PASS
+[    0.106742] test_bpf: #451 JMP32_JEQ_K: Small immediate jited:1 24 PASS
+[    0.106881] test_bpf: #452 JMP32_JEQ_K: Large immediate jited:1 35 PASS
+[    0.107039] test_bpf: #453 JMP32_JEQ_K: negative immediate jited:1 24 PASS
+[    0.107189] test_bpf: #454 JMP32_JEQ_X jited:1 23 PASS
+[    0.107324] test_bpf: #455 JMP32_JNE_K: Small immediate jited:1 22 PASS
+[    0.107459] test_bpf: #456 JMP32_JNE_K: Large immediate jited:1 24 PASS
+[    0.107603] test_bpf: #457 JMP32_JNE_K: negative immediate jited:1 23 PASS
+[    0.107748] test_bpf: #458 JMP32_JNE_X jited:1 23 PASS
+[    0.107885] test_bpf: #459 JMP32_JSET_K: Small immediate jited:1 30 PASS
+[    0.108033] test_bpf: #460 JMP32_JSET_K: Large immediate jited:1 24 PASS
+[    0.108179] test_bpf: #461 JMP32_JSET_K: negative immediate jited:1 24 PASS
+[    0.108317] test_bpf: #462 JMP32_JSET_X jited:1 22 PASS
+[    0.108448] test_bpf: #463 JMP32_JGT_K: Small immediate jited:1 22 PASS
+[    0.108592] test_bpf: #464 JMP32_JGT_K: Large immediate jited:1 23 PASS
+[    0.108732] test_bpf: #465 JMP32_JGT_X jited:1 25 PASS
+[    0.108874] test_bpf: #466 JMP32_JGE_K: Small immediate jited:1 22 PASS
+[    0.109029] test_bpf: #467 JMP32_JGE_K: Large immediate jited:1 23 PASS
+[    0.109180] test_bpf: #468 JMP32_JGE_X jited:1 23 PASS
+[    0.109317] test_bpf: #469 JMP32_JLT_K: Small immediate jited:1 39 PASS
+[    0.111232] test_bpf: #470 JMP32_JLT_K: Large immediate jited:1 26 PASS
+[    0.111593] test_bpf: #471 JMP32_JLT_X jited:1 29 PASS
+[    0.111752] test_bpf: #472 JMP32_JLE_K: Small immediate jited:1 23 PASS
+[    0.111893] test_bpf: #473 JMP32_JLE_K: Large immediate jited:1 33 PASS
+[    0.112042] test_bpf: #474 JMP32_JLE_X jited:1 45 PASS
+[    0.112232] test_bpf: #475 JMP32_JSGT_K: Small immediate jited:1 34 PASS
+[    0.112423] test_bpf: #476 JMP32_JSGT_K: Large immediate jited:1 24 PASS
+[    0.112583] test_bpf: #477 JMP32_JSGT_X jited:1 23 PASS
+[    0.112790] test_bpf: #478 JMP32_JSGE_K: Small immediate jited:1 22 PASS
+[    0.112926] test_bpf: #479 JMP32_JSGE_K: Large immediate jited:1 25 PASS
+[    0.113078] test_bpf: #480 JMP32_JSGE_X jited:1 23 PASS
+[    0.113219] test_bpf: #481 JMP32_JSLT_K: Small immediate jited:1 22 PASS
+[    0.113352] test_bpf: #482 JMP32_JSLT_K: Large immediate jited:1 23 PASS
+[    0.113492] test_bpf: #483 JMP32_JSLT_X jited:1 24 PASS
+[    0.113636] test_bpf: #484 JMP32_JSLE_K: Small immediate jited:1 24 PASS
+[    0.113879] test_bpf: #485 JMP32_JSLE_K: Large immediate jited:1 38 PASS
+[    0.114040] test_bpf: #486 JMP32_JSLE_X jited:1 23 PASS
+[    0.114183] test_bpf: #487 JMP_EXIT jited:1 21 PASS
+[    0.114313] test_bpf: #488 JMP_JA: Unconditional jump: if (true) return 1 jited:1 24 PASS
+[    0.114458] test_bpf: #489 JMP32_JA: Unconditional jump: if (true) return 1 jited:1 23 PASS
+[    0.114610] test_bpf: #490 JMP_JSLT_K: Signed jump: if (-2 < -1) return 1 jited:1 24 PASS
+[    0.114767] test_bpf: #491 JMP_JSLT_K: Signed jump: if (-1 < -1) return 0 jited:1 28 PASS
+[    0.115864] test_bpf: #492 JMP_JSGT_K: Signed jump: if (-1 > -2) return 1 jited:1 25 PASS
+[    0.116447] test_bpf: #493 JMP_JSGT_K: Signed jump: if (-1 > -1) return 0 jited:1 23 PASS
+[    0.116596] test_bpf: #494 JMP_JSLE_K: Signed jump: if (-2 <= -1) return 1 jited:1 23 PASS
+[    0.116732] test_bpf: #495 JMP_JSLE_K: Signed jump: if (-1 <= -1) return 1 jited:1 22 PASS
+[    0.116872] test_bpf: #496 JMP_JSLE_K: Signed jump: value walk 1 jited:1 24 PASS
+[    0.117024] test_bpf: #497 JMP_JSLE_K: Signed jump: value walk 2 jited:1 26 PASS
+[    0.117166] test_bpf: #498 JMP_JSGE_K: Signed jump: if (-1 >= -2) return 1 jited:1 24 PASS
+[    0.117378] test_bpf: #499 JMP_JSGE_K: Signed jump: if (-1 >= -1) return 1 jited:1 31 PASS
+[    0.117543] test_bpf: #500 JMP_JSGE_K: Signed jump: value walk 1 jited:1 37 PASS
+[    0.117723] test_bpf: #501 JMP_JSGE_K: Signed jump: value walk 2 jited:1 34 PASS
+[    0.117912] test_bpf: #502 JMP_JGT_K: if (3 > 2) return 1 jited:1 26 PASS
+[    0.118117] test_bpf: #503 JMP_JGT_K: Unsigned jump: if (-1 > 1) return 1 jited:1 23 PASS
+[    0.118257] test_bpf: #504 JMP_JLT_K: if (2 < 3) return 1 jited:1 24 PASS
+[    0.118396] test_bpf: #505 JMP_JGT_K: Unsigned jump: if (1 < -1) return 1 jited:1 22 PASS
+[    0.118535] test_bpf: #506 JMP_JGE_K: if (3 >= 2) return 1 jited:1 31 PASS
+[    0.118695] test_bpf: #507 JMP_JLE_K: if (2 <= 3) return 1 jited:1 30 PASS
+[    0.118870] test_bpf: #508 JMP_JGT_K: if (3 > 2) return 1 (jump backwards) jited:1 38 PASS
+[    0.119050] test_bpf: #509 JMP_JGE_K: if (3 >= 3) return 1 jited:1 25 PASS
+[    0.119213] test_bpf: #510 JMP_JGT_K: if (2 < 3) return 1 (jump backwards) jited:1 39 PASS
+[    0.122256] test_bpf: #511 JMP_JLE_K: if (3 <= 3) return 1 jited:1 29 PASS
+[    0.122663] test_bpf: #512 JMP_JNE_K: if (3 != 2) return 1 jited:1 25 PASS
+[    0.122829] test_bpf: #513 JMP_JEQ_K: if (3 == 3) return 1 jited:1 23 PASS
+[    0.122973] test_bpf: #514 JMP_JSET_K: if (0x3 & 0x2) return 1 jited:1 25 PASS
+[    0.123136] test_bpf: #515 JMP_JSET_K: if (0x3 & 0xffffffff) return 1 jited:1 24 PASS
+[    0.123292] test_bpf: #516 JMP_JSGT_X: Signed jump: if (-1 > -2) return 1 jited:1 23 PASS
+[    0.123430] test_bpf: #517 JMP_JSGT_X: Signed jump: if (-1 > -1) return 0 jited:1 23 PASS
+[    0.123575] test_bpf: #518 JMP_JSLT_X: Signed jump: if (-2 < -1) return 1 jited:1 23 PASS
+[    0.123713] test_bpf: #519 JMP_JSLT_X: Signed jump: if (-1 < -1) return 0 jited:1 23 PASS
+[    0.123848] test_bpf: #520 JMP_JSGE_X: Signed jump: if (-1 >= -2) return 1 jited:1 23 PASS
+[    0.123998] test_bpf: #521 JMP_JSGE_X: Signed jump: if (-1 >= -1) return 1 jited:1 24 PASS
+[    0.124149] test_bpf: #522 JMP_JSLE_X: Signed jump: if (-2 <= -1) return 1 jited:1 23 PASS
+[    0.124291] test_bpf: #523 JMP_JSLE_X: Signed jump: if (-1 <= -1) return 1 jited:1 23 PASS
+[    0.124433] test_bpf: #524 JMP_JGT_X: if (3 > 2) return 1 jited:1 23 PASS
+[    0.124566] test_bpf: #525 JMP_JGT_X: Unsigned jump: if (-1 > 1) return 1 jited:1 23 PASS
+[    0.124701] test_bpf: #526 JMP_JLT_X: if (2 < 3) return 1 jited:1 23 PASS
+[    0.124844] test_bpf: #527 JMP_JLT_X: Unsigned jump: if (1 < -1) return 1 jited:1 23 PASS
+[    0.125021] test_bpf: #528 JMP_JGE_X: if (3 >= 2) return 1 jited:1 24 PASS
+[    0.125172] test_bpf: #529 JMP_JGE_X: if (3 >= 3) return 1 jited:1 24 PASS
+[    0.125312] test_bpf: #530 JMP_JLE_X: if (2 <= 3) return 1 jited:1 23 PASS
+[    0.125463] test_bpf: #531 JMP_JLE_X: if (3 <= 3) return 1 jited:1 24 PASS
+[    0.125620] test_bpf: #532 JMP_JGE_X: ldimm64 test 1 jited:1 24 PASS
+[    0.125771] test_bpf: #533 JMP_JGE_X: ldimm64 test 2 jited:1 32 PASS
+[    0.127186] test_bpf: #534 JMP_JGE_X: ldimm64 test 3 jited:1 32 PASS
+[    0.127662] test_bpf: #535 JMP_JLE_X: ldimm64 test 1 jited:1 23 PASS
+[    0.127817] test_bpf: #536 JMP_JLE_X: ldimm64 test 2 jited:1 23 PASS
+[    0.127953] test_bpf: #537 JMP_JLE_X: ldimm64 test 3 jited:1 24 PASS
+[    0.128140] test_bpf: #538 JMP_JNE_X: if (3 != 2) return 1 jited:1 23 PASS
+[    0.128280] test_bpf: #539 JMP_JEQ_X: if (3 == 3) return 1 jited:1 23 PASS
+[    0.128414] test_bpf: #540 JMP_JSET_X: if (0x3 & 0x2) return 1 jited:1 23 PASS
+[    0.128554] test_bpf: #541 JMP_JSET_X: if (0x3 & 0xffffffff) return 1 jited:1 23 PASS
+[    0.128696] test_bpf: #542 JMP_JA: Jump, gap, jump, ... jited:1 26 PASS
+[    0.128865] test_bpf: #543 BPF_MAXINSNS: Maximum possible literals jited:1 4866 PASS
+[    0.134638] test_bpf: #544 BPF_MAXINSNS: Single literal jited:1 1989 PASS
+[    0.137514] test_bpf: #545 BPF_MAXINSNS: Run/add until end jited:1 1221 PASS
+[    0.141189] test_bpf: #546 BPF_MAXINSNS: Too many instructions PASS
+[    0.141256] test_bpf: #547 BPF_MAXINSNS: Very long jump jited:1 2752 PASS
+[    0.145111] test_bpf: #548 BPF_MAXINSNS: Ctx heavy transformations jited:1 12164 4081 PASS
+[    0.162713] test_bpf: #549 BPF_MAXINSNS: Call heavy transformations jited:1 59581 23806 PASS
+[    0.247218] test_bpf: #550 BPF_MAXINSNS: Jump heavy test jited:1 3870 PASS
+[    0.252187] test_bpf: #551 BPF_MAXINSNS: Very long jump backwards jited:1 162 PASS
+[    0.254204] test_bpf: #552 BPF_MAXINSNS: Edge hopping nuthouse jited:1 27704 PASS
+[    0.282792] test_bpf: #553 BPF_MAXINSNS: Jump, gap, jump, ... jited:1 1177 PASS
+[    0.286167] test_bpf: #554 BPF_MAXINSNS: jump over MSH PASS
+[    0.286813] test_bpf: #555 BPF_MAXINSNS: exec all MSH jited:1 47364 PASS
+[    0.337464] test_bpf: #556 BPF_MAXINSNS: ld_abs+get_processor_id jited:1 55350 PASS
+[    0.394894] test_bpf: #557 LD_IND byte frag jited:1 76 PASS
+[    0.395610] test_bpf: #558 LD_IND halfword frag jited:1 46 PASS
+[    0.395794] test_bpf: #559 LD_IND word frag jited:1 45 PASS
+[    0.395954] test_bpf: #560 LD_IND halfword mixed head/frag jited:1 50 PASS
+[    0.396132] test_bpf: #561 LD_IND word mixed head/frag jited:1 52 PASS
+[    0.396311] test_bpf: #562 LD_ABS byte frag jited:1 45 PASS
+[    0.396470] test_bpf: #563 LD_ABS halfword frag jited:1 49 PASS
+[    0.396640] test_bpf: #564 LD_ABS word frag jited:1 46 PASS
+[    0.396794] test_bpf: #565 LD_ABS halfword mixed head/frag jited:1 49 PASS
+[    0.396946] test_bpf: #566 LD_ABS word mixed head/frag jited:1 53 PASS
+[    0.397113] test_bpf: #567 LD_IND byte default X jited:1 34 PASS
+[    0.397251] test_bpf: #568 LD_IND byte positive offset jited:1 34 PASS
+[    0.397390] test_bpf: #569 LD_IND byte negative offset jited:1 33 PASS
+[    0.397525] test_bpf: #570 LD_IND byte positive offset, all ff jited:1 33 PASS
+[    0.397664] test_bpf: #571 LD_IND byte positive offset, out of bounds jited:1 37 PASS
+[    0.397814] test_bpf: #572 LD_IND byte negative offset, out of bounds jited:1 36 PASS
+[    0.397950] test_bpf: #573 LD_IND byte negative offset, multiple calls jited:1 60 PASS
+[    0.398127] test_bpf: #574 LD_IND halfword positive offset jited:1 47 PASS
+[    0.398273] test_bpf: #575 LD_IND halfword negative offset jited:1 34 PASS
+[    0.398406] test_bpf: #576 LD_IND halfword unaligned jited:1 46 PASS
+[    0.398554] test_bpf: #577 LD_IND halfword positive offset, all ff jited:1 34 PASS
+[    0.398693] test_bpf: #578 LD_IND halfword positive offset, out of bounds jited:1 40 PASS
+[    0.398834] test_bpf: #579 LD_IND halfword negative offset, out of bounds jited:1 46 PASS
+[    0.398996] test_bpf: #580 LD_IND word positive offset jited:1 35 PASS
+[    0.399136] test_bpf: #581 LD_IND word negative offset jited:1 35 PASS
+[    0.399270] test_bpf: #582 LD_IND word unaligned (addr & 3 == 2) jited:1 34 PASS
+[    0.399405] test_bpf: #583 LD_IND word unaligned (addr & 3 == 1) jited:1 34 PASS
+[    0.399540] test_bpf: #584 LD_IND word unaligned (addr & 3 == 3) jited:1 35 PASS
+[    0.399677] test_bpf: #585 LD_IND word positive offset, all ff jited:1 34 PASS
+[    0.399814] test_bpf: #586 LD_IND word positive offset, out of bounds jited:1 39 PASS
+[    0.399976] test_bpf: #587 LD_IND word negative offset, out of bounds jited:1 39 PASS
+[    0.400129] test_bpf: #588 LD_ABS byte jited:1 30 PASS
+[    0.400258] test_bpf: #589 LD_ABS byte positive offset, all ff jited:1 29 PASS
+[    0.400387] test_bpf: #590 LD_ABS byte positive offset, out of bounds jited:1 39 PASS
+[    0.400530] test_bpf: #591 LD_ABS byte negative offset, out of bounds load PASS
+[    0.400549] test_bpf: #592 LD_ABS byte negative offset, in bounds jited:1 33 PASS
+[    0.400682] test_bpf: #593 LD_ABS byte negative offset, out of bounds jited:1 36 PASS
+[    0.400820] test_bpf: #594 LD_ABS byte negative offset, multiple calls jited:1 60 PASS
+[    0.401092] test_bpf: #595 LD_ABS halfword jited:1 31 PASS
+[    0.401222] test_bpf: #596 LD_ABS halfword unaligned jited:1 33 PASS
+[    0.401354] test_bpf: #597 LD_ABS halfword positive offset, all ff jited:1 30 PASS
+[    0.401488] test_bpf: #598 LD_ABS halfword positive offset, out of bounds jited:1 39 PASS
+[    0.401629] test_bpf: #599 LD_ABS halfword negative offset, out of bounds load PASS
+[    0.401648] test_bpf: #600 LD_ABS halfword negative offset, in bounds jited:1 36 PASS
+[    0.401785] test_bpf: #601 LD_ABS halfword negative offset, out of bounds jited:1 40 PASS
+[    0.401928] test_bpf: #602 LD_ABS word jited:1 41 PASS
+[    0.402079] test_bpf: #603 LD_ABS word unaligned (addr & 3 == 2) jited:1 43 PASS
+[    0.402237] test_bpf: #604 LD_ABS word unaligned (addr & 3 == 1) jited:1 37 PASS
+[    0.402387] test_bpf: #605 LD_ABS word unaligned (addr & 3 == 3) jited:1 34 PASS
+[    0.402525] test_bpf: #606 LD_ABS word positive offset, all ff jited:1 58 PASS
+[    0.404079] test_bpf: #607 LD_ABS word positive offset, out of bounds jited:1 45 PASS
+[    0.404948] test_bpf: #608 LD_ABS word negative offset, out of bounds load PASS
+[    0.404970] test_bpf: #609 LD_ABS word negative offset, in bounds jited:1 36 PASS
+[    0.405145] test_bpf: #610 LD_ABS word negative offset, out of bounds jited:1 37 PASS
+[    0.405294] test_bpf: #611 LDX_MSH standalone, preserved A jited:1 34 PASS
+[    0.405435] test_bpf: #612 LDX_MSH standalone, preserved A 2 jited:1 48 PASS
+[    0.405599] test_bpf: #613 LDX_MSH standalone, test result 1 jited:1 36 PASS
+[    0.405744] test_bpf: #614 LDX_MSH standalone, test result 2 jited:1 32 PASS
+[    0.405891] test_bpf: #615 LDX_MSH standalone, negative offset jited:1 38 PASS
+[    0.406125] test_bpf: #616 LDX_MSH standalone, negative offset 2 jited:1 34 PASS
+[    0.406266] test_bpf: #617 LDX_MSH standalone, out of bounds jited:1 41 PASS
+[    0.406426] test_bpf: #618 ADD default X jited:1 24 PASS
+[    0.406558] test_bpf: #619 ADD default A jited:1 23 PASS
+[    0.406802] test_bpf: #620 SUB default X jited:1 23 PASS
+[    0.406951] test_bpf: #621 SUB default A jited:1 23 PASS
+[    0.407104] test_bpf: #622 MUL default X jited:1 23 PASS
+[    0.407267] test_bpf: #623 MUL default A jited:1 23 PASS
+[    0.407402] test_bpf: #624 DIV default X jited:1 28 PASS
+[    0.407542] test_bpf: #625 DIV default A jited:1 28 PASS
+[    0.407684] test_bpf: #626 MOD default X jited:1 27 PASS
+[    0.407824] test_bpf: #627 MOD default A jited:1 27 PASS
+[    0.407969] test_bpf: #628 JMP EQ default A jited:1 25 PASS
+[    0.408127] test_bpf: #629 JMP EQ default X jited:1 28 PASS
+[    0.408278] test_bpf: #630 JNE signed compare, test 1 jited:1 24 PASS
+[    0.408420] test_bpf: #631 JNE signed compare, test 2 jited:1 23 PASS
+[    0.408562] test_bpf: #632 JNE signed compare, test 3 jited:1 24 PASS
+[    0.408718] test_bpf: #633 JNE signed compare, test 4 jited:1 23 PASS
+[    0.408856] test_bpf: #634 JNE signed compare, test 5 jited:1 23 PASS
+[    0.409015] test_bpf: #635 JNE signed compare, test 6 jited:1 24 PASS
+[    0.409161] test_bpf: #636 JNE signed compare, test 7 jited:1 26 PASS
+[    0.409413] test_bpf: #637 LDX_MEM_B: operand register aliasing jited:1 23 PASS
+[    0.409555] test_bpf: #638 LDX_MEM_H: operand register aliasing jited:1 31 PASS
+[    0.409729] test_bpf: #639 LDX_MEM_W: operand register aliasing jited:1 195 PASS
+[    0.410410] test_bpf: #640 LDX_MEM_DW: operand register aliasing jited:1 198 PASS
+[    0.411519] test_bpf: #641 ALU64_IMM_AND to R8: no clobbering jited:1 33 PASS
+[    0.411703] test_bpf: #642 ALU64_IMM_AND to R9: no clobbering jited:1 31 PASS
+[    0.411862] test_bpf: #643 ALU64_IMM_OR to R8: no clobbering jited:1 32 PASS
+[    0.412031] test_bpf: #644 ALU64_IMM_OR to R9: no clobbering jited:1 44 PASS
+[    0.412241] test_bpf: #645 ALU64_IMM_XOR to R8: no clobbering jited:1 37 PASS
+[    0.412453] test_bpf: #646 ALU64_IMM_XOR to R9: no clobbering jited:1 35 PASS
+[    0.412638] test_bpf: #647 ALU64_IMM_LSH to R8: no clobbering jited:1 33 PASS
+[    0.412820] test_bpf: #648 ALU64_IMM_LSH to R9: no clobbering jited:1 41 PASS
+[    0.413154] test_bpf: #649 ALU64_IMM_RSH to R8: no clobbering jited:1 40 PASS
+[    0.413360] test_bpf: #650 ALU64_IMM_RSH to R9: no clobbering jited:1 44 PASS
+[    0.413570] test_bpf: #651 ALU64_IMM_ARSH to R8: no clobbering jited:1 43 PASS
+[    0.413807] test_bpf: #652 ALU64_IMM_ARSH to R9: no clobbering jited:1 63 PASS
+[    0.414127] test_bpf: #653 ALU64_IMM_ADD to R8: no clobbering jited:1 38 PASS
+[    0.414368] test_bpf: #654 ALU64_IMM_ADD to R9: no clobbering jited:1 59 PASS
+[    0.417049] test_bpf: #655 ALU64_IMM_SUB to R8: no clobbering jited:1 39 PASS
+[    0.417699] test_bpf: #656 ALU64_IMM_SUB to R9: no clobbering jited:1 34 PASS
+[    0.417889] test_bpf: #657 ALU64_IMM_MUL to R8: no clobbering jited:1 36 PASS
+[    0.418110] test_bpf: #658 ALU64_IMM_MUL to R9: no clobbering jited:1 35 PASS
+[    0.418316] test_bpf: #659 ALU64_IMM_DIV to R8: no clobbering jited:1 35 PASS
+[    0.418514] test_bpf: #660 ALU64_IMM_DIV to R9: no clobbering jited:1 34 PASS
+[    0.418704] test_bpf: #661 ALU64_IMM_MOD to R8: no clobbering jited:1 33 PASS
+[    0.419001] test_bpf: #662 ALU64_IMM_MOD to R9: no clobbering jited:1 34 PASS
+[    0.419188] test_bpf: #663 ALU32_IMM_AND to R8: no clobbering jited:1 33 PASS
+[    0.419370] test_bpf: #664 ALU32_IMM_AND to R9: no clobbering jited:1 33 PASS
+[    0.419537] test_bpf: #665 ALU32_IMM_OR to R8: no clobbering jited:1 32 PASS
+[    0.419691] test_bpf: #666 ALU32_IMM_OR to R9: no clobbering jited:1 31 PASS
+[    0.419847] test_bpf: #667 ALU32_IMM_XOR to R8: no clobbering jited:1 52 PASS
+[    0.420078] test_bpf: #668 ALU32_IMM_XOR to R9: no clobbering jited:1 33 PASS
+[    0.420242] test_bpf: #669 ALU32_IMM_LSH to R8: no clobbering jited:1 36 PASS
+[    0.420406] test_bpf: #670 ALU32_IMM_LSH to R9: no clobbering jited:1 44 PASS
+[    0.420591] test_bpf: #671 ALU32_IMM_RSH to R8: no clobbering jited:1 38 PASS
+[    0.420783] test_bpf: #672 ALU32_IMM_RSH to R9: no clobbering jited:1 33 PASS
+[    0.420956] test_bpf: #673 ALU32_IMM_ARSH to R8: no clobbering jited:1 34 PASS
+[    0.421169] test_bpf: #674 ALU32_IMM_ARSH to R9: no clobbering jited:1 35 PASS
+[    0.421334] test_bpf: #675 ALU32_IMM_ADD to R8: no clobbering jited:1 32 PASS
+[    0.421515] test_bpf: #676 ALU32_IMM_ADD to R9: no clobbering jited:1 32 PASS
+[    0.421670] test_bpf: #677 ALU32_IMM_SUB to R8: no clobbering jited:1 32 PASS
+[    0.421836] test_bpf: #678 ALU32_IMM_SUB to R9: no clobbering jited:1 49 PASS
+[    0.422046] test_bpf: #679 ALU32_IMM_MUL to R8: no clobbering jited:1 33 PASS
+[    0.422292] test_bpf: #680 ALU32_IMM_MUL to R9: no clobbering jited:1 32 PASS
+[    0.422456] test_bpf: #681 ALU32_IMM_DIV to R8: no clobbering jited:1 35 PASS
+[    0.422617] test_bpf: #682 ALU32_IMM_DIV to R9: no clobbering jited:1 32 PASS
+[    0.422772] test_bpf: #683 ALU32_IMM_MOD to R8: no clobbering jited:1 33 PASS
+[    0.422925] test_bpf: #684 ALU32_IMM_MOD to R9: no clobbering jited:1 38 PASS
+[    0.423114] test_bpf: #685 ALU64_REG_AND to R8: no clobbering jited:1 38 PASS
+[    0.423379] test_bpf: #686 ALU64_REG_AND to R9: no clobbering jited:1 44 PASS
+[    0.423761] test_bpf: #687 ALU64_REG_OR to R8: no clobbering jited:1 42 PASS
+[    0.423957] test_bpf: #688 ALU64_REG_OR to R9: no clobbering jited:1 43 PASS
+[    0.424163] test_bpf: #689 ALU64_REG_XOR to R8: no clobbering jited:1 46 PASS
+[    0.424373] test_bpf: #690 ALU64_REG_XOR to R9: no clobbering jited:1 43 PASS
+[    0.424589] test_bpf: #691 ALU64_REG_LSH to R8: no clobbering jited:1 45 PASS
+[    0.426857] test_bpf: #692 ALU64_REG_LSH to R9: no clobbering jited:1 37 PASS
+[    0.427494] test_bpf: #693 ALU64_REG_RSH to R8: no clobbering jited:1 33 PASS
+[    0.427687] test_bpf: #694 ALU64_REG_RSH to R9: no clobbering jited:1 33 PASS
+[    0.427853] test_bpf: #695 ALU64_REG_ARSH to R8: no clobbering jited:1 33 PASS
+[    0.428038] test_bpf: #696 ALU64_REG_ARSH to R9: no clobbering jited:1 33 PASS
+[    0.428211] test_bpf: #697 ALU64_REG_ADD to R8: no clobbering jited:1 33 PASS
+[    0.428371] test_bpf: #698 ALU64_REG_ADD to R9: no clobbering jited:1 33 PASS
+[    0.428641] test_bpf: #699 ALU64_REG_SUB to R8: no clobbering jited:1 33 PASS
+[    0.428814] test_bpf: #700 ALU64_REG_SUB to R9: no clobbering jited:1 32 PASS
+[    0.428986] test_bpf: #701 ALU64_REG_MUL to R8: no clobbering jited:1 37 PASS
+[    0.429241] test_bpf: #702 ALU64_REG_MUL to R9: no clobbering jited:1 32 PASS
+[    0.429408] test_bpf: #703 ALU64_REG_DIV to R8: no clobbering jited:1 33 PASS
+[    0.429567] test_bpf: #704 ALU64_REG_DIV to R9: no clobbering jited:1 33 PASS
+[    0.429731] test_bpf: #705 ALU64_REG_MOD to R8: no clobbering jited:1 33 PASS
+[    0.429887] test_bpf: #706 ALU64_REG_MOD to R9: no clobbering jited:1 40 PASS
+[    0.430053] test_bpf: #707 ALU32_REG_AND to R8: no clobbering jited:1 34 PASS
+[    0.430213] test_bpf: #708 ALU32_REG_AND to R9: no clobbering jited:1 32 PASS
+[    0.430368] test_bpf: #709 ALU32_REG_OR to R8: no clobbering jited:1 32 PASS
+[    0.430533] test_bpf: #710 ALU32_REG_OR to R9: no clobbering jited:1 32 PASS
+[    0.430688] test_bpf: #711 ALU32_REG_XOR to R8: no clobbering jited:1 32 PASS
+[    0.430842] test_bpf: #712 ALU32_REG_XOR to R9: no clobbering jited:1 32 PASS
+[    0.431010] test_bpf: #713 ALU32_REG_LSH to R8: no clobbering jited:1 32 PASS
+[    0.431174] test_bpf: #714 ALU32_REG_LSH to R9: no clobbering jited:1 32 PASS
+[    0.431331] test_bpf: #715 ALU32_REG_RSH to R8: no clobbering jited:1 34 PASS
+[    0.431505] test_bpf: #716 ALU32_REG_RSH to R9: no clobbering jited:1 32 PASS
+[    0.431672] test_bpf: #717 ALU32_REG_ARSH to R8: no clobbering jited:1 32 PASS
+[    0.431827] test_bpf: #718 ALU32_REG_ARSH to R9: no clobbering jited:1 31 PASS
+[    0.431981] test_bpf: #719 ALU32_REG_ADD to R8: no clobbering jited:1 33 PASS
+[    0.432175] test_bpf: #720 ALU32_REG_ADD to R9: no clobbering jited:1 33 PASS
+[    0.432385] test_bpf: #721 ALU32_REG_SUB to R8: no clobbering jited:1 34 PASS
+[    0.432569] test_bpf: #722 ALU32_REG_SUB to R9: no clobbering jited:1 32 PASS
+[    0.432844] test_bpf: #723 ALU32_REG_MUL to R8: no clobbering jited:1 31 PASS
+[    0.433014] test_bpf: #724 ALU32_REG_MUL to R9: no clobbering jited:1 31 PASS
+[    0.433170] test_bpf: #725 ALU32_REG_DIV to R8: no clobbering jited:1 34 PASS
+[    0.433331] test_bpf: #726 ALU32_REG_DIV to R9: no clobbering jited:1 32 PASS
+[    0.433495] test_bpf: #727 ALU32_REG_MOD to R8: no clobbering jited:1 34 PASS
+[    0.433757] test_bpf: #728 ALU32_REG_MOD to R9: no clobbering jited:1 31 PASS
+[    0.433909] test_bpf: #729 Atomic_BPF_DW BPF_ADD: no clobbering jited:1 38 PASS
+[    0.434107] test_bpf: #730 Atomic_BPF_DW BPF_AND: no clobbering jited:1 33 PASS
+[    0.434268] test_bpf: #731 Atomic_BPF_DW BPF_OR: no clobbering jited:1 33 PASS
+[    0.434427] test_bpf: #732 Atomic_BPF_DW BPF_XOR: no clobbering jited:1 35 PASS
+[    0.434596] test_bpf: #733 Atomic_BPF_DW BPF_ADD | BPF_FETCH: no clobbering jited:1 34 PASS
+[    0.434758] test_bpf: #734 Atomic_BPF_DW BPF_AND | BPF_FETCH: no clobbering jited:1 35 PASS
+[    0.434923] test_bpf: #735 Atomic_BPF_DW BPF_OR | BPF_FETCH: no clobbering jited:1 36 PASS
+[    0.435100] test_bpf: #736 Atomic_BPF_DW BPF_XOR | BPF_FETCH: no clobbering jited:1 53 PASS
+[    0.437210] test_bpf: #737 Atomic_BPF_DW BPF_XCHG: no clobbering jited:1 65 PASS
+[    0.438216] test_bpf: #738 Atomic_BPF_DW BPF_CMPXCHG: no clobbering jited:1 77 PASS
+[    0.438681] test_bpf: #739 Atomic_BPF_W BPF_ADD: no clobbering jited:1 47 PASS
+[    0.439028] test_bpf: #740 Atomic_BPF_W BPF_AND: no clobbering jited:1 42 PASS
+[    0.439269] test_bpf: #741 Atomic_BPF_W BPF_OR: no clobbering jited:1 51 PASS
+[    0.439528] test_bpf: #742 Atomic_BPF_W BPF_XOR: no clobbering jited:1 50 PASS
+[    0.439771] test_bpf: #743 Atomic_BPF_W BPF_ADD | BPF_FETCH: no clobbering jited:1 46 PASS
+[    0.440181] test_bpf: #744 Atomic_BPF_W BPF_AND | BPF_FETCH: no clobbering jited:1 39 PASS
+[    0.440369] test_bpf: #745 Atomic_BPF_W BPF_OR | BPF_FETCH: no clobbering jited:1 50 PASS
+[    0.440576] test_bpf: #746 Atomic_BPF_W BPF_XOR | BPF_FETCH: no clobbering jited:1 50 PASS
+[    0.440807] test_bpf: #747 Atomic_BPF_W BPF_XCHG: no clobbering jited:1 39 PASS
+[    0.441037] test_bpf: #748 Atomic_BPF_W BPF_CMPXCHG: no clobbering jited:1 51 PASS
+[    0.441283] test_bpf: #749 ALU32_MOV_X: src preserved in zext jited:1 27 PASS
+[    0.441470] test_bpf: #750 ALU32_AND_X: src preserved in zext jited:1 25 PASS
+[    0.441631] test_bpf: #751 ALU32_OR_X: src preserved in zext jited:1 25 PASS
+[    0.441792] test_bpf: #752 ALU32_XOR_X: src preserved in zext jited:1 24 PASS
+[    0.441954] test_bpf: #753 ALU32_ADD_X: src preserved in zext jited:1 30 PASS
+[    0.442199] test_bpf: #754 ALU32_SUB_X: src preserved in zext jited:1 26 PASS
+[    0.442381] test_bpf: #755 ALU32_MUL_X: src preserved in zext jited:1 28 PASS
+[    0.442656] test_bpf: #756 ALU32_DIV_X: src preserved in zext jited:1 29 PASS
+[    0.442849] test_bpf: #757 ALU32_MOD_X: src preserved in zext jited:1 29 PASS
+[    0.443041] test_bpf: #758 ATOMIC_W_ADD: src preserved in zext jited:1 30 PASS
+[    0.443251] test_bpf: #759 ATOMIC_W_AND: src preserved in zext jited:1 30 PASS
+[    0.443421] test_bpf: #760 ATOMIC_W_OR: src preserved in zext jited:1 29 PASS
+[    0.443601] test_bpf: #761 ATOMIC_W_XOR: src preserved in zext jited:1 30 PASS
+[    0.443915] test_bpf: #762 ATOMIC_W_CMPXCHG: src preserved in zext jited:1 31 PASS
+[    0.444110] test_bpf: #763 JMP32_JEQ_K: operand preserved in zext jited:1 26 PASS
+[    0.444273] test_bpf: #764 JMP32_JNE_K: operand preserved in zext jited:1 24 PASS
+[    0.444455] test_bpf: #765 JMP32_JSET_K: operand preserved in zext jited:1 28 PASS
+[    0.444632] test_bpf: #766 JMP32_JGT_K: operand preserved in zext jited:1 27 PASS
+[    0.444818] test_bpf: #767 JMP32_JGE_K: operand preserved in zext jited:1 29 PASS
+[    0.445192] test_bpf: #768 JMP32_JLT_K: operand preserved in zext jited:1 25 PASS
+[    0.445365] test_bpf: #769 JMP32_JLE_K: operand preserved in zext jited:1 40 PASS
+[    0.445553] test_bpf: #770 JMP32_JSGT_K: operand preserved in zext jited:1 25 PASS
+[    0.445726] test_bpf: #771 JMP32_JSGE_K: operand preserved in zext jited:1 26 PASS
+[    0.445950] test_bpf: #772 JMP32_JSLT_K: operand preserved in zext jited:1 25 PASS
+[    0.446135] test_bpf: #773 JMP32_JSLE_K: operand preserved in zext jited:1 25 PASS
+[    0.446407] test_bpf: #774 JMP32_JEQ_X: operands preserved in zext jited:1 31 PASS
+[    0.446585] test_bpf: #775 JMP32_JNE_X: operands preserved in zext jited:1 52 PASS
+[    0.446803] test_bpf: #776 JMP32_JSET_X: operands preserved in zext jited:1 30 PASS
+[    0.447029] test_bpf: #777 JMP32_JGT_X: operands preserved in zext jited:1 30 PASS
+[    0.447236] test_bpf: #778 JMP32_JGE_X: operands preserved in zext jited:1 29 PASS
+[    0.447421] test_bpf: #779 JMP32_JLT_X: operands preserved in zext jited:1 52 PASS
+[    0.449095] test_bpf: #780 JMP32_JLE_X: operands preserved in zext jited:1 43 PASS
+[    0.450217] test_bpf: #781 JMP32_JSGT_X: operands preserved in zext jited:1 31 PASS
+[    0.450449] test_bpf: #782 JMP32_JSGE_X: operands preserved in zext jited:1 28 PASS
+[    0.450629] test_bpf: #783 JMP32_JSLT_X: operands preserved in zext jited:1 27 PASS
+[    0.450803] test_bpf: #784 JMP32_JSLE_X: operands preserved in zext jited:1 28 PASS
+[    0.450968] test_bpf: #785 ALU64_MOV_K: registers jited:1 53 PASS
+[    0.451262] test_bpf: #786 ALU64_AND_K: registers jited:1 54 PASS
+[    0.451616] test_bpf: #787 ALU64_OR_K: registers jited:1 49 PASS
+[    0.451814] test_bpf: #788 ALU64_XOR_K: registers jited:1 48 PASS
+[    0.452025] test_bpf: #789 ALU64_LSH_K: registers jited:1 50 PASS
+[    0.452220] test_bpf: #790 ALU64_RSH_K: registers jited:1 49 PASS
+[    0.452414] test_bpf: #791 ALU64_ARSH_K: registers jited:1 59 PASS
+[    0.452620] test_bpf: #792 ALU64_ADD_K: registers jited:1 53 PASS
+[    0.452850] test_bpf: #793 ALU64_SUB_K: registers jited:1 59 PASS
+[    0.453131] test_bpf: #794 ALU64_MUL_K: registers jited:1 67 PASS
+[    0.453399] test_bpf: #795 ALU64_DIV_K: registers jited:1 71 PASS
+[    0.453659] test_bpf: #796 ALU64_MOD_K: registers jited:1 66 PASS
+[    0.453913] test_bpf: #797 ALU64_SDIV_K: registers jited:1 77 PASS
+[    0.454192] test_bpf: #798 ALU64_SMOD_K: registers jited:1 74 PASS
+[    0.454437] test_bpf: #799 ALU32_MOV_K: registers jited:1 49 PASS
+[    0.454640] test_bpf: #800 ALU32_AND_K: registers jited:1 58 PASS
+[    0.454842] test_bpf: #801 ALU32_OR_K: registers jited:1 92 PASS
+[    0.455097] test_bpf: #802 ALU32_XOR_K: registers jited:1 52 PASS
+[    0.455364] test_bpf: #803 ALU32_LSH_K: registers jited:1 52 PASS
+[    0.455579] test_bpf: #804 ALU32_RSH_K: registers jited:1 49 PASS
+[    0.455782] test_bpf: #805 ALU32_ARSH_K: registers jited:1 48 PASS
+[    0.455964] test_bpf: #806 ALU32_ADD_K: registers jited:1 49 PASS
+[    0.456176] test_bpf: #807 ALU32_SUB_K: registers jited:1 48 PASS
+[    0.456385] test_bpf: #808 ALU32_MUL_K: registers jited:1 50 PASS
+[    0.456576] test_bpf: #809 ALU32_DIV_K: registers jited:1 60 PASS
+[    0.456777] test_bpf: #810 ALU32_MOD_K: registers jited:1 62 PASS
+[    0.457023] test_bpf: #811 ALU32_SDIV_K: registers jited:1 71 PASS
+[    0.457258] test_bpf: #812 ALU32_SMOD_K: registers jited:1 71 PASS
+[    0.457493] test_bpf: #813 ALU64_MOV_X: register combinations jited:1 355 PASS
+[    0.458109] test_bpf: #814 ALU64_AND_X: register combinations jited:1 283 PASS
+[    0.458626] test_bpf: #815 ALU64_OR_X: register combinations jited:1 276 PASS
+[    0.459145] test_bpf: #816 ALU64_XOR_X: register combinations jited:1 418 PASS
+[    0.462723] test_bpf: #817 ALU64_LSH_X: register combinations jited:1 304 PASS
+[    0.463884] test_bpf: #818 ALU64_RSH_X: register combinations jited:1 263 PASS
+[    0.464434] test_bpf: #819 ALU64_ARSH_X: register combinations jited:1 268 PASS
+[    0.464939] test_bpf: #820 ALU64_ADD_X: register combinations jited:1 274 PASS
+[    0.465463] test_bpf: #821 ALU64_SUB_X: register combinations jited:1 276 PASS
+[    0.465953] test_bpf: #822 ALU64_MUL_X: register combinations jited:1 274 PASS
+[    0.466473] test_bpf: #823 ALU64_DIV_X: register combinations jited:1 501 PASS
+[    0.467328] test_bpf: #824 ALU64_MOD_X: register combinations jited:1 434 PASS
+[    0.468008] test_bpf: #825 ALU32_MOV_X: register combinations jited:1 242 PASS
+[    0.468480] test_bpf: #826 ALU32_AND_X: register combinations jited:1 287 PASS
+[    0.469028] test_bpf: #827 ALU32_OR_X: register combinations jited:1 291 PASS
+[    0.469616] test_bpf: #828 ALU32_XOR_X: register combinations jited:1 280 PASS
+[    0.470217] test_bpf: #829 ALU32_LSH_X: register combinations jited:1 373 PASS
+[    0.471082] test_bpf: #830 ALU32_RSH_X: register combinations jited:1 270 PASS
+[    0.471640] test_bpf: #831 ALU32_ARSH_X: register combinations jited:1 338 PASS
+[    0.472341] test_bpf: #832 ALU32_ADD_X: register combinations jited:1 290 PASS
+[    0.472953] test_bpf: #833 ALU32_SUB_X: register combinations jited:1 290 PASS
+[    0.475630] test_bpf: #834 ALU32_MUL_X: register combinations jited:1 271 PASS
+[    0.477609] test_bpf: #835 ALU32_DIV_X: register combinations jited:1 425 PASS
+[    0.478313] test_bpf: #836 ALU32_MOD_X register combinations jited:1 425 PASS
+[    0.479022] test_bpf: #837 ALU64_LSH_K: all shift values jited:1 448 PASS
+[    0.479800] test_bpf: #838 ALU64_RSH_K: all shift values jited:1 431 PASS
+[    0.480512] test_bpf: #839 ALU64_ARSH_K: all shift values jited:1 433 PASS
+[    0.481224] test_bpf: #840 ALU64_LSH_X: all shift values jited:1 431 PASS
+[    0.481914] test_bpf: #841 ALU64_RSH_X: all shift values jited:1 401 PASS
+[    0.482572] test_bpf: #842 ALU64_ARSH_X: all shift values jited:1 409 PASS
+[    0.483221] test_bpf: #843 ALU32_LSH_K: all shift values jited:1 200 PASS
+[    0.483617] test_bpf: #844 ALU32_RSH_K: all shift values jited:1 243 PASS
+[    0.484034] test_bpf: #845 ALU32_ARSH_K: all shift values jited:1 209 PASS
+[    0.484416] test_bpf: #846 ALU32_LSH_X: all shift values jited:1 226 PASS
+[    0.484802] test_bpf: #847 ALU32_RSH_X: all shift values jited:1 268 PASS
+[    0.485258] test_bpf: #848 ALU32_ARSH_X: all shift values jited:1 249 PASS
+[    0.487798] test_bpf: #849 ALU64_LSH_X: all shift values with the same register jited:1 157 PASS
+[    0.491773] test_bpf: #850 ALU64_RSH_X: all shift values with the same register jited:1 120 PASS
+[    0.492131] test_bpf: #851 ALU64_ARSH_X: all shift values with the same register jited:1 119 PASS
+[    0.492452] test_bpf: #852 ALU32_LSH_X: all shift values with the same register jited:1 94 PASS
+[    0.492777] test_bpf: #853 ALU32_RSH_X: all shift values with the same register jited:1 84 PASS
+[    0.493032] test_bpf: #854 ALU32_ARSH_X: all shift values with the same register jited:1 67 PASS
+[    0.493245] test_bpf: #855 ALU64_MOV_K: all immediate value magnitudes jited:1 23121187 PASS
+[    0.520566] test_bpf: #856 ALU64_AND_K: all immediate value magnitudes jited:1 16022084 PASS
+[    0.540886] test_bpf: #857 ALU64_OR_K: all immediate value magnitudes jited:1 19176868 PASS
+[    0.566064] test_bpf: #858 ALU64_XOR_K: all immediate value magnitudes jited:1 18558033 PASS
+[    0.588332] test_bpf: #859 ALU64_ADD_K: all immediate value magnitudes jited:1 21540052 PASS
+[    0.614813] test_bpf: #860 ALU64_SUB_K: all immediate value magnitudes jited:1 36018334 PASS
+[    0.657711] test_bpf: #861 ALU64_MUL_K: all immediate value magnitudes jited:1 34170127 PASS
+[    0.697854] test_bpf: #862 ALU64_DIV_K: all immediate value magnitudes jited:1 57841979 PASS
+[    0.762725] test_bpf: #863 ALU64_MOD_K: all immediate value magnitudes jited:1 57055961 PASS
+[    0.825578] test_bpf: #864 ALU64_SDIV_K: all immediate value magnitudes 
+[    0.827121] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    0.827158] jited:0 397889 PASS
+[    0.827587] test_bpf: #865 ALU64_SMOD_K: all immediate value magnitudes 
+[    0.828963] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    0.829009] jited:0 170301 PASS
+[    0.829202] test_bpf: #866 ALU32_MOV_K: all immediate value magnitudes jited:1 31423180 PASS
+[    0.864459] test_bpf: #867 ALU32_AND_K: all immediate value magnitudes jited:1 30913923 PASS
+[    0.900827] test_bpf: #868 ALU32_OR_K: all immediate value magnitudes jited:1 34611968 PASS
+[    0.940229] test_bpf: #869 ALU32_XOR_K: all immediate value magnitudes jited:1 30958136 PASS
+[    0.977196] test_bpf: #870 ALU32_ADD_K: all immediate value magnitudes jited:1 31659325 PASS
+[    1.013319] test_bpf: #871 ALU32_SUB_K: all immediate value magnitudes jited:1 33391633 PASS
+[    1.052068] test_bpf: #872 ALU32_MUL_K: all immediate value magnitudes jited:1 33092269 PASS
+[    1.089922] test_bpf: #873 ALU32_DIV_K: all immediate value magnitudes jited:1 53926334 PASS
+[    1.150005] test_bpf: #874 ALU32_MOD_K: all immediate value magnitudes jited:1 55361584 PASS
+[    1.210423] test_bpf: #875 ALU32_SDIV_K: all immediate value magnitudes 
+[    1.211881] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    1.211924] jited:0 103765 PASS
+[    1.212055] test_bpf: #876 ALU32_SMOD_K: all immediate value magnitudes 
+[    1.213467] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    1.213502] jited:0 93236 PASS
+[    1.213625] test_bpf: #877 ALU64_MOV_X: all register value magnitudes 
+[    1.215932] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    1.215988] jited:0 171563 PASS
+[    1.216197] test_bpf: #878 ALU64_AND_X: all register value magnitudes 
+[    1.218217] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    1.218278] jited:0 307929 PASS
+[    1.218624] test_bpf: #879 ALU64_OR_X: all register value magnitudes 
+[    1.220674] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    1.220717] jited:0 157807 PASS
+[    1.220908] test_bpf: #880 ALU64_XOR_X: all register value magnitudes 
+[    1.223050] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    1.223100] jited:0 159299 PASS
+[    1.223292] test_bpf: #881 ALU64_ADD_X: all register value magnitudes 
+[    1.225441] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    1.225493] jited:0 143139 PASS
+[    1.227309] test_bpf: #882 ALU64_SUB_X: all register value magnitudes 
+[    1.229505] bpf_jit:  needs more than 1048576 bytes; interpreting
+[    1.229555] jited:0 315884 PASS
+[    1.229916] test_bpf: #883 ALU64_MUL_X: all register value magnitudes jited:0 156775 PASS
+[    1.232220] test_bpf: #884 ALU64_DIV_X: all register value magnitudes jited:0 171392 PASS
+[    1.234550] test_bpf: #885 ALU64_MOD_X: all register value magnitudes jited:0 162225 PASS
+[    1.236927] test_bpf: #886 ALU32_MOV_X: all register value magnitudes jited:0 164609 PASS
+[    1.239227] test_bpf: #887 ALU32_AND_X: all register value magnitudes jited:0 317687 PASS
+[    1.241595] test_bpf: #888 ALU32_OR_X: all register value magnitudes jited:0 176101 PASS
+[    1.245494] test_bpf: #889 ALU32_XOR_X: all register value magnitudes jited:0 158778 PASS
+[    1.247949] test_bpf: #890 ALU32_ADD_X: all register value magnitudes jited:0 141386 PASS
+[    1.250240] test_bpf: #891 ALU32_SUB_X: all register value magnitudes jited:0 160903 PASS
+[    1.252539] test_bpf: #892 ALU32_MUL_X: all register value magnitudes jited:0 161103 PASS
+[    1.254793] test_bpf: #893 ALU32_DIV_X: all register value magnitudes jited:0 106150 PASS
+[    1.256433] test_bpf: #894 ALU32_MOD_X: all register value magnitudes jited:0 110057 PASS
+[    1.258049] test_bpf: #895 LD_IMM64: all immediate value magnitudes jited:1 38408 PASS
+[    1.298929] test_bpf: #896 LD_IMM64: checker byte patterns jited:1 418 PASS
+[    1.299777] test_bpf: #897 LD_IMM64: random positive and zero byte patterns jited:1 392 PASS
+[    1.300403] test_bpf: #898 LD_IMM64: random negative and zero byte patterns jited:1 400 PASS
+[    1.302822] test_bpf: #899 LD_IMM64: random positive and negative byte patterns jited:1 742 PASS
+[    1.304011] test_bpf: #900 ATOMIC_DW_ADD: register combinations jited:1 1024 PASS
+[    1.305407] test_bpf: #901 ATOMIC_DW_AND: register combinations jited:1 1051 PASS
+[    1.306804] test_bpf: #902 ATOMIC_DW_OR: register combinations jited:1 1188 PASS
+[    1.308433] test_bpf: #903 ATOMIC_DW_XOR: register combinations jited:1 1515 PASS
+[    1.311781] test_bpf: #904 ATOMIC_DW_ADD_FETCH: register combinations jited:1 1729 PASS
+[    1.314267] test_bpf: #905 ATOMIC_DW_AND_FETCH: register combinations jited:1 1771 PASS
+[    1.316554] test_bpf: #906 ATOMIC_DW_OR_FETCH: register combinations jited:1 1606 PASS
+[    1.318657] test_bpf: #907 ATOMIC_DW_XOR_FETCH: register combinations jited:1 1633 PASS
+[    1.322657] test_bpf: #908 ATOMIC_DW_XCHG: register combinations jited:1 1188 PASS
+[    1.324584] test_bpf: #909 ATOMIC_DW_CMPXCHG: register combinations jited:1 1123 PASS
+[    1.326112] test_bpf: #910 ATOMIC_W_ADD: register combinations jited:1 1035 PASS
+[    1.327557] test_bpf: #911 ATOMIC_W_AND: register combinations jited:1 1388 PASS
+[    1.329447] test_bpf: #912 ATOMIC_W_OR: register combinations jited:1 1157 PASS
+[    1.332707] test_bpf: #913 ATOMIC_W_XOR: register combinations jited:1 1102 PASS
+[    1.334410] test_bpf: #914 ATOMIC_W_ADD_FETCH: register combinations jited:1 1043 PASS
+[    1.335792] test_bpf: #915 ATOMIC_W_AND_FETCH: register combinations jited:1 1087 PASS
+[    1.337234] test_bpf: #916 ATOMIC_W_OR_FETCH: register combinations jited:1 1129 PASS
+[    1.338769] test_bpf: #917 ATOMIC_W_XOR_FETCH: register combinations jited:1 1170 PASS
+[    1.342381] test_bpf: #918 ATOMIC_W_XCHG: register combinations jited:1 1121 PASS
+[    1.344097] test_bpf: #919 ATOMIC_W_CMPXCHG: register combinations jited:1 1063 PASS
+[    1.345549] test_bpf: #920 ATOMIC_DW_ADD: all operand magnitudes jited:0 153809 PASS
+[    1.347863] test_bpf: #921 ATOMIC_DW_AND: all operand magnitudes jited:0 147477 PASS
+[    1.350167] test_bpf: #922 ATOMIC_DW_OR: all operand magnitudes jited:0 143409 PASS
+[    1.352261] test_bpf: #923 ATOMIC_DW_XOR: all operand magnitudes jited:0 148650 PASS
+[    1.354292] test_bpf: #924 ATOMIC_DW_ADD_FETCH: all operand magnitudes jited:0 285146 PASS
+[    1.356483] test_bpf: #925 ATOMIC_DW_AND_FETCH: all operand magnitudes jited:0 134813 PASS
+[    1.358461] test_bpf: #926 ATOMIC_DW_OR_FETCH: all operand magnitudes jited:0 136196 PASS
+[    1.360395] test_bpf: #927 ATOMIC_DW_XOR_FETCH: all operand magnitudes jited:0 131508 PASS
+[    1.362334] test_bpf: #928 ATOMIC_DW_XCHG: all operand magnitudes jited:0 138921 PASS
+[    1.364291] test_bpf: #929 ATOMIC_DW_CMPXCHG: all operand magnitudes jited:0 165662 PASS
+[    1.366518] test_bpf: #930 ATOMIC_W_ADD: all operand magnitudes jited:0 127199 PASS
+[    1.368397] test_bpf: #931 ATOMIC_W_AND: all operand magnitudes jited:0 122000 PASS
+[    1.371720] test_bpf: #932 ATOMIC_W_OR: all operand magnitudes jited:0 136828 PASS
+[    1.373731] test_bpf: #933 ATOMIC_W_XOR: all operand magnitudes jited:0 128301 PASS
+[    1.375649] test_bpf: #934 ATOMIC_W_ADD_FETCH: all operand magnitudes jited:0 226626 PASS
+[    1.377709] test_bpf: #935 ATOMIC_W_AND_FETCH: all operand magnitudes jited:0 130756 PASS
+[    1.379621] test_bpf: #936 ATOMIC_W_OR_FETCH: all operand magnitudes jited:0 1118894 PASS
+[    1.382979] test_bpf: #937 ATOMIC_W_XOR_FETCH: all operand magnitudes jited:0 125696 PASS
+[    1.384948] test_bpf: #938 ATOMIC_W_XCHG: all operand magnitudes jited:0 122150 PASS
+[    1.387012] test_bpf: #939 ATOMIC_W_CMPXCHG: all operand magnitudes jited:0 193814 PASS
+[    1.389576] test_bpf: #940 JMP_JSET_K: all immediate value magnitudes jited:1 38831745 PASS
+[    1.432597] test_bpf: #941 JMP_JEQ_K: all immediate value magnitudes jited:1 36326673 PASS
+[    1.473892] test_bpf: #942 JMP_JNE_K: all immediate value magnitudes jited:1 28933368 PASS
+[    1.507151] test_bpf: #943 JMP_JGT_K: all immediate value magnitudes jited:1 32846778 PASS
+[    1.544650] test_bpf: #944 JMP_JGE_K: all immediate value magnitudes jited:1 42039658 PASS
+[    1.601028] test_bpf: #945 JMP_JLT_K: all immediate value magnitudes jited:1 41777995 PASS
+[    1.653439] test_bpf: #946 JMP_JLE_K: all immediate value magnitudes jited:1 41989393 PASS
+[    1.708766] test_bpf: #947 JMP_JSGT_K: all immediate value magnitudes jited:1 43473024 PASS
+[    1.764261] test_bpf: #948 JMP_JSGE_K: all immediate value magnitudes jited:1 46429044 PASS
+[    1.822397] test_bpf: #949 JMP_JSLT_K: all immediate value magnitudes jited:1 42814365 PASS
+[    1.877619] test_bpf: #950 JMP_JSLE_K: all immediate value magnitudes jited:1 45094554 PASS
+[    1.933818] test_bpf: #951 JMP_JSET_X: all register value magnitudes jited:0 118122 PASS
+[    1.935843] test_bpf: #952 JMP_JEQ_X: all register value magnitudes jited:0 119655 PASS
+[    1.937706] test_bpf: #953 JMP_JNE_X: all register value magnitudes jited:1 57222514 PASS
+[    2.006609] test_bpf: #954 JMP_JGT_X: all register value magnitudes jited:0 123031 PASS
+[    2.008535] test_bpf: #955 JMP_JGE_X: all register value magnitudes jited:0 106060 PASS
+[    2.010285] test_bpf: #956 JMP_JLT_X: all register value magnitudes jited:0 114174 PASS
+[    2.012054] test_bpf: #957 JMP_JLE_X: all register value magnitudes jited:0 117851 PASS
+[    2.013812] test_bpf: #958 JMP_JSGT_X: all register value magnitudes jited:0 125997 PASS
+[    2.015617] test_bpf: #959 JMP_JSGE_X: all register value magnitudes jited:0 185098 PASS
+[    2.017736] test_bpf: #960 JMP_JSLT_X: all register value magnitudes jited:0 189687 PASS
+[    2.020858] test_bpf: #961 JMP_JSLE_X: all register value magnitudes jited:0 114616 PASS
+[    2.022797] test_bpf: #962 JMP32_JSET_K: all immediate value magnitudes jited:1 43799548 PASS
+[    2.076862] test_bpf: #963 JMP32_JEQ_K: all immediate value magnitudes jited:1 45661269 PASS
+[    2.133545] test_bpf: #964 JMP32_JNE_K: all immediate value magnitudes jited:1 29053464 PASS
+[    2.173404] test_bpf: #965 JMP32_JGT_K: all immediate value magnitudes jited:1 32183661 PASS
+[    2.213136] test_bpf: #966 JMP32_JGE_K: all immediate value magnitudes jited:1 42255143 PASS
+[    2.266079] test_bpf: #967 JMP32_JLT_K: all immediate value magnitudes jited:1 42022015 PASS
+[    2.318642] test_bpf: #968 JMP32_JLE_K: all immediate value magnitudes jited:1 40650695 PASS
+[    2.370326] test_bpf: #969 JMP32_JSGT_K: all immediate value magnitudes jited:1 44319586 PASS
+[    2.425510] test_bpf: #970 JMP32_JSGE_K: all immediate value magnitudes jited:1 42392912 PASS
+[    2.479045] test_bpf: #971 JMP32_JSLT_K: all immediate value magnitudes jited:1 43540230 PASS
+[    2.533287] test_bpf: #972 JMP32_JSLE_K: all immediate value magnitudes jited:1 41241457 PASS
+[    2.585427] test_bpf: #973 JMP32_JSET_X: all register value magnitudes jited:0 132570 PASS
+[    2.587498] test_bpf: #974 JMP32_JEQ_X: all register value magnitudes jited:0 126628 PASS
+[    2.589336] test_bpf: #975 JMP32_JNE_X: all register value magnitudes jited:0 111220 PASS
+[    2.591171] test_bpf: #976 JMP32_JGT_X: all register value magnitudes jited:0 125375 PASS
+[    2.594621] test_bpf: #977 JMP32_JGE_X: all register value magnitudes jited:0 119104 PASS
+[    2.596423] test_bpf: #978 JMP32_JLT_X: all register value magnitudes jited:0 113083 PASS
+[    2.598222] test_bpf: #979 JMP32_JLE_X: all register value magnitudes jited:0 117000 PASS
+[    2.600044] test_bpf: #980 JMP32_JSGT_X: all register value magnitudes jited:0 145694 PASS
+[    2.601877] test_bpf: #981 JMP32_JSGE_X: all register value magnitudes jited:0 120717 PASS
+[    2.603662] test_bpf: #982 JMP32_JSLT_X: all register value magnitudes jited:0 115467 PASS
+[    2.605491] test_bpf: #983 JMP32_JSLE_X: all register value magnitudes jited:0 137449 PASS
+[    2.607281] test_bpf: #984 JMP_JSET_K: imm = 0 -> never taken jited:1 45 PASS
+[    2.612397] test_bpf: #985 JMP_JLT_K: imm = 0 -> never taken jited:1 129 PASS
+[    2.617211] test_bpf: #986 JMP_JGE_K: imm = 0 -> always taken jited:1 42 PASS
+[    2.621418] test_bpf: #987 JMP_JGT_K: imm = 0xffffffff -> never taken jited:1 44 PASS
+[    2.625848] test_bpf: #988 JMP_JLE_K: imm = 0xffffffff -> always taken jited:1 43 PASS
+[    2.630214] test_bpf: #989 JMP32_JSGT_K: imm = 0x7fffffff -> never taken jited:1 43 PASS
+[    2.634659] test_bpf: #990 JMP32_JSGE_K: imm = -0x80000000 -> always taken jited:1 45 PASS
+[    2.639012] test_bpf: #991 JMP32_JSLT_K: imm = -0x80000000 -> never taken jited:1 50 PASS
+[    2.643339] test_bpf: #992 JMP32_JSLE_K: imm = 0x7fffffff -> always taken jited:1 48 PASS
+[    2.647675] test_bpf: #993 JMP_JEQ_X: dst = src -> always taken jited:1 45 PASS
+[    2.651888] test_bpf: #994 JMP_JGE_X: dst = src -> always taken jited:1 43 PASS
+[    2.656033] test_bpf: #995 JMP_JLE_X: dst = src -> always taken jited:1 63 PASS
+[    2.659756] test_bpf: #996 JMP_JSGE_X: dst = src -> always taken jited:1 48 PASS
+[    2.664198] test_bpf: #997 JMP_JSLE_X: dst = src -> always taken jited:1 48 PASS
+[    2.671388] test_bpf: #998 JMP_JNE_X: dst = src -> never taken jited:1 63 PASS
+[    2.676780] test_bpf: #999 JMP_JGT_X: dst = src -> never taken jited:1 66 PASS
+[    2.682186] test_bpf: #1000 JMP_JLT_X: dst = src -> never taken jited:1 47 PASS
+[    2.687154] test_bpf: #1001 JMP_JSGT_X: dst = src -> never taken jited:1 47 PASS
+[    2.691484] test_bpf: #1002 JMP_JSLT_X: dst = src -> never taken jited:1 63 PASS
+[    2.696314] test_bpf: #1003 Short relative jump: offset=0 jited:1 49 PASS
+[    2.701087] test_bpf: #1004 Short relative jump: offset=1 jited:1 47 PASS
+[    2.705627] test_bpf: #1005 Short relative jump: offset=2 jited:1 52 PASS
+[    2.710417] test_bpf: #1006 Short relative jump: offset=3 jited:1 49 PASS
+[    2.715419] test_bpf: #1007 Short relative jump: offset=4 jited:1 50 PASS
+[    2.719890] test_bpf: #1008 Long conditional jump: taken at runtime (32 bits) jited:1 13244 PASS
+[    2.739735] test_bpf: #1009 Long conditional jump: not taken at runtime (32 bits) jited:1 6586 PASS
+[    2.755230] test_bpf: #1010 Long conditional jump: always taken, known at JIT time (32 bits) jited:1 5673 PASS
+[    2.770394] test_bpf: #1011 Long conditional jump: never taken, known at JIT time (32 bits) jited:1 6659 PASS
+[    2.785908] test_bpf: #1012 Long conditional jump: taken at runtime jited:1 5107 PASS
+[    2.798483] test_bpf: #1013 Long conditional jump: not taken at runtime jited:1 6320 PASS
+[    2.816042] test_bpf: #1014 Long conditional jump: always taken, known at JIT time jited:1 5299 PASS
+[    2.828507] test_bpf: #1015 Long conditional jump: never taken, known at JIT time jited:1 5293 PASS
+[    2.842746] test_bpf: #1016 Staggered jumps: JMP_JA jited:1 2084147 PASS
+[    2.871085] test_bpf: #1017 Staggered jumps: JMP_JEQ_K jited:1 1747545 PASS
+[    2.896956] test_bpf: #1018 Staggered jumps: JMP_JNE_K jited:1 1553254 PASS
+[    2.922582] test_bpf: #1019 Staggered jumps: JMP_JSET_K jited:1 1501372 PASS
+[    2.951166] test_bpf: #1020 Staggered jumps: JMP_JGT_K jited:1 1531940 PASS
+[    2.989623] test_bpf: #1021 Staggered jumps: JMP_JGE_K jited:1 1882365 PASS
+[    3.034055] test_bpf: #1022 Staggered jumps: JMP_JLT_K jited:1 1607909 PASS
+[    3.076420] test_bpf: #1023 Staggered jumps: JMP_JLE_K jited:1 1553421 PASS
+[    3.114937] test_bpf: #1024 Staggered jumps: JMP_JSGT_K jited:1 1705667 PASS
+[    3.160430] test_bpf: #1025 Staggered jumps: JMP_JSGE_K jited:1 1522315 PASS
+[    3.199327] test_bpf: #1026 Staggered jumps: JMP_JSLT_K jited:1 1563212 PASS
+[    3.235602] test_bpf: #1027 Staggered jumps: JMP_JSLE_K jited:1 1536963 PASS
+[    3.276927] test_bpf: #1028 Staggered jumps: JMP_JEQ_X jited:1 1642238 PASS
+[    3.318632] test_bpf: #1029 Staggered jumps: JMP_JNE_X jited:1 1404940 PASS
+[    3.355394] test_bpf: #1030 Staggered jumps: JMP_JSET_X jited:1 1363412 PASS
+[    3.392078] test_bpf: #1031 Staggered jumps: JMP_JGT_X jited:1 1419232 PASS
+[    3.425513] test_bpf: #1032 Staggered jumps: JMP_JGE_X jited:1 1416198 PASS
+[    3.463609] test_bpf: #1033 Staggered jumps: JMP_JLT_X jited:1 1474143 PASS
+[    3.501014] test_bpf: #1034 Staggered jumps: JMP_JLE_X jited:1 1564014 PASS
+[    3.537585] test_bpf: #1035 Staggered jumps: JMP_JSGT_X jited:1 1607647 PASS
+[    3.577235] test_bpf: #1036 Staggered jumps: JMP_JSGE_X jited:1 1579020 PASS
+[    3.616126] test_bpf: #1037 Staggered jumps: JMP_JSLT_X jited:1 1596229 PASS
+[    3.655018] test_bpf: #1038 Staggered jumps: JMP_JSLE_X jited:1 1585199 PASS
+[    3.695011] test_bpf: #1039 Staggered jumps: JMP32_JEQ_K jited:1 1546222 PASS
+[    3.734133] test_bpf: #1040 Staggered jumps: JMP32_JNE_K jited:1 1592079 PASS
+[    3.774151] test_bpf: #1041 Staggered jumps: JMP32_JSET_K jited:1 1597914 PASS
+[    3.813458] test_bpf: #1042 Staggered jumps: JMP32_JGT_K jited:1 1538242 PASS
+[    3.852756] test_bpf: #1043 Staggered jumps: JMP32_JGE_K jited:1 1546873 PASS
+[    3.891792] test_bpf: #1044 Staggered jumps: JMP32_JLT_K jited:1 1533045 PASS
+[    3.930500] test_bpf: #1045 Staggered jumps: JMP32_JLE_K jited:1 1676769 PASS
+[    3.971315] test_bpf: #1046 Staggered jumps: JMP32_JSGT_K jited:1 1565310 PASS
+[    4.011161] test_bpf: #1047 Staggered jumps: JMP32_JSGE_K jited:1 1670158 PASS
+[    4.051522] test_bpf: #1048 Staggered jumps: JMP32_JSLT_K jited:1 1586709 PASS
+[    4.092216] test_bpf: #1049 Staggered jumps: JMP32_JSLE_K jited:1 1575301 PASS
+[    4.131674] test_bpf: #1050 Staggered jumps: JMP32_JEQ_X jited:1 1659230 PASS
+[    4.170806] test_bpf: #1051 Staggered jumps: JMP32_JNE_X jited:1 1614470 PASS
+[    4.213121] test_bpf: #1052 Staggered jumps: JMP32_JSET_X jited:1 1584055 PASS
+[    4.254927] test_bpf: #1053 Staggered jumps: JMP32_JGT_X jited:1 1562173 PASS
+[    4.296298] test_bpf: #1054 Staggered jumps: JMP32_JGE_X jited:1 1547894 PASS
+[    4.335157] test_bpf: #1055 Staggered jumps: JMP32_JLT_X jited:1 1733518 PASS
+[    4.376632] test_bpf: #1056 Staggered jumps: JMP32_JLE_X jited:1 1594384 PASS
+[    4.420595] test_bpf: #1057 Staggered jumps: JMP32_JSGT_X jited:1 1584469 PASS
+[    4.460289] test_bpf: #1058 Staggered jumps: JMP32_JSGE_X jited:1 1646916 PASS
+[    4.501165] test_bpf: #1059 Staggered jumps: JMP32_JSLT_X jited:1 1794499 PASS
+[    4.548217] test_bpf: #1060 Staggered jumps: JMP32_JSLE_X jited:1 1648784 PASS
+[    4.591051] test_bpf: Summary: 1061 PASSED, 0 FAILED, [986/1049 JIT'ed]
+[    4.635773] test_bpf: #0 Tail call leaf jited:1 48 PASS
+[    4.635836] test_bpf: #1 Tail call 2 jited:0 29 PASS
+[    4.635921] test_bpf: #2 Tail call 3 jited:0 36 PASS
+[    4.635974] test_bpf: #3 Tail call 4 jited:0 51 PASS
+[    4.636044] test_bpf: #4 Tail call load/store leaf jited:1 28 PASS
+[    4.636090] test_bpf: #5 Tail call load/store jited:0 46 PASS
+[    4.636155] test_bpf: #6 Tail call error path, max count reached jited:0 460 PASS
+[    4.636636] test_bpf: #7 Tail call count preserved across function calls jited:0 13032 PASS
+[    4.649701] test_bpf: #8 Tail call error path, NULL target jited:0 28 PASS
+[    4.649781] test_bpf: #9 Tail call error path, index out of range jited:0 28 PASS
+[    4.649830] test_bpf: test_tail_calls: Summary: 10 PASSED, 0 FAILED, [2/10 JIT'ed]
+[    4.649928] test_bpf: #0 gso_with_rx_frags PASS
+[    4.650309] test_bpf: #1 gso_linear_no_head_frag PASS
+[    4.650350] test_bpf: test_skb_segment: Summary: 2 PASSED, 0 FAILED
+[    4.650525] kwfb: no host display
+[    4.651505] loop: module loaded
+[    4.651583] kwshm: no host shm
+[    4.652278] eth0: kwnet host network, MAC 52:54:00:12:34:56, MTU 1500
+[    4.653083] tun: Universal TUN/TAP device driver, 1.6
+[    4.653309] kwinput: no host input
+[    4.653473] kwsnd: no host audio
+[    4.653597] Mirror/redirect action on
+[    4.653650] u32 classifier
+[    4.653659]     input device check on
+[    4.653669]     Actions configured
+[    4.654183] nf_conntrack_irc: The irc conntrack helper is scheduled for removal.
+[    4.654183] Please contact the netfilter-devel mailing list if you still need this.
+[    4.654248] The pptp conntrack helper is scheduled for removal.
+[    4.654248] Please contact the netfilter-devel mailing list if you still need this.
+[    4.654723] xt_time: kernel timezone is -0000
+[    4.654836] gre: GRE over IPv4 demultiplexer driver
+[    4.654862] IPv4 over IPsec tunneling driver
+[    4.655468] Initializing XFRM netlink socket
+[    4.655537] IPsec XFRM device driver
+[    4.655652] NET: Registered PF_INET6 protocol family
+[    4.657383] Segment Routing with IPv6
+[    4.657448] In-situ OAM (IOAM) with IPv6
+[    4.657589] mip6: Mobile IPv6
+[    4.657967] sit: IPv6, IPv4 and MPLS over IPv4 tunneling driver
+[    4.658470] NET: Registered PF_PACKET protocol family
+[    4.658511] PFKEY is deprecated and scheduled to be removed in 2027, please contact the netdev mailing list
+[    4.658587] NET: Registered PF_KEY protocol family
+[    4.658727] 9pnet: Installing 9P2000 support
+[    4.658945] NET: Registered PF_VSOCK protocol family
+[    4.659175] kwvsock: host vsock, guest CID 3
+[    4.659901] registered taskstats version 1
+[    4.661635] ALSA device list:
+[    4.661684]   No soundcards found.
+[    4.662337] Freeing unused kernel image (initmem) memory: 28K
+[    4.662377] This architecture does not have kernel memory protection.
+[    4.662448] Run /init as init process
+unkernel base shell (base-3d0b295ec4a7926a): no distro image (no disk labelled kwroot)
+[33mbase[0m ~ # [6n

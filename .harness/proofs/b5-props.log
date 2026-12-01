@@ -1,0 +1,10 @@
+ro.build.version.sdk=36
+ro.build.version.release=16
+ro.build.id=BP2A.250605.031.A3
+ro.product.cpu.abilist=arm64-v8a
+sys.boot_completed=1
+bpf_jit_enable=1
+7.3.4+
+0
+14
+

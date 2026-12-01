@@ -1,0 +1,15 @@
+[browser-jit] guest: 1000 2 7.3.4+ 0
+[browser-jit] PASS jit_alu uploaded: /tmp/jit_alu (1573248 bytes)
+[browser-jit] root: /usr/bin/sudo /usr/bin/su SUDO-OK
+fuzz: ok (300 programs equal, 0 refused by the verifier; last: jited 1522 bytes, x
+lated 984)
+[browser-jit] PASS jit_alu fuzz 300: rc 0, 2 s
+cpus: pass 0 cpu 0 (on 0): 157 in 3.500 ms
+cpus: pass 0 cpu 1 (on 1): 157 in 0.035 ms
+cpus: pass 1 cpu 0 (on 0): 157 in 0.035 ms
+cpus: pass 1 cpu 1 (on 1): 157 in 0.035 ms
+cpus: ok (2 CPUs)
+[browser-jit] PASS jit_alu cpus: rc 0
+[browser-jit] kernel log:
+
+[browser-jit] ok (3/3)

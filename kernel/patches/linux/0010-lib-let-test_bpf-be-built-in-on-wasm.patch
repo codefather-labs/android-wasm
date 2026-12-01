@@ -1,0 +1,73 @@
+From: android-wasm
+Subject: [PATCH] lib: test_bpf built in on wasm, with the JIT on
+
+lib/test_bpf.c, the kernel's eBPF interpreter and JIT test suite, may only
+be a module ("depends on m"), and arch/wasm has no loadable modules. On
+wasm it may be built in, so a test kernel can run it at boot to check the
+eBPF->wasm JIT (patch 0005). Built in, it runs before any sysctl, so
+TEST_BPF_JIT_DEFAULT_ON turns the JIT on from boot, with the interpreter
+kept as the fallback for programs the JIT declines.
+
+The tail-call tests plant plain kernel functions (ktime_get_ns and the
+like, no arguments) as BPF helpers; called through the helper type, five
+u64 arguments, a wasm indirect call traps ("function signature mismatch")
+and the machine dies. On wasm those calls are skipped like an unreachable
+helper; bpf_test_func, a real BPF_CALL_x helper, is still called.
+
+Nothing here is on unless a config enables TEST_BPF: android-wasm only
+does so in its test kernel (kernel/test-bpf.config).
+android-wasm journal#110, journal#132.
+
+diff --git a/lib/Kconfig.debug b/lib/Kconfig.debug
+index 6b24a2c89..158e44370 100644
+--- a/lib/Kconfig.debug
++++ b/lib/Kconfig.debug
+@@ -2622,7 +2622,7 @@ config TEST_WORKQUEUE
+ 
+ config TEST_BPF
+ 	tristate "Test BPF filter functionality"
+-	depends on m && NET
++	depends on (m || WASM) && NET
+ 	help
+ 	  This builds the "test_bpf" module that runs various test vectors
+ 	  against the BPF interpreter or BPF JIT compiler depending on the
+@@ -2633,6 +2633,17 @@ config TEST_BPF
+ 
+ 	  If unsure, say N.
+ 
++config TEST_BPF_JIT_DEFAULT_ON
++	bool "Turn the eBPF JIT on from boot, for test_bpf"
++	depends on TEST_BPF && WASM && BPF_JIT
++	select ARCH_WANT_DEFAULT_BPF_JIT
++	help
++	  Built in, test_bpf runs at its initcall, before any sysctl can turn
++	  bpf_jit_enable on, so it would only test the interpreter. This turns
++	  the JIT on from boot and keeps the interpreter as the fallback for
++	  programs the JIT declines, as a running system has it. For test
++	  kernels only.
++
+ config FIND_BIT_BENCHMARK
+ 	tristate "Test find_bit functions"
+ 	help
+diff --git a/lib/test_bpf.c b/lib/test_bpf.c
+index af6f3340c..263346b3c 100644
+--- a/lib/test_bpf.c
++++ b/lib/test_bpf.c
+@@ -15707,6 +15707,17 @@ static __init int prepare_tail_call_tests(struct bpf_array **pprogs)
+ 					err = -EFAULT;
+ 					goto out_err;
+ 				}
++				/*
++				 * On wasm an indirect call traps unless it matches the
++				 * callee's type. Only bpf_test_func is a BPF_CALL_x
++				 * helper (u64 of five u64); the others are plain kernel
++				 * functions, which no real program can call this way.
++				 * Skip them like an unreachable helper below.
++				 */
++				if (IS_ENABLED(CONFIG_WASM) && addr != (long)&bpf_test_func) {
++					*insn = BPF_JMP_A(0); /* Skip: NOP */
++					break;
++				}
+ 				*insn = BPF_EMIT_CALL(addr);
+ 				if ((long)__bpf_call_base + insn->imm != addr)
+ 					*insn = BPF_JMP_A(0); /* Skip: NOP */

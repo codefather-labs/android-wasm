@@ -294,6 +294,9 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		async uiDump({ tries = 20, everyS = 10 } = {}) {
 			let err = "";
 			for (let i = 0; i < tries; i++) {
+				// A sleeping screen has no focused window, and uiautomator then
+				// gets "null root node" (journal#258).
+				await a.wake();
 				const o = await a.sh0(a.androidCmd("uiautomator dump /data/local/tmp/ui.xml 2>&1; echo XML; cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml"), 600);
 				const at = o.indexOf("XML");
 				err = o.slice(0, at).trim();
@@ -313,7 +316,12 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		},
 		async waitFrame(test, { timeoutS = 900, everyS = 5, what = "frame" } = {}) {
 			const t0 = Date.now();
+			let woke = 0;
 			for (;;) {
+				// Keep the screen on while waiting for it to show something:
+				// a preset's phone timeout (60 s) is shorter than the launcher's
+				// first drawing in software (journal#258).
+				if (Date.now() - woke > 30000) { await a.wake(); woke = Date.now(); }
 				const f = await vm.readFrame();
 				if (f) {
 					const ok = test(f);
@@ -326,7 +334,8 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		region: (f, x, y, w, h) => region(f, x, y, w, h),
 		/** Touch at display pixels; `down` false lifts slot `slot`. */
 		/** Press and release one key on the evdev keyboard, by Linux key code. */
-		async key(code, { shift = false, holdMs = 60 } = {}) {
+		async key(code, { shift = false, holdMs = 60, wake = true } = {}) {
+			if (wake) await a.wake();
 			if (shift && !vm.evdev.key(KEY.LEFTSHIFT, true)) throw new Error("keyboard not open");
 			if (!vm.evdev.key(code, true)) throw new Error("keyboard not open");
 			await sleep(holdMs);
@@ -336,22 +345,38 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		},
 		/** Type ASCII letters, digits, space, '-' and '.' on the evdev keyboard. */
 		async typeText(text, opts) {
+			await a.wake();
 			for (const ch of text) {
 				const lo = ch.toLowerCase();
 				const code = KEY[lo] ?? KEY[{ " ": "SPACE", "-": "MINUS", ".": "DOT", "\n": "ENTER" }[ch]];
 				if (code === undefined) throw new Error(`typeText: no key for ${JSON.stringify(ch)}`);
-				await a.key(code, { ...opts, shift: ch !== lo });
+				await a.key(code, { ...opts, shift: ch !== lo, wake: false });
 			}
 		},
 		touch(slot, x, y, down = true) {
 			return vm.evdev.touch(slot, (x + 0.5) / width, (y + 0.5) / height, down);
 		},
+		/**
+		 * Wake the screen if it sleeps, as a person picks up the phone: a
+		 * preset carries the phone's screen timeout (60 s), and input or a
+		 * view dump on a sleeping screen goes nowhere (journal#258). A no-op
+		 * on an awake screen; returns whether it had to wake it.
+		 */
+		async wake() {
+			const st = await a.sh0("dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'", 120);
+			if (/mWakefulness=Awake/.test(st)) return false;
+			await a.sh0("input keyevent KEYCODE_WAKEUP", 120);
+			await sleep(3000);
+			return true;
+		},
 		async tap(x, y) {
+			await a.wake();
 			if (!a.touch(0, x, y)) throw new Error("touchscreen not open");
 			await sleep(80);
 			a.touch(0, 0, 0, false);
 		},
 		async swipe(x1, y1, x2, y2, ms = 400, steps = 8) {
+			await a.wake();
 			if (!a.touch(0, x1, y1)) throw new Error("touchscreen not open");
 			for (let i = 1; i <= steps; i++) {
 				await sleep(ms / steps);
@@ -435,10 +460,18 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		waitEvent(pred, { timeoutS = 1800, what = "event", after = 0 } = {}) {
 			const seen = evs.slice(after).find(pred);
 			if (seen) return Promise.resolve(seen);
+			// After boot, keep the screen awake while waiting: with a phone's
+			// 60 s timeout the screen can sleep before a slow launcher (minutes
+			// in software) is shown, and a sleeping screen pauses it, so its
+			// Displayed never comes (journal#263). Not before boot_completed:
+			// there is no power service to ask yet.
+			const booted = () => evs.some((e) => e.tag === "kwevents" && /boot_completed/.test(e.msg));
+			const keep = setInterval(() => { if (booted()) a.wake().catch(() => {}); }, 30000);
 			return new Promise((resolve, reject) => {
-				const w = { pred, resolve };
+				const w = { pred, resolve: (e) => { clearInterval(keep); resolve(e); } };
 				evWaiters.add(w);
 				setTimeout(() => {
+					clearInterval(keep);
 					if (evWaiters.delete(w)) reject(new Error(`timeout waiting for ${what}`));
 				}, timeoutS * 1000);
 			});

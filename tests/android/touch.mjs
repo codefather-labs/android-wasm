@@ -51,12 +51,19 @@ try {
 		{ timeoutS: 600, what: "launcher input focus (InputDispatcher)" });
 	console.log(`[touch] launcher has input focus at ${a.elapsed()} s`);
 
-	// Swipe up from the lower part of the screen: the app list, judged by the
-	// frame (its light background mid-screen). The view dump is no proof: its
-	// AllApps container exists even when closed, at size 0x0.
+	// Swipe up from the lower part of the screen: the app list, judged by its
+	// search field on screen in the view tree ("Search apps", or the preset
+	// language's). Not by the frame's light background: a preset's dark theme
+	// makes the list dark (spec journal#246). A closed AllApps container is in
+	// the tree too, but at size 0x0, so only a field with a size counts.
 	await a.swipe(a.width / 2, a.height * 0.9, a.width / 2, a.height * 0.3, 500);
-	const list = await a.waitFrame((f) => mid(f) > 180, { timeoutS: 600, everyS: 2, what: "app list" }).catch(() => null);
-	step("swipe opens the app list", !!list, list ? `at ${a.elapsed()} s` : "the frame still shows the home screen");
+	const isSearch = (n) => /^(Search apps|Поиск приложений)$/.test((n.text || n.desc).trim()) && n.w > 0 && n.h > 0;
+	let list = null;
+	for (let i = 0; i < 20 && !list; i++) {
+		list = a.uiNodes(await a.uiDump()).find(isSearch) ?? null;
+		if (!list) await new Promise((r) => setTimeout(r, 10000));
+	}
+	step("swipe opens the app list", !!list, list ? `search field at ${list.x},${list.y}, ${a.elapsed()} s` : "no app list search field on screen");
 	await a.frame(out("b2-apps.png"));
 	if (!list) {
 		console.log("[touch] input log:\n" + await a.sh0("logcat -d | grep -E 'InputDispatcher|InputReader|ViewRootImpl.*(Motion|drop)' | tail -12"));

@@ -251,6 +251,38 @@
           "pattern": "^\\d+[mg]$"
         }
       }
+    },
+    "ui": {
+      "description": "Boot-time UI defaults of the phone, built into static overlays by --preset (spec journal#246); never written at runtime.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "navigation": {
+          "enum": [
+            "gestures",
+            "buttons"
+          ]
+        },
+        "night_mode": {
+          "enum": [
+            "dark",
+            "light",
+            "auto"
+          ]
+        },
+        "screen_off_timeout_ms": {
+          "type": "integer",
+          "minimum": 5000
+        },
+        "auto_rotate": {
+          "type": "boolean"
+        },
+        "cutout": {
+          "type": "string",
+          "description": "The phone's cutoutSpec (config_mainBuiltInDisplayCutout), e.g. \"M 0,0 H -10.6 V 37.0 H 10.6 V 0 H 0 Z @dp\"",
+          "pattern": "^M[-0-9., MHVLCQZz@a-z]+$"
+        }
+      }
     }
   }
 }

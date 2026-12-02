@@ -9,6 +9,10 @@
       files, in place (owners, modes and xattrs kept), and write
       OUT.preset.json: the preset, the image's own version and whether the
       two differ.
+  preset.py overlays preset.json OUTDIR
+      Write the sources of the static overlays for the preset's [ui]
+      (spec journal#246) into OUTDIR, for the builder to compile; prints
+      their names.
 
 The device's metadata is the phone's, exactly ([build.metadata]: the
 fingerprints, build ids, dates, type, tags, security patch; spec journal#228).
@@ -178,9 +182,85 @@ def apply(root, preset_json, out_json):
         print(f"preset: WARNING {warning}")
 
 
+NIGHT = {"auto": 0, "light": 1, "dark": 2}
+
+
+def xml_escape(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', '\\"')
+
+
+def overlays(preset_json, outdir):
+    """Write the sources of the static overlays for the preset's [ui] (spec journal#246).
+
+    OUTDIR/<Name>/AndroidManifest.xml and res/values/values.xml for each overlay,
+    and OUTDIR/config.xml for /product/overlay/config when navigation is
+    gestures. The builder compiles them (aapt2), signs them and installs
+    them in /system/product/overlay. Prints the overlay names, one a line.
+    """
+    with open(preset_json) as f:
+        ui = json.load(f).get("ui")
+    if not ui:
+        return
+    sets = {
+        # Framework-res defaults, read when system_server starts.
+        ("KwPresetFramework", "android"): [],
+        # SettingsProvider's first-boot defaults of Settings.System/Global.
+        ("KwPresetSettings", "com.android.providers.settings"): [],
+    }
+    fw, st = sets.values()
+    enabled = []  # overlays config.xml enables from the first boot
+    if "night_mode" in ui:
+        fw.append(("integer", "config_defaultNightMode", str(NIGHT[ui["night_mode"]])))
+    if "cutout" in ui:
+        fw.append(("string", "config_mainBuiltInDisplayCutout", ui["cutout"]))
+        fw.append(("string", "config_mainBuiltInDisplayCutoutRectApproximation", ui["cutout"]))
+    if "screen_off_timeout_ms" in ui:
+        st.append(("integer", "def_screen_off_timeout", str(ui["screen_off_timeout_ms"])))
+    if "auto_rotate" in ui:
+        st.append(("bool", "def_accelerometer_rotation", "true" if ui["auto_rotate"] else "false"))
+    for (name, target), values in sets.items():
+        if not values:
+            continue
+        d = os.path.join(outdir, name)
+        os.makedirs(os.path.join(d, "res", "values"), exist_ok=True)
+        pkg = "dev.codefather.androidwasm.preset." + name[len("KwPreset"):].lower()
+        # A static overlay on "android" gets its idmap only from zygote's
+        # native path, which made none here (STATE_NO_IDMAP, journal#252);
+        # the framework one is a regular overlay enabled by config.xml, as
+        # AOSP's gestural overlay is, so OverlayManager maps it.
+        static = target != "android"
+        if not static:
+            enabled.append(pkg)
+        attrs = ' android:isStatic="true" android:priority="100"' if static else ""
+        with open(os.path.join(d, "AndroidManifest.xml"), "w") as f:
+            f.write(f'''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}">
+    <overlay android:targetPackage="{target}"{attrs} />
+    <application android:hasCode="false" />
+</manifest>
+''')
+        with open(os.path.join(d, "res", "values", "values.xml"), "w") as f:
+            f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n')
+            for kind, key, val in values:
+                f.write(f'    <{kind} name="{key}">{xml_escape(val) if kind == "string" else val}</{kind}>\n')
+            f.write("</resources>\n")
+        print(name)
+    if ui.get("navigation") == "gestures":
+        # AOSP's own gestural overlay, enabled from the first boot.
+        enabled.append("com.android.internal.systemui.navbar.gestural")
+    if enabled:
+        with open(os.path.join(outdir, "config.xml"), "w") as f:
+            f.write('<?xml version="1.0" encoding="utf-8"?>\n<config>\n')
+            for pkg in enabled:
+                f.write(f'    <overlay package="{pkg}" enabled="true" />\n')
+            f.write("</config>\n")
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "validate":
         validate(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) == 4 and sys.argv[1] == "overlays":
+        overlays(sys.argv[2], sys.argv[3])
     elif len(sys.argv) == 5 and sys.argv[1] == "apply":
         apply(sys.argv[2], sys.argv[3], sys.argv[4])
     else:

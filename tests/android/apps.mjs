@@ -44,6 +44,10 @@ try {
 			const listed = await a.sh0(`pm list packages ${pkg}`);
 			step(`${pkg}: pm list packages`, new RegExp(`^package:${pkg.replace(/\./g, "\\.")}$`, "m").test(listed), one(listed));
 			const act = (await a.sh0(`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${pkg} | tail -1`)).trim();
+			// A person wakes the phone before opening an app: the preset's
+			// 60 s timeout may have put the screen to sleep during the install,
+			// and an app started on a sleeping screen is never shown (journal#268).
+			await a.wake();
 			const m = a.mark();
 			const st = await a.sh0(`am start -W -n '${act}' 2>&1`, 1800);
 			step(`${pkg}: am start -W`, /Status: ok/.test(st) && !/Error/.test(st), one(st.split("\n").filter((l) => /Status|Activity|TotalTime|Error/.test(l)).join("\n")));
@@ -53,8 +57,15 @@ try {
 			// Let the first frame settle, then keep it as the proof of its UI.
 			await new Promise((r) => setTimeout(r, 15000));
 			await a.frame(path.join(outDir, `b3-${pkg}.png`));
-			const top = await a.sh0("dumpsys activity activities | grep -m1 topResumedActivity");
-			step(`${pkg}: resumed on top`, top.includes(pkg), one(top));
+			// The app may still be on its splash screen (journal#269): poll for
+			// its resumed activity up to 90 s, and say how long it took.
+			let top = "";
+			const t0 = Date.now();
+			for (let i = 0; i < 10 && !top.includes(pkg); i++) {
+				if (i) await new Promise((r) => setTimeout(r, 10000));
+				top = await a.sh0("dumpsys activity activities | grep -m2 -E 'topResumedActivity|ResumedActivity:'");
+			}
+			step(`${pkg}: resumed on top`, top.includes(pkg), `${one(top) || "no resumed activity"} (${((Date.now() - t0) / 1000).toFixed(0)} s after the frame)`);
 			// The app's own native libraries mapped in its process: proof that
 			// kwemu loaded (and so ran the init code of) its arm64 .so files.
 			// Extracted libraries show as /data/app/.../lib/arm64/*.so; ones
@@ -68,6 +79,7 @@ try {
 			if (pkg === "de.markusfisch.android.binaryeye") {
 				// Grant the camera, or the scanner stops at the permission dialog.
 				await a.sh0(`pm grant ${pkg} android.permission.CAMERA 2>&1`);
+				await a.wake();
 				await a.sh0(`am start -W -n ${pkg}/.activity.CameraActivity 2>&1`, 900);
 				await new Promise((r) => setTimeout(r, 15000));
 				await a.frame(path.join(outDir, `b3-${pkg}-scanner.png`));

@@ -68,14 +68,66 @@ try {
 	step("the system runs in the preset's locale", /ru-?r?RU/.test(cfg), cfg.trim() || "(no locale in the config)");
 
 	// What an app reads: Settings' "About phone" shows Build.MODEL.
+	await a.wake();
 	await a.sh0("am start -W -a android.settings.DEVICE_INFO_SETTINGS", 900);
-	let model = null;
-	for (let i = 0; i < 12 && !model; i++) {
-		model = a.uiNodes(await a.uiDump()).find((n) => n.text === p.build.model) ?? null;
-		if (!model) await new Promise((r) => setTimeout(r, 10000));
+	// A uiautomator failure here is this step's failure only: the frame and
+	// the P2 checks below still run (journal#254).
+	let model = null, why = "not on screen";
+	try {
+		for (let i = 0; i < 12 && !model; i++) {
+			model = a.uiNodes(await a.uiDump()).find((n) => n.text === p.build.model) ?? null;
+			if (!model) await new Promise((r) => setTimeout(r, 10000));
+		}
+	} catch (e) {
+		why = String(e);
 	}
 	await a.frame(path.join(outDir, "p1-about-phone.png"));
-	step("Settings' About phone (an app reading Build.MODEL) shows the model", !!model, model ? `"${model.text}" at ${model.x},${model.y}` : "not on screen");
+	step("Settings' About phone (an app reading Build.MODEL) shows the model", !!model, model ? `"${model.text}" at ${model.x},${model.y}` : why);
+
+	// P2 (journal#247, spec journal#246): the phone's UI defaults, from the
+	// image's static overlays, already in place at boot.
+	const ui = p.ui;
+	if (ui) {
+		const ov = await a.sh0(a.androidCmd("cmd overlay list"));
+		const on = (pkg) => new RegExp(`\\[x\\]\\s+${pkg.replace(/\./g, "\\.")}\\b`).test(ov);
+		const want = ["dev.codefather.androidwasm.preset.framework", "dev.codefather.androidwasm.preset.settings",
+			...(ui.navigation === "gestures" ? ["com.android.internal.systemui.navbar.gestural"] : [])];
+		const off = want.filter((x) => !on(x));
+		step("the preset's overlays are enabled", off.length === 0,
+			off.length ? `not enabled: ${off.join(", ")}\n${ov.split("\n").filter((l) => /preset|navbar/.test(l)).join("\n")}` : want.join(", "));
+		const s = (await a.sh0(a.androidCmd("cmd uimode night; settings get secure navigation_mode; settings get system screen_off_timeout; " +
+			"settings get system accelerometer_rotation; settings get global stay_on_while_plugged_in"))).trim().split("\n").map((l) => l.trim());
+		const [night, nav, timeout, rotate, stayOn] = s;
+		const wantNight = { dark: "yes", light: "no", auto: "auto" }[ui.night_mode];
+		step("night mode is the preset's", night === `Night mode: ${wantNight}`, night);
+		step("navigation mode is the preset's", nav === (ui.navigation === "gestures" ? "2" : "0"), `navigation_mode ${nav}`);
+		step("Settings' screen timeout and auto-rotate are the preset's",
+			timeout === String(ui.screen_off_timeout_ms) && rotate === (ui.auto_rotate ? "1" : "0"), `screen_off_timeout ${timeout}, accelerometer_rotation ${rotate}`);
+		// Settings' "Stay awake" stays off as on the phone (journal#252);
+		// the 3-minute wake check below is what keeps tests honest.
+		step("Settings' stay-awake option is off, as on the phone", stayOn === "0", `stay_on_while_plugged_in ${stayOn}`);
+		// The phone's cutout: a top inset of 139 px at 1440 wide (journal#229).
+		const cut = await a.sh0("dumpsys window | grep -m1 -oE 'DisplayCutout\\{insets=Rect\\([^)]*\\)'");
+		step("the display has the phone's cutout (top inset 139 px)", /Rect\(0, 139 - 0, 0\)/.test(cut), cut.trim() || "no cutout");
+		// The dark theme reaches an app: Settings' own background.
+		const dark = await a.waitFrame((f) => a.region(f, a.width * 0.1, a.height * 0.75, a.width * 0.8, a.height * 0.1).luma < 80,
+			{ timeoutS: 120, everyS: 5, what: "dark Settings" }).catch(() => null);
+		await a.frame(path.join(outDir, "p2-about-phone-dark.png"));
+		step("an app draws in the dark theme", ui.night_mode !== "dark" || !!dark, dark ? "Settings' background is dark" : "Settings' background is light");
+		await a.sh("input keyevent KEYCODE_HOME");
+		await new Promise((r) => setTimeout(r, 15000));
+		await a.frame(path.join(outDir, "p2-home.png"));
+		// The phone's behaviour (journal#258): the screen sleeps after the
+		// preset's timeout without input, and a wake-up brings the launcher back.
+		await new Promise((r) => setTimeout(r, ui.screen_off_timeout_ms + 20000));
+		const asleep = await a.sh0("dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'");
+		await a.frame(path.join(outDir, "p2-asleep.png"));
+		const woke = await a.wake();
+		const back = await a.sh0("dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'; dumpsys window | grep -m1 mCurrentFocus");
+		step("the screen sleeps after the preset's timeout and wakes to the launcher",
+			/Asleep|Dozing/.test(asleep) && woke && /Awake/.test(back) && /launcher3/.test(back),
+			`${asleep.trim()} after ${ui.screen_off_timeout_ms / 1000 + 20} s; after wake: ${back.trim().replace(/\s+/g, " ")}`);
+	}
 } catch (e) {
 	step("scenario", false, String(e));
 }

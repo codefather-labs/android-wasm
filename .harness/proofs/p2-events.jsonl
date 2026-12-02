@@ -1,0 +1,241 @@
+{"t":1796166978.876,"pid":279,"level":"I","tag":"boot_progress_start","msg":"9214","h":1796166978.937}
+{"t":1796166980.271,"pid":279,"level":"I","tag":"boot_progress_preload_start","msg":"10609","h":1796166980.382}
+{"t":1796166985.379,"pid":279,"level":"I","tag":"boot_progress_preload_end","msg":"15717","h":1796166985.549}
+{"t":1796166986.836,"pid":444,"level":"I","tag":"boot_progress_system_run","msg":"17174","h":1796166987.258}
+{"t":1796166989.72,"pid":444,"level":"I","tag":"boot_progress_pms_start","msg":"20058","h":1796166990.565}
+{"t":1796166998.614,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,PackageSettings,Failed to get SELinux context for /data/system/packages.list]","h":1796166999.497}
+{"t":1796166998.631,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,PackageSettings,Failed to set packages.list SELinux context]","h":1796166999.498}
+{"t":1796166998.653,"pid":444,"level":"I","tag":"boot_progress_pms_ready","msg":"28991","h":1796166999.498}
+{"t":1796166999.218,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Skip updateConfiguration because mWindowManager isn't set","h":1796166999.499}
+{"t":1796166999.692,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,CpuMonitorService,Failed to initialize CPU info reader. This happens when the CPU frequency stats are not available or the sysfs interface has changed in the Kernel. Cannot monitor CPU without these stats. Terminating CPU monitor service]","h":1796166999.714}
+{"t":1796166999.72,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796166999.744}
+{"t":1796166999.746,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796166999.772}
+{"t":1796166999.773,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796166999.804}
+{"t":1796166999.8,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796166999.821}
+{"t":1796166999.836,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796166999.906}
+{"t":1796166999.856,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796166999.908}
+{"t":1796166999.874,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796166999.908}
+{"t":1796166999.896,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796166999.921}
+{"t":1796166999.932,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796166999.961}
+{"t":1796166999.959,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796166999.98}
+{"t":1796166999.987,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167000.022}
+{"t":1796167000.008,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167000.028}
+{"t":1796167000.033,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167000.053}
+{"t":1796167000.057,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167000.092}
+{"t":1796167000.077,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167000.102}
+{"t":1796167000.095,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167000.123}
+{"t":1796167000.113,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167000.133}
+{"t":1796167000.13,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167000.15}
+{"t":1796167000.149,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167000.177}
+{"t":1796167000.167,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.142}
+{"t":1796167000.183,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.142}
+{"t":1796167000.2,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.142}
+{"t":1796167000.217,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.142}
+{"t":1796167000.233,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.142}
+{"t":1796167000.249,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.142}
+{"t":1796167000.266,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.142}
+{"t":1796167000.281,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.142}
+{"t":1796167000.299,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.142}
+{"t":1796167000.316,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.142}
+{"t":1796167000.333,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.142}
+{"t":1796167000.352,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.142}
+{"t":1796167000.368,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.142}
+{"t":1796167000.385,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.404,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.424,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.442,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.459,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.476,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.502,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.519,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.536,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.553,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.57,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.587,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.604,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.62,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.636,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.672,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.692,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.714,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.731,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.749,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.768,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.784,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.807,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.808,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.808,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.808,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.809,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.809,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.81,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.81,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.81,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.811,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.811,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.812,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.812,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.813,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.813,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.814,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.143}
+{"t":1796167000.814,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.143}
+{"t":1796167000.814,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.144}
+{"t":1796167000.815,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.144}
+{"t":1796167000.815,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.144}
+{"t":1796167000.816,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.144}
+{"t":1796167000.816,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.144}
+{"t":1796167000.816,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.144}
+{"t":1796167000.817,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.144}
+{"t":1796167000.817,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.144}
+{"t":1796167000.817,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.144}
+{"t":1796167000.818,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.144}
+{"t":1796167000.818,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.144}
+{"t":1796167000.819,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.144}
+{"t":1796167000.819,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.144}
+{"t":1796167000.819,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.144}
+{"t":1796167000.82,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.144}
+{"t":1796167000.82,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.144}
+{"t":1796167000.821,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.145}
+{"t":1796167000.821,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.145}
+{"t":1796167000.821,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.145}
+{"t":1796167000.822,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.145}
+{"t":1796167000.822,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.145}
+{"t":1796167000.823,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.145}
+{"t":1796167000.823,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.145}
+{"t":1796167000.823,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.145}
+{"t":1796167000.824,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.145}
+{"t":1796167000.824,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.145}
+{"t":1796167000.824,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.145}
+{"t":1796167000.825,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.145}
+{"t":1796167000.825,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.145}
+{"t":1796167000.825,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.145}
+{"t":1796167000.826,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.145}
+{"t":1796167000.826,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.145}
+{"t":1796167000.826,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.146}
+{"t":1796167000.828,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.146}
+{"t":1796167000.829,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.146}
+{"t":1796167000.829,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: dropbox]","h":1796167001.146}
+{"t":1796167000.83,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: dropbox]","h":1796167001.146}
+{"t":1796167001.666,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: jobscheduler]","h":1796167001.687}
+{"t":1796167001.668,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: jobscheduler]","h":1796167001.688}
+{"t":1796167001.94,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"Config changes=20005df8 {1.0 ?mcc0mnc [ru_RU] ldltr sw384dp w384dp h832dp 600dpi nrml long port ?uimode ?night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1440, 3120) mAppBounds=Rect(0, 0 - 1440, 3120) mMaxBounds=Rect(0, 0 - 1440, 3120) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.2 ?fontWeightAdjustment}","h":1796167001.959}
+{"t":1796167009.008,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,PackageSettings,Failed to get SELinux context for /data/system/packages.list]","h":1796167009.051}
+{"t":1796167009.022,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,PackageSettings,Failed to set packages.list SELinux context]","h":1796167009.062}
+{"t":1796167025.441,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: carrier_config]","h":1796167025.473}
+{"t":1796167025.623,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SupplicantStaIfaceHal,Failed to get internal ISupplicantStaIfaceHal instance.]","h":1796167025.651}
+{"t":1796167025.651,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SupplicantP2pIfaceHal,Failed to get internal ISupplicantP2pIfaceHal instance.]","h":1796167025.672}
+{"t":1796167025.653,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: carrier_config]","h":1796167025.673}
+{"t":1796167026.055,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: carrier_config]","h":1796167026.076}
+{"t":1796167026.377,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: jobscheduler]","h":1796167026.405}
+{"t":1796167026.378,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: jobscheduler]","h":1796167026.405}
+{"t":1796167026.421,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: jobscheduler]","h":1796167026.441}
+{"t":1796167026.422,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: jobscheduler]","h":1796167026.444}
+{"t":1796167026.465,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: jobscheduler]","h":1796167026.492}
+{"t":1796167026.467,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: jobscheduler]","h":1796167026.492}
+{"t":1796167026.857,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: jobscheduler]","h":1796167026.881}
+{"t":1796167026.859,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: jobscheduler]","h":1796167026.882}
+{"t":1796167026.865,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,PowerManagerService,Tried to acquire wake lock for invalid display: 0]","h":1796167026.886}
+{"t":1796167027.678,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: fingerprint]","h":1796167027.698}
+{"t":1796167027.679,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: fingerprint]","h":1796167027.699}
+{"t":1796167027.694,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: face]","h":1796167027.714}
+{"t":1796167027.696,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: face]","h":1796167027.715}
+{"t":1796167028.75,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,KernelWakelockReader,neither /proc/wakelocks nor /d/wakeup_sources exists]","h":1796167029.514}
+{"t":1796167262.769,"pid":444,"level":"I","tag":"boot_progress_ams_ready","msg":"293107","h":1796167262.789}
+{"t":1796167262.777,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"Config changes=10008000 {1.0 ?mcc0mnc [ru_RU] ldltr sw384dp w384dp h832dp 600dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1440, 3120) mAppBounds=Rect(0, 0 - 1440, 3120) mMaxBounds=Rect(0, 0 - 1440, 3120) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.6 fontWeightAdjustment=0}","h":1796167262.8}
+{"t":1796167263.521,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,832,10062,com.android.systemui,service,{com.android.systemui/com.android.systemui.wallpapers.ImageWallpaper}]","h":1796167263.545}
+{"t":1796167263.875,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,855,1037,WebViewLoader-arm64-v8a,,]","h":1796167263.912}
+{"t":1796167264.226,"pid":444,"level":"I","tag":"am_proc_died","msg":"[0,855,WebViewLoader-arm64-v8a,-700,0]","h":1796167264.251}
+{"t":1796167264.703,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,915,1073,com.android.networkstack.process,service,{com.android.networkstack/com.android.server.NetworkStackService}]","h":1796167264.723}
+{"t":1796167280.263,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,977,1002,com.android.bluetooth,service,{com.android.bluetooth/com.android.bluetooth.btservice.AdapterService}]","h":1796167280.319}
+{"t":1796167280.328,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"callingPackage for (uid=-1, pid=0) has no WPC","h":1796167280.349}
+{"t":1796167280.395,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.android.provision/.DefaultActivity (has extras)} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0","h":1796167280.415}
+{"t":1796167280.411,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,978,1068,com.android.se,added application,com.android.se]","h":1796167280.437}
+{"t":1796167280.438,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,997,1001,com.android.phone,added application,com.android.phone]","h":1796167280.462}
+{"t":1796167280.453,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1001,10060,com.android.provision,top-activity,{com.android.provision/com.android.provision.DefaultActivity}]","h":1796167280.487}
+{"t":1796167280.923,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: carrier_config]","h":1796167280.968}
+{"t":1796167281.137,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"callingPackage for (uid=-1, pid=0) has no WPC","h":1796167281.162}
+{"t":1796167281.177,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.android.settings/.FallbackHome (has extras)} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0","h":1796167281.198}
+{"t":1796167281.303,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1044,10064,com.android.launcher3,service,{com.android.launcher3/com.android.quickstep.TouchInteractionService}]","h":1796167281.352}
+{"t":1796167281.325,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1045,1000,com.android.settings,top-activity,{com.android.settings/com.android.settings.FallbackHome}]","h":1796167281.379}
+{"t":1796167281.956,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Duplicate finish request for r=ActivityRecord{237975245 u0 com.android.provision/.DefaultActivity t5 f}}","h":1796167282.058}
+{"t":1796167282.567,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"Displayed com.android.settings/.FallbackHome for user 0: +1s382ms","h":1796167282.604}
+{"t":1796167282.64,"pid":444,"level":"I","tag":"boot_progress_enable_screen","msg":"312978","h":1796167282.68}
+{"t":1796167283.89,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: carrier_config]","h":1796167283.912}
+{"t":1796167284.013,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: carrier_config]","h":1796167284.033}
+{"t":1796167284.135,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: carrier_config]","h":1796167284.208}
+{"t":1796167284.18,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: carrier_config]","h":1796167284.208}
+{"t":1796167284.259,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1141,10073,com.android.permissioncontroller,broadcast,{com.android.permissioncontroller/com.android.permissioncontroller.privacysources.SafetyCenterReceiver}]","h":1796167284.313}
+{"t":1796167287.676,"pid":318,"level":"I","tag":"sf_stop_bootanim","msg":"318014","h":1796167287.708}
+{"t":1796167287.694,"pid":444,"level":"I","tag":"wm_boot_animation_done","msg":"318032","h":1796167287.72}
+{"t":1796167289.521,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: uwb]","h":1796167289.724}
+{"t":1796167289.522,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: uwb]","h":1796167289.725}
+{"t":1796167289.622,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,No service published for: thread_network]","h":1796167289.769}
+{"t":1796167289.623,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,SystemServiceRegistry,Manager wrapper not available: thread_network]","h":1796167289.769}
+{"t":1796167289.782,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1248,10074,android.ext.services,on-hold,]","h":1796167289.886}
+{"t":1796167289.814,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1249,10078,com.android.devicelockcontroller,broadcast,{com.android.devicelockcontroller/com.android.devicelockcontroller.receivers.RecordBootTimestampReceiver}]","h":1796167289.886}
+{"t":1796167290.134,"pid":1274,"level":"I","tag":"kwevents","msg":"boot_completed","h":1796167290.169}
+{"t":1796167291.689,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1290,10071,com.android.providers.media.module,service,{com.android.providers.media.module/com.android.providers.media.fuse.ExternalStorageServiceImpl}]","h":1796167291.832}
+{"t":1796167291.894,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"Restoring recents for user 0","h":1796167291.919}
+{"t":1796167291.931,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1310,10034,com.android.printspooler,service,{com.android.printspooler/com.android.printspooler.model.PrintSpoolerService}]","h":1796167291.96}
+{"t":1796167292.059,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1322,10022,com.android.documentsui,broadcast,{com.android.documentsui/com.android.documentsui.PreBootReceiver}]","h":1796167292.134}
+{"t":1796167292.761,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1347,10013,android.process.acore,content provider,{com.android.providers.contacts/com.android.providers.contacts.ContactsProvider2}]","h":1796167292.821}
+{"t":1796167292.903,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1359,1000,com.android.keychain,service,{com.android.keychain/com.android.keychain.KeyChainService}]","h":1796167292.929}
+{"t":1796167293.067,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1376,10012,com.android.externalstorage,content provider,{com.android.externalstorage/com.android.externalstorage.ExternalStorageProvider}]","h":1796167293.092}
+{"t":1796167293.518,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1398,10070,com.android.photopicker,broadcast,{com.android.photopicker/com.android.photopicker.PhotopickerDeviceConfigReceiver}]","h":1796167293.569}
+{"t":1796167294.29,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1434,10018,android.process.media,content provider,{com.android.mtp/com.android.mtp.MtpDocumentsProvider}]","h":1796167294.347}
+{"t":1796167294.879,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1454,10021,com.android.managedprovisioning,broadcast,{com.android.managedprovisioning/com.android.managedprovisioning.ota.PreBootListener}]","h":1796167294.902}
+{"t":1796167295.439,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1472,1000,com.android.localtransport,service,{com.android.localtransport/com.android.localtransport.LocalTransportService}]","h":1796167295.472}
+{"t":1796167296.419,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1498,10024,com.android.providers.calendar,broadcast,{com.android.providers.calendar/com.android.providers.calendar.CalendarUpgradeReceiver}]","h":1796167296.452}
+{"t":1796167296.744,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"Config changes=80000000 {1.0 ?mcc0mnc [ru_RU] ldltr sw384dp w384dp h832dp 600dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1440, 3120) mAppBounds=Rect(0, 0 - 1440, 3120) mMaxBounds=Rect(0, 0 - 1440, 3120) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.9 fontWeightAdjustment=0}","h":1796167296.891}
+{"t":1796167303.512,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Activity top resumed state loss timeout for ActivityRecord{58491157 u0 com.android.settings/.FallbackHome t6 f}}","h":1796167303.727}
+{"t":1796167303.523,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Activity pause timeout for ActivityRecord{58491157 u0 com.android.settings/.FallbackHome t6 f}}","h":1796167303.727}
+{"t":1796167303.53,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"callingPackage for (uid=-1, pid=0) has no WPC","h":1796167303.727}
+{"t":1796167303.767,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.android.launcher3/.uioverrides.QuickstepLauncher (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0","h":1796167304.625}
+{"t":1796167306.948,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Finishing task with all activities already finished","h":1796167306.984}
+{"t":1796167306.948,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Duplicate finish request for r=ActivityRecord{58491157 u0 com.android.settings/.FallbackHome t6 f}}","h":1796167306.984}
+{"t":1796167310.641,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1557,10044,com.android.traceur,broadcast,{com.android.traceur/com.android.traceur.Receiver}]","h":1796167310.789}
+{"t":1796167313.353,"pid":444,"level":"I","tag":"am_kill","msg":"[0,1248,android.ext.services,100,change android.ext.services,121332]","h":1796167313.419}
+{"t":1796167313.48,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,BootReceiver,open failed: ENOENT (No such file or directory)]","h":1796167313.532}
+{"t":1796167313.755,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1584,10074,.adservices,broadcast,{android.ext.services/com.android.adservices.service.common.AdExtBootCompletedReceiver}]","h":1796167313.781}
+{"t":1796167313.999,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1601,10074,android.ext.services,service,{android.ext.services/android.ext.services.autofill.InlineSuggestionRenderServiceImpl}]","h":1796167314.035}
+{"t":1796167314.262,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1613,10026,com.android.devicediagnostics,broadcast,{com.android.devicediagnostics/com.android.devicediagnostics.BootCompleteReceiver}]","h":1796167314.288}
+{"t":1796167314.986,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1630,1000,com.android.dynsystem,broadcast,{com.android.dynsystem/com.android.dynsystem.BootCompletedReceiver}]","h":1796167315.018}
+{"t":1796167315.271,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1643,10069,com.android.federatedcompute.services,broadcast,{com.android.federatedcompute.services/com.android.federatedcompute.services.FederatedComputeBroadcastReceiver}]","h":1796167315.294}
+{"t":1796167315.321,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1644,1000,com.android.dynsystem:dynsystem,service,{com.android.dynsystem/com.android.dynsystem.DynamicSystemInstallationService}]","h":1796167315.356}
+{"t":1796167315.733,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1672,10082,com.android.healthconnect.controller,broadcast,{com.android.healthconnect.controller/com.android.healthconnect.controller.safetycenter.SafetySourceBroadcastReceiver}]","h":1796167315.753}
+{"t":1796167316.155,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1684,1027,com.android.nfc,broadcast,{com.android.nfc/com.android.nfc.NfcBootCompletedReceiver}]","h":1796167316.176}
+{"t":1796167316.225,"pid":444,"level":"I","tag":"am_kill","msg":"[0,1672,com.android.healthconnect.controller,0,change com.android.healthconnect.controller,111712]","h":1796167316.25}
+{"t":1796167316.49,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1696,10068,com.android.ondevicepersonalization.services,broadcast,{com.android.ondevicepersonalization.services/com.android.ondevicepersonalization.services.OnDevicePersonalizationBroadcastReceiver}]","h":1796167316.513}
+{"t":1796167316.569,"pid":444,"level":"I","tag":"am_kill","msg":"[0,1684,com.android.nfc,905,change com.android.nfc,108268]","h":1796167316.686}
+{"t":1796167317.033,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1708,10017,com.android.packageinstaller,broadcast,{com.android.packageinstaller/com.android.packageinstaller.common.TemporaryFileManager}]","h":1796167317.056}
+{"t":1796167317.388,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1720,10076,com.android.rkpdapp,broadcast,{com.android.rkpdapp/com.android.rkpdapp.BootReceiver}]","h":1796167317.409}
+{"t":1796167318.295,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1733,2000,com.android.shell,broadcast,{com.android.shell/com.android.shell.HeapDumpReceiver}]","h":1796167318.316}
+{"t":1796167318.643,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1752,10059,com.android.statementservice,broadcast,{com.android.statementservice/com.android.statementservice.domain.BootCompletedReceiver}]","h":1796167318.672}
+{"t":1796167332.443,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,ActivityManager,Sending non-protected broadcast android.intent.action.UPDATE_CT_LOGS from system uid 1000 pkg android]","h":1796167332.464}
+{"t":1796167335.562,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1808,10050,com.android.quicksearchbox,broadcast,{com.android.quicksearchbox/com.android.quicksearchbox.SearchWidgetProvider}]","h":1796167335.592}
+{"t":1796167344.427,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"Displayed com.android.launcher3/.uioverrides.QuickstepLauncher for user 0: +40s887ms","h":1796167344.452}
+{"t":1796167345.121,"pid":444,"level":"I","tag":"am_kill","msg":"[0,1045,com.android.settings,905,stop com.android.settings due to from pid 1832,200812]","h":1796167346.108}
+{"t":1796167347.056,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"callingPackage for (uid=0, pid=1840) has no WPC","h":1796167347.153}
+{"t":1796167347.161,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"START u0 {flg=0x10000000 xflg=0x4 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0","h":1796167347.214}
+{"t":1796167347.393,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1845,1000,com.android.settings,next-top-activity,{com.android.settings/com.android.settings.Settings}]","h":1796167347.447}
+{"t":1796167347.459,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1856,10057,com.android.inputmethod.latin,service,{com.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME}]","h":1796167347.479}
+{"t":1796167347.611,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Activity top resumed state loss timeout for ActivityRecord{90990395 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t7}","h":1796167347.646}
+{"t":1796167347.657,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Activity pause timeout for ActivityRecord{90990395 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t7}","h":1796167347.856}
+{"t":1796167351.169,"pid":444,"level":"I","tag":"am_wtf","msg":"[0,444,system_server,-1,KernelWakelockReader,neither /proc/wakelocks nor /d/wakeup_sources exists]","h":1796167351.895}
+{"t":1796167363.932,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"Displayed com.android.settings/.Settings for user 0: +16s863ms","h":1796167363.953}
+{"t":1796167363.932,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"Fully drawn com.android.settings/.Settings: +16s863ms","h":1796167363.954}
+{"t":1796167365.023,"pid":444,"level":"I","tag":"am_kill","msg":"[0,1845,com.android.settings,0,stop com.android.settings due to from pid 1909,270252]","h":1796167365.05}
+{"t":1796167365.034,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Force removing ActivityRecord{141906422 u0 com.android.settings/.Settings t8 f}}: app died, no saved state","h":1796167365.063}
+{"t":1796167365.916,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Unable to send transaction to client proc com.android.settings: no app thread","h":1796167365.95}
+{"t":1796167366.875,"pid":1914,"level":"I","tag":"kwevents","msg":"marker-after-stop","h":1796167366.92}
+{"t":1796167367.381,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"callingPackage for (uid=0, pid=1917) has no WPC","h":1796167368.087}
+{"t":1796167367.421,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"Add Task{33109f7 #8 type=standard A=1000:com.android.settings.root} to hidden list because adding Task{ac1e10c #9 type=standard A=1000:com.android.settings.root}","h":1796167368.087}
+{"t":1796167367.426,"pid":444,"level":"I","tag":"ActivityTaskManager","msg":"START u0 {flg=0x10000000 xflg=0x4 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0","h":1796167368.087}
+{"t":1796167368.07,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Activity top resumed state loss timeout for ActivityRecord{90990395 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t7}","h":1796167368.208}
+{"t":1796167368.07,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Activity pause timeout for ActivityRecord{90990395 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t7}","h":1796167368.208}
+{"t":1796167368.098,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1920,1000,com.android.settings,next-top-activity,{com.android.settings/com.android.settings.Settings}]","h":1796167368.208}
+{"t":1796167391.545,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Activity top resumed state loss timeout for ActivityRecord{238515263 u0 com.android.settings/.Settings t9}","h":1796167391.565}
+{"t":1796167391.546,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Activity pause timeout for ActivityRecord{238515263 u0 com.android.settings/.Settings t9}","h":1796167391.566}
+{"t":1796167392.158,"pid":444,"level":"I","tag":"am_proc_died","msg":"[0,1920,com.android.settings,0,11]","h":1796167392.184}
+{"t":1796167392.167,"pid":444,"level":"W","tag":"ActivityTaskManager","msg":"Force removing ActivityRecord{238515263 u0 com.android.settings/.Settings t9}: app died, no saved state","h":1796167392.187}
+{"t":1796167392.207,"pid":444,"level":"I","tag":"am_proc_start","msg":"[0,1977,1000,com.android.settings,broadcast,{com.android.settings/com.android.settings.sim.receivers.SimCompleteBootReceiver}]","h":1796167392.235}

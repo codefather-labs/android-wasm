@@ -129,7 +129,42 @@ rm -f "$out.preset.json"
 if [ -n "$preset_json" ]; then
 	sudo python3 -I "$here/scripts/preset.py" apply "$root" "$preset_json" "$out.preset.json"
 	sudo chown "$(id -u):$(id -g)" "$out.preset.json"
-	rm -f "$preset_json"
+	# The preset's UI defaults as static overlays (spec journal#246): sources
+	# from preset.py, compiled with the SDK's build-tools (ANDROID_SDK,
+	# default ~/Android/Sdk), signed with a throwaway key kept in WORKDIR
+	# (never committed), installed beside AOSP's overlays in /product.
+	ov=$(mktemp -d)
+	names=$(python3 "$here/scripts/preset.py" overlays "$preset_json" "$ov")
+	if [ -n "$names" ] || [ -f "$ov/config.xml" ]; then
+		sdk=${ANDROID_SDK:-$HOME/Android/Sdk}
+		bt="$sdk/build-tools/36.0.0"
+		jar="$sdk/platforms/android-37.0/android.jar"
+		ks="$work/preset-overlay.jks"
+		[ -f "$ks" ] || keytool -genkeypair -keystore "$ks" -storepass android -keypass android \
+			-alias overlay -keyalg RSA -keysize 2048 -validity 10000 -dname CN=preset-overlay >/dev/null 2>&1
+		for n in $names; do
+			"$bt/aapt2" compile --dir "$ov/$n/res" -o "$ov/$n/res.zip"
+			"$bt/aapt2" link -o "$ov/$n/u.apk" --manifest "$ov/$n/AndroidManifest.xml" -I "$jar" \
+				--min-sdk-version 36 --target-sdk-version 36 "$ov/$n/res.zip"
+			"$bt/zipalign" -f 4 "$ov/$n/u.apk" "$ov/$n/a.apk"
+			"$bt/apksigner" sign --ks "$ks" --ks-pass pass:android --out "$ov/$n/$n.apk" "$ov/$n/a.apk"
+			if sudo test -e "$root/system/product/overlay/$n"; then
+				echo "preset: system/product/overlay/$n already exists" >&2; exit 1
+			fi
+			sudo install -D -m 0644 -o 0 -g 0 "$ov/$n/$n.apk" "$root/system/product/overlay/$n/$n.apk"
+			sudo chmod 0755 "$root/system/product/overlay/$n"
+			echo "preset: overlay system/product/overlay/$n/$n.apk"
+		done
+		if [ -f "$ov/config.xml" ]; then
+			if sudo test -e "$root/system/product/overlay/config/config.xml"; then
+				echo "preset: system/product/overlay/config/config.xml already exists" >&2; exit 1
+			fi
+			sudo install -D -m 0644 -o 0 -g 0 "$ov/config.xml" "$root/system/product/overlay/config/config.xml"
+			sudo chmod 0755 "$root/system/product/overlay/config"
+			echo "preset: overlay config system/product/overlay/config/config.xml"
+		fi
+	fi
+	rm -rf "$ov" "$preset_json"
 fi
 
 rm -f "$out"

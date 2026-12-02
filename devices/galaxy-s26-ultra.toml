@@ -116,3 +116,10 @@ heapgrowthlimit = "256m"
 [locale]
 locale = "ru-RU"
 timezone = "Europe/Bucharest"
+
+[ui]                     # the phone's UI defaults, as static overlays (spec journal#246)
+navigation = "gestures"  # navigation_mode 2
+night_mode = "light"     # the user's choice (journal#259): starts light; the phone runs dark, switched in the shade
+screen_off_timeout_ms = 60000
+auto_rotate = true
+cutout = "M 0,0 H -10.66666666666667 V 37.06666666666667 H 10.66666666666667 V 0 H 0 Z @dp"

@@ -21,6 +21,8 @@ check "unknown key" 's/^\[device\]$/[device]\nbogus = 1/' "device:"
 check "density 5000" 's/^density = 600 /density = 5000 /' "display.density"
 check "cpus 9" 's/^cpus = [0-9]* /cpus = 9 /' "hardware.cpus"
 check "sdk in build.metadata" 's/^"ro.build.id" = /"ro.build.version.sdk" = "37"\n"ro.build.id" = /' "build.metadata"
+check "ui.navigation swipe" 's/^navigation = "gestures"/navigation = "swipe"/' "ui.navigation"
+check "ui.screen_off_timeout_ms a string" 's/^screen_off_timeout_ms = 60000/screen_off_timeout_ms = "1m"/' "ui.screen_off_timeout_ms"
 check "no build.model" '/^model = "SM-S948B"/d' "'model' is a required"
 rm -rf "$t"
 exit $bad

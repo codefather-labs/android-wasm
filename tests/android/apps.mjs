@@ -29,8 +29,7 @@ try {
 	console.log(`[apps] wtf stack "invalid display: 0" (after boot):\n` +
 		await a.sh0("logcat -d -b main -b system | grep -m1 -B2 -A16 'invalid display: 0'"));
 	await a.sh("input keyevent KEYCODE_HOME");
-	await a.waitEvent((e) => e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed com.android.launcher3"),
-		{ what: "launcher Displayed" });
+	await a.waitHome(); // Displayed, or the launcher's icons when a sleep dropped it (journal#301)
 	for (const apk of apks) {
 		const base = path.basename(apk);
 		// The package name from the file name F-Droid gives (PKG_VERSIONCODE.apk).

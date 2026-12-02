@@ -61,7 +61,7 @@ try {
 
 	// The launcher, in the preset's language.
 	await a.sh("input keyevent KEYCODE_HOME");
-	await a.waitEvent((e) => e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed com.android.launcher3"), { what: "launcher Displayed" });
+	await a.waitHome(); // Displayed, or the launcher's icons when a sleep dropped it (journal#301)
 	await a.waitDrawn(0, Math.round(a.height * 0.86), a.width, Math.round(a.height * 0.07), { colours: 40, timeoutS: 900, everyS: 2, what: "hotseat" });
 	await a.frame(path.join(outDir, "p1-launcher.png"));
 	const cfg = await a.sh0("cmd activity get-config | grep -m1 -oE ' [a-z]{2}-r[A-Z]{2}| [a-z]{2}-[A-Z]{2}'");
@@ -122,10 +122,11 @@ try {
 		await new Promise((r) => setTimeout(r, ui.screen_off_timeout_ms + 20000));
 		const asleep = await a.sh0("dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'");
 		await a.frame(path.join(outDir, "p2-asleep.png"));
-		const woke = await a.wake();
+		await a.wake();
+		await new Promise((r) => setTimeout(r, 3000));
 		const back = await a.sh0("dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'; dumpsys window | grep -m1 mCurrentFocus");
 		step("the screen sleeps after the preset's timeout and wakes to the launcher",
-			/Asleep|Dozing/.test(asleep) && woke && /Awake/.test(back) && /launcher3/.test(back),
+			/Asleep|Dozing/.test(asleep) && /Awake/.test(back) && /launcher3/.test(back),
 			`${asleep.trim()} after ${ui.screen_off_timeout_ms / 1000 + 20} s; after wake: ${back.trim().replace(/\s+/g, " ")}`);
 	}
 } catch (e) {

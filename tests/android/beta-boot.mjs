@@ -14,9 +14,8 @@ try {
 	await a.waitBoot();
 	res.boot_completed_s = a.elapsed();
 	await a.sh("input keyevent KEYCODE_HOME");
-	const ld = await a.waitEvent((e) => e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed com.android.launcher3"),
-		{ timeoutS: 1800, what: "launcher Displayed" });
-	res.launcher_displayed = ld.msg.replace(/^.*: \+/, "+");
+	const ld = await a.waitHome(); // Displayed, or the launcher's icons when a sleep dropped it (journal#301)
+	res.launcher_displayed = ld.event ? ld.event.msg.replace(/^.*: \+/, "+") : `by ${ld.by}`;
 	// The hotseat row drawn: the launcher is visible with its icons.
 	await a.waitDrawn(0, Math.round(a.height * 0.86), a.width, Math.round(a.height * 0.07),
 		{ colours: 40, timeoutS: 1800, everyS: 2, what: "hotseat icons" });

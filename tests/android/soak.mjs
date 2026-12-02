@@ -18,8 +18,7 @@ const sum = { minutes, ok: false };
 try {
 	await a.waitBoot();
 	await a.sh("input keyevent KEYCODE_HOME");
-	await a.waitEvent((e) => e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed com.android.launcher3"),
-		{ timeoutS: 1800, what: "launcher Displayed" });
+	await a.waitHome(); // Displayed, or the launcher's icons when a sleep dropped it (journal#301)
 	// The system apps present in the image (no Settings: random taps there
 	// can switch off the display or the network and end the run early; no
 	// Camera: there is no camera).

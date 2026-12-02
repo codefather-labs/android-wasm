@@ -11,3 +11,4 @@ tests/bpf/jit_alu
 tests/bpf/host/emitter.inc
 .harness/callback.local
 __pycache__/
+web/.vite/

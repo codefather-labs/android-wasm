@@ -45,6 +45,7 @@ try {
 	// Settings is force-stopped first, so `am start` has to start a process.
 	await a.sh0("am force-stop com.android.settings");
 	let m = a.mark();
+	await a.wake(); // a sleeping screen never shows it (journal#268, #302)
 	await a.sh0("am start -W -n com.android.settings/.Settings", 900);
 	const ps = await a.waitEvent((e) => e.tag === "am_proc_start" && /com\.android\.settings/.test(e.msg),
 		{ timeoutS: 900, what: "am_proc_start settings", after: m });
@@ -66,6 +67,7 @@ try {
 	step("am_kill for Settings (force-stop)", !!pk, pk.msg);
 	// A process that dies by itself (here SIGKILL) is logged as am_proc_died.
 	m = a.mark();
+	await a.wake(); // a sleeping screen never shows it (journal#268, #302)
 	await a.sh0("am start -W -n com.android.settings/.Settings", 900);
 	const ps2 = await a.waitEvent((e) => e.tag === "am_proc_start" && /com\.android\.settings/.test(e.msg),
 		{ timeoutS: 900, what: "am_proc_start settings (2)", after: m });

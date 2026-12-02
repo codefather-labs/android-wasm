@@ -26,8 +26,7 @@ try {
 
 	await a.sh("input keyevent KEYCODE_HOME");
 	// The launcher's first frame, from the event bridge (journal#148).
-	await a.waitEvent((e) => e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed com.android.launcher3"),
-		{ what: "launcher Displayed" });
+	await a.waitHome(); // Displayed, or the launcher's icons when a sleep dropped it (journal#301)
 	console.log(`[touch] launcher drawn at ${a.elapsed()} s`);
 	await a.frame(out("b2-home.png"));
 
@@ -58,26 +57,30 @@ try {
 	// the tree too, but at size 0x0, so only a field with a size counts.
 	await a.swipe(a.width / 2, a.height * 0.9, a.width / 2, a.height * 0.3, 500);
 	const isSearch = (n) => /^(Search apps|Поиск приложений)$/.test((n.text || n.desc).trim()) && n.w > 0 && n.h > 0;
-	let list = null;
-	for (let i = 0; i < 20 && !list; i++) {
-		list = a.uiNodes(await a.uiDump()).find(isSearch) ?? null;
-		if (!list) await new Promise((r) => setTimeout(r, 10000));
+	// The list and the Settings icon from the same dump: with the preset's
+	// 60 s timeout the screen may sleep between two slow dumps, and the
+	// launcher closes the app list when it does (journal#281). If the list
+	// is gone, swipe again, as a person would; the swipes are counted.
+	let list = null, icon = null, labels = [], swipes = 1;
+	for (let i = 0; i < 20 && !icon; i++) {
+		const nodes = a.uiNodes(await a.uiDump());
+		labels = nodes.filter((n) => n.text || n.desc).map((n) => `${n.text || n.desc}@${n.x},${n.y}`);
+		const here = nodes.find(isSearch);
+		console.log(`[touch] dump ${i + 1} at ${a.elapsed()} s: ${nodes.length} nodes, ${labels.length} labelled, app list ${here ? "open" : "closed"}`);
+		if (here) {
+			list ??= { ...here, at: a.elapsed(), swipes };
+			icon = nodes.find((n) => /^(Settings|Настройки)$/.test(n.text || n.desc) && n.w > 0 && n.y > a.height * 0.1) ?? null;
+		} else if (list || i >= 2) {
+			await a.swipe(a.width / 2, a.height * 0.9, a.width / 2, a.height * 0.3, 500);
+			swipes++;
+		}
+		if (!icon) await new Promise((r) => setTimeout(r, 10000));
 	}
-	step("swipe opens the app list", !!list, list ? `search field at ${list.x},${list.y}, ${a.elapsed()} s` : "no app list search field on screen");
+	step("swipe opens the app list", !!list, list ? `search field at ${list.x},${list.y}, ${list.at} s, after ${list.swipes} swipe(s)` : "no app list search field on screen");
 	await a.frame(out("b2-apps.png"));
 	if (!list) {
 		console.log("[touch] input log:\n" + await a.sh0("logcat -d | grep -E 'InputDispatcher|InputReader|ViewRootImpl.*(Motion|drop)' | tail -12"));
 		throw new Error("no app list");
-	}
-	// Settings by its label on screen, in whatever language the preset sets
-	// (journal#219): a fixed position breaks when the list's order changes.
-	let icon = null, labels = [];
-	for (let i = 0; i < 12 && !icon; i++) {
-		const nodes = a.uiNodes(await a.uiDump());
-		labels = nodes.filter((n) => n.text || n.desc).map((n) => `${n.text || n.desc}@${n.x},${n.y}`);
-		console.log(`[touch] dump ${i + 1} at ${a.elapsed()} s: ${nodes.length} nodes, ${labels.length} labelled`);
-		icon = nodes.find((n) => /^(Settings|Настройки)$/.test(n.text || n.desc) && n.w > 0 && n.y > a.height * 0.1);
-		if (!icon) await new Promise((r) => setTimeout(r, 10000));
 	}
 	if (!icon) {
 		await a.frame(out("b2-apps-noicon.png"));

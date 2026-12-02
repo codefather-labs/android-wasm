@@ -1,0 +1,439 @@
+// The Android device on an unkernel machine, for node and the browser alike
+// (design journal#275 item 2, spec journal#226 item 3). No node APIs here:
+// the node driver (android-vm.mjs) and the browser page (web/) both build on
+// it, so what the node tests prove is what the page runs.
+//
+//   const con = consoleSink();                         // before createKernel
+//   const vm = await createKernel({ ..., vsock: true, onOutput: con.feed });
+//   const d = makeDevice(vm, con, { width, height });
+//   await d.waitBoot(); await d.tap(720, 950);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The vsock port of the event bridge (kwevents.rc runs kwevpipe 7070). */
+export const EVENT_PORT = 7070;
+
+/**
+ * Linux key codes (include/uapi/linux/input-event-codes.h) for typeText():
+ * letters by their QWERTY rows, digits, and a few named keys.
+ */
+export const KEY = (() => {
+	const k = { ENTER: 28, BACKSPACE: 14, LEFTSHIFT: 42, SPACE: 57, MINUS: 12, DOT: 52, TAB: 15 };
+	"1234567890".split("").forEach((c, i) => (k[c] = 2 + i));
+	"qwertyuiop".split("").forEach((c, i) => (k[c] = 16 + i));
+	"asdfghjkl".split("").forEach((c, i) => (k[c] = 30 + i));
+	"zxcvbnm".split("").forEach((c, i) => (k[c] = 44 + i));
+	return k;
+})();
+
+/**
+ * A rectangle of a frame (RGBA), sampled every other pixel: the number of
+ * distinct colours and the mean luma (0..255).
+ */
+export function region(f, x, y, w, h) {
+	const seen = new Set();
+	const d = f.data;
+	let luma = 0, n = 0;
+	for (let yy = Math.round(y); yy < y + h; yy += 2)
+		for (let xx = Math.round(x); xx < x + w; xx += 2) {
+			const i = (yy * f.width + xx) * 4;
+			seen.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+			luma += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+			n++;
+		}
+	return { colours: seen.size, luma: n ? luma / n : 0 };
+}
+
+/**
+ * One logcat line in `-v epoch` format, from the event, system, main or
+ * crash buffer: "  1764509123.456  1234  1250 I tag: message" (the event
+ * buffer prints its fields as the message). Null for other lines.
+ */
+export function parseEvent(line) {
+	const m = line.match(/^\s*(\d+\.\d+)\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+([^:]+?)\s*:\s?(.*)$/);
+	if (!m) return null;
+	return { t: Number(m[1]), pid: Number(m[2]), level: m[4], tag: m[5], msg: m[6] };
+}
+
+async function readEvents(conn, onEvent) {
+	const dec = new TextDecoder();
+	let buf = "";
+	try {
+		for await (const chunk of conn.readable) {
+			buf += dec.decode(chunk, { stream: true });
+			let i;
+			while ((i = buf.indexOf("\n")) >= 0) {
+				const e = parseEvent(buf.slice(0, i));
+				buf = buf.slice(i + 1);
+				if (e) onEvent(e);
+			}
+		}
+	} catch {}
+}
+
+/** The nodes of a uiautomator dump: text, content-desc, class and the centre of their bounds. */
+export function uiNodes(xml) {
+	return [...xml.matchAll(/<node ([^>]*?)\/?>/g)].map((m) => {
+		const at = (k) => m[1].match(new RegExp(`${k}="([^"]*)"`))?.[1] ?? "";
+		const b = at("bounds").match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/)?.slice(1).map(Number) ?? [0, 0, 0, 0];
+		return { text: at("text"), desc: at("content-desc"), cls: at("class"), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1, w: b[2] - b[0], h: b[3] - b[1] };
+	});
+}
+
+/** Hex sha256 of bytes (WebCrypto: node and browsers). */
+export async function sha256(bytes) {
+	const h = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+	return [...h].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * The guest console as text: pass `feed` as createKernel's onOutput. UTF-8,
+ * streamed, so a character split across two chunks decodes whole (Latin-1
+ * turned a ru-RU preset's "Настройки" into mojibake, journal#232). Keeps the
+ * last 256 KiB; `onText` sees every piece (a console log file, a page view).
+ */
+export function consoleSink({ onText } = {}) {
+	const dec = new TextDecoder("utf-8");
+	// `base` is the absolute position of text[0] in everything ever fed: the
+	// text is trimmed from the front, so positions are kept absolute
+	// (journal#308).
+	const s = {
+		text: "",
+		base: 0,
+		feed(b) {
+			const t = dec.decode(b instanceof Uint8Array ? b : new Uint8Array(b), { stream: true });
+			s.text += t;
+			if (s.text.length > 262144) {
+				const drop = s.text.length - 262144;
+				s.text = s.text.slice(drop);
+				s.base += drop;
+			}
+			onText?.(t);
+		},
+		/** The absolute position just past the last character fed. */
+		end: () => s.base + s.text.length,
+	};
+	return s;
+}
+
+/**
+ * The commands of the kernel command line that boot the Android image
+ * (root on the first disk, the console on hvc0, the preset's density).
+ * devtmpfs.mount=0 for kernels built before CONFIG_DEVTMPFS_MOUNT was turned
+ * off (journal#141).
+ */
+export function androidCmdline(dpi) {
+	return "console=hvc0 root=/dev/wda rw init=/init devtmpfs.mount=0 -- " +
+		"androidboot.redroid_gpu_mode=guest androidboot.selinux=permissive androidboot.console=hvc0 " +
+		`androidboot.redroid_dpi=${Number(dpi)}`;
+}
+
+/**
+ * The device on `vm` (a kernel handle from createKernel with display, evdev
+ * and vsock). `con` is the consoleSink fed by the kernel's output.
+ * `onEvent(e)` sees every event of the bridge (the node driver forwards
+ * milestones to the harness). `log(s)` reports progress.
+ */
+export function makeDevice(vm, con, { width, height, events = true, onEvent, log = () => {} } = {}) {
+	const start = Date.now();
+	let seq = 0;
+	const evs = [];
+	const evWaiters = new Set();
+	if (events && vm.vsock) {
+		vm.vsock.listen(EVENT_PORT, (conn) => void readEvents(conn, (e) => {
+			e.h = Date.now() / 1000; // host receive time; e.t is the guest's (epoch s)
+			evs.push(e);
+			for (const w of [...evWaiters]) if (w.pred(e)) { evWaiters.delete(w); w.resolve(e); }
+			onEvent?.(e);
+		}));
+	}
+	const d = {
+		vm, width, height,
+		elapsed: () => Math.round((Date.now() - start) / 1000),
+		/**
+		 * Run a shell command on the console and return its output, waiting
+		 * for an end marker (not a fixed time). Root with sh0().
+		 */
+		async sh(cmd, timeoutS = 600) {
+			const m = `__END_${++seq}_${Date.now() % 100000}__`;
+			// Absolute positions: the console text is trimmed from the front
+			// (consoleSink), and relative ones went stale once it filled up, so
+			// every command came back empty (journal#308).
+			const from = con.end();
+			await vm.write(`${cmd}; echo ${m.slice(0, 6)}""${m.slice(6)}\n`);
+			const t0 = Date.now();
+			for (;;) {
+				const i = con.text.indexOf(m, Math.max(0, from - con.base - 64));
+				if (i >= 0) {
+					// Output longer than the kept text loses its start, and with it
+					// the echoed command line: then there is no line to drop.
+					const kept = from >= con.base;
+					const out = con.text.slice(kept ? from - con.base : 0, i);
+					// Drop the echoed command line (the console echoes input).
+					return (kept ? out.replace(/^[^\n]*\n/, "") : out).replace(/\r/g, "");
+				}
+				if ((Date.now() - t0) / 1000 > timeoutS) throw new Error(`sh timeout: ${cmd}`);
+				await sleep(500);
+			}
+		},
+		/**
+		 * Wrap a command to run like a service Android started after boot:
+		 * in init's (the default) mount namespace, which has every APEX, with
+		 * init's classpath exports. The console shell runs in the early
+		 * bootstrap namespace without the ART APEX or BOOTCLASSPATH, so Java
+		 * tools run through app_process (monkey, uiautomator, am instrument)
+		 * fail there (journal#199). Pass the result to sh0().
+		 */
+		androidCmd(cmd) {
+			const env = "for l in $(sed -n 's/^export \\([A-Z0-9_]*\\) \\(.*\\)$/\\1=\\2/p' /data/system/environ/classpath); do export \"$l\"; done";
+			return `nsenter -t 1 -m -- sh -c '${(env + "; " + cmd).replace(/'/g, "'\\''")}'`;
+		},
+		/** sh() as root. */
+		sh0(cmd, timeoutS) {
+			return d.sh(`su 0 sh -c '${cmd.replace(/'/g, "'\\''")}'`, timeoutS);
+		},
+		/** Poll `cmd` (as root) every `everyS` until `ok(output)`; returns the output. */
+		async until(cmd, ok, { timeoutS = 1800, everyS = 15, what = cmd } = {}) {
+			const t0 = Date.now();
+			for (;;) {
+				const o = await d.sh0(cmd, 300);
+				if (ok(o)) return o;
+				if ((Date.now() - t0) / 1000 > timeoutS) throw new Error(`timeout waiting for ${what}`);
+				await sleep(everyS * 1000);
+			}
+		},
+		async waitBoot(timeoutS = 3600) {
+			// The console shell answers only once Android started it.
+			for (;;) {
+				if (/console:\/ \$/.test(con.text)) break;
+				if (d.elapsed() > timeoutS) throw new Error("no console shell");
+				await sleep(5000);
+			}
+			await d.sh("su 0 dmesg -n 1", 120);
+			await d.until("getprop sys.boot_completed", (o) => /^1\s*$/m.test(o), { timeoutS, what: "boot_completed" });
+			log(`[android] boot_completed at ${d.elapsed()} s`);
+		},
+		/** The current frame { width, height, data: RGBA }, or null. */
+		async rawFrame() {
+			const f = await vm.readFrame();
+			return f ? { width: f.width, height: f.height, data: new Uint8ClampedArray(f.data) } : null;
+		},
+		region,
+		/**
+		 * Wait until `test(frame)` is truthy; returns region() of the whole
+		 * frame with the test's result as `ok`.
+		 */
+		async waitFrame(test, { timeoutS = 900, everyS = 5, what = "frame" } = {}) {
+			const t0 = Date.now();
+			let woke = 0;
+			for (;;) {
+				// Keep the screen on while waiting for it to show something:
+				// a preset's phone timeout (60 s) is shorter than the launcher's
+				// first drawing in software (journal#258).
+				if (Date.now() - woke > 30000) { await d.wake(); woke = Date.now(); }
+				const f = await vm.readFrame();
+				if (f) {
+					const ok = test(f);
+					if (ok) return { ...region(f, 0, 0, f.width, f.height), ok };
+				}
+				if ((Date.now() - t0) / 1000 > timeoutS) throw new Error(`timeout waiting for ${what}`);
+				await sleep(everyS * 1000);
+			}
+		},
+		/**
+		 * Wait until the frame's rectangle (pixels) shows at least `colours`
+		 * distinct colours, i.e. something was drawn there (an icon instead of
+		 * a plain background).
+		 */
+		async waitDrawn(x, y, w, h, { colours = 8, ...opts } = {}) {
+			return (await d.waitFrame((f) => region(f, x, y, w, h).colours >= colours, { what: "drawing", ...opts })).colours;
+		},
+		/**
+		 * The screen's view tree as uiautomator XML, through androidCmd()
+		 * (a Java tool, journal#199). A dump can come back with no root node
+		 * (journal#211): retried for up to `tries` × `everyS` seconds.
+		 */
+		async uiDump({ tries = 20, everyS = 10 } = {}) {
+			let err = "";
+			for (let i = 0; i < tries; i++) {
+				// A sleeping screen has no focused window, and uiautomator then
+				// gets "null root node" (journal#258).
+				await d.wake();
+				const o = await d.sh0(d.androidCmd("uiautomator dump /data/local/tmp/ui.xml 2>&1; echo XML; cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml"), 600);
+				const at = o.indexOf("XML");
+				err = o.slice(0, at).trim();
+				const xml = o.slice(at + 3);
+				if (/<node /.test(xml)) return xml;
+				await sleep(everyS * 1000);
+			}
+			throw new Error(`uiautomator gave no view tree: ${err.slice(0, 200)}`);
+		},
+		uiNodes,
+		/**
+		 * Wake the screen, as a person picks up the phone: a preset carries
+		 * the phone's screen timeout (60 s), and input or a view dump on a
+		 * sleeping screen goes nowhere (journal#258). KEYCODE_WAKEUP does
+		 * nothing to an awake screen and counts as user activity. No check
+		 * first: `dumpsys power` takes 13–16 s of guest time in a browser tab
+		 * and piles up behind every call (journal#292); isAwake() is for tests.
+		 */
+		async wake() {
+			await d.sh0("input keyevent KEYCODE_WAKEUP", 300);
+			// A screen that was off needs a moment to give its window focus back.
+			await sleep(1000);
+		},
+		/** Whether the screen is on (PowerManager's wakefulness Awake). */
+		async isAwake() {
+			const st = await d.sh0("dumpsys power | grep -m1 -oE 'mWakefulness=[A-Za-z]+'", 300);
+			return /mWakefulness=Awake/.test(st);
+		},
+		/** Press and release one key on the evdev keyboard, by Linux key code. */
+		async key(code, { shift = false, holdMs = 60, wake = true } = {}) {
+			if (wake) await d.wake();
+			if (shift && !vm.evdev.key(KEY.LEFTSHIFT, true)) throw new Error("keyboard not open");
+			if (!vm.evdev.key(code, true)) throw new Error("keyboard not open");
+			await sleep(holdMs);
+			vm.evdev.key(code, false);
+			if (shift) vm.evdev.key(KEY.LEFTSHIFT, false);
+			await sleep(holdMs);
+		},
+		/** Type ASCII letters, digits, space, '-' and '.' on the evdev keyboard. */
+		async typeText(text, opts) {
+			await d.wake();
+			for (const ch of text) {
+				const lo = ch.toLowerCase();
+				const code = KEY[lo] ?? KEY[{ " ": "SPACE", "-": "MINUS", ".": "DOT", "\n": "ENTER" }[ch]];
+				if (code === undefined) throw new Error(`typeText: no key for ${JSON.stringify(ch)}`);
+				await d.key(code, { ...opts, shift: ch !== lo, wake: false });
+			}
+		},
+		/** Touch at display pixels; `down` false lifts slot `slot`. */
+		touch(slot, x, y, down = true) {
+			return vm.evdev.touch(slot, (x + 0.5) / width, (y + 0.5) / height, down);
+		},
+		async tap(x, y, { holdMs = 80 } = {}) {
+			await d.wake();
+			if (!d.touch(0, x, y)) throw new Error("touchscreen not open");
+			await sleep(holdMs);
+			d.touch(0, 0, 0, false);
+		},
+		async swipe(x1, y1, x2, y2, ms = 400, steps = 8) {
+			await d.wake();
+			if (!d.touch(0, x1, y1)) throw new Error("touchscreen not open");
+			for (let i = 1; i <= steps; i++) {
+				await sleep(ms / steps);
+				d.touch(0, x1 + ((x2 - x1) * i) / steps, y1 + ((y2 - y1) * i) / steps);
+			}
+			d.touch(0, 0, 0, false);
+		},
+		/** The resumed activity, "pkg/.Activity" or "". */
+		async top() {
+			const o = await d.sh0("dumpsys activity activities | grep -m1 topResumedActivity", 300);
+			return o.match(/ActivityRecord\{\S+ \S+ (\S+?\/\S+?)[ }]/)?.[1] ?? "";
+		},
+		/**
+		 * The machine as a KernelSnapshot (stops it with `stop`). Thaws apps
+		 * Android froze first: unkernel cannot park a frozen task
+		 * (journal#161). Retries when a task does not park in time on a slow
+		 * host (journal#156).
+		 */
+		async snapshot({ stop = false, tries = 6 } = {}) {
+			const thawed = await d.sh0("for e in /sys/fs/cgroup/*/uid_*/pid_*/cgroup.events; do " +
+				"grep -q '^frozen 1' $e || continue; p=${e%/cgroup.events}; p=${p##*/pid_}; " +
+				"am unfreeze --sticky $p >/dev/null 2>&1 && echo $p; done", 600);
+			const pids = thawed.split(/\s+/).filter((x) => /^\d+$/.test(x));
+			if (pids.length) {
+				log(`[android] thawed ${pids.length} frozen app(s) for the snapshot: ${pids.join(" ")}`);
+				await sleep(5000);
+			}
+			for (let i = 1; ; i++) {
+				try {
+					return await vm.snapshot({ stop });
+				} catch (e) {
+					if (i >= tries || !/did not park|errno 16/.test(String(e))) throw e;
+					log(`[android] snapshot attempt ${i}: ${String(e).split("\n")[0]}; retrying`);
+					await sleep(15000);
+				}
+			}
+		},
+		/** Android events from the bridge so far: { t, h, pid, level, tag, msg }. */
+		events: () => evs,
+		/**
+		 * Copy bytes into the guest at guestPath, over vsock (journal#130):
+		 * the host listens on `port`, the guest's /vendor/bin/kwvsget connects
+		 * and writes what it reads. Checks the guest copy's sha256; returns
+		 * { bytes, seconds }.
+		 */
+		async pushBytes(data, guestPath, { port = 7071, timeoutS = 1800, name = guestPath } = {}) {
+			const sum = await sha256(data);
+			const t0 = Date.now();
+			const l = vm.vsock.listen(port, (conn) => void (async () => {
+				const w = conn.writable.getWriter();
+				for (let off = 0; off < data.length; off += 65536) await w.write(data.subarray(off, off + 65536));
+				await w.close();
+			})());
+			try {
+				const q = guestPath.replace(/'/g, "'\\''");
+				const out = await d.sh0(`/vendor/bin/kwvsget ${port} > '${q}'; echo rc=$?; sha256sum '${q}'`, timeoutS);
+				if (!/rc=0/.test(out)) throw new Error(`kwvsget failed: ${out.trim()}`);
+				const got = out.match(/\b([0-9a-f]{64})\b/)?.[1];
+				if (got !== sum) throw new Error(`push ${name}: sha256 ${got} in the guest, ${sum} on the host`);
+			} finally {
+				l.close();
+			}
+			return { bytes: data.length, seconds: (Date.now() - t0) / 1000 };
+		},
+		/** A mark in the event list: pass it as `after` to wait for new events only. */
+		mark: () => evs.length,
+		/**
+		 * The first event (already seen or coming) for which pred(e) holds,
+		 * among those from index `after` on (mark()). Waits up to timeoutS
+		 * seconds of host time.
+		 */
+		waitEvent(pred, { timeoutS = 1800, what = "event", after = 0 } = {}) {
+			const seen = evs.slice(after).find(pred);
+			if (seen) return Promise.resolve(seen);
+			// After boot, keep the screen awake while waiting: with a phone's
+			// 60 s timeout the screen can sleep before a slow launcher is
+			// shown, and a sleeping screen pauses it (journal#263). Not before
+			// boot_completed: there is no power service to ask yet.
+			const booted = () => evs.some((e) => e.tag === "kwevents" && /boot_completed/.test(e.msg));
+			if (booted()) d.wake().catch(() => {});
+			const keep = setInterval(() => { if (booted()) d.wake().catch(() => {}); }, 20000);
+			return new Promise((resolve, reject) => {
+				const w = { pred, resolve: (e) => { clearInterval(keep); resolve(e); } };
+				evWaiters.add(w);
+				setTimeout(() => {
+					clearInterval(keep);
+					if (evWaiters.delete(w)) reject(new Error(`timeout waiting for ${what}`));
+				}, timeoutS * 1000);
+			});
+		},
+		/**
+		 * Wait for the home screen after boot: the launcher's Displayed event,
+		 * or, when a sleeping screen paused that launch and Android dropped
+		 * its Displayed (journal#283), the launcher's labelled icons in the
+		 * view tree. "Launcher on top" is not enough: it is on top long
+		 * before it has drawn (journal#285). Wakes the screen from the start
+		 * and every 20 s, since drawing the launcher in software outlasts the
+		 * phone's 60 s timeout (journal#280). Returns how it knew.
+		 */
+		async waitHome({ timeoutS = 1800, after = 0 } = {}) {
+			const t0 = Date.now();
+			const displayed = (e) => e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed com.android.launcher3");
+			for (;;) {
+				const ev = evs.slice(after).find(displayed);
+				if (ev) return { by: "displayed", event: ev };
+				await d.wake().catch(() => {});
+				const xml = await d.uiDump({ tries: 1 }).catch(() => "");
+				const icons = [...xml.matchAll(/<node [^>]*text="([^"]+)"[^>]*package="com\.android\.launcher3"/g)].map((m) => m[1]);
+				if (icons.length >= 3) return { by: "icons", icons };
+				if ((Date.now() - t0) / 1000 > timeoutS) throw new Error("timeout waiting for the home screen");
+				await sleep(20000);
+			}
+		},
+		console: () => con.text,
+		stop: () => vm.stop(),
+	};
+	return d;
+}

@@ -171,3 +171,6 @@ rm -f "$out"
 sudo mke2fs -q -t ext4 -L kwandroid -d "$root" -E root_owner=0:0 "$out" 4G
 sudo chown "$(id -u):$(id -g)" "$out"
 echo "image: $out ($(sudo grep -E '^ro\.build\.version\.(release|sdk)=' "$root/system/build.prop" | tr '\n' ' '))"
+# The unpacked root is rebuilt from the image on every build: drop it, so
+# 1.5 GB of it does not stay on the disk between builds (journal#304).
+sudo rm -rf "$root"

@@ -12,3 +12,12 @@
 # and at 5 (25 s) the launcher's first app-list draw at 1440x3120 raised
 # "Quickstep isn't responding" (journal#142).
 vendor/build.prop	ro.hw_timeout_multiplier=20
+#
+# ART's finalizer and reference-queue daemons are watched by their own
+# timeout, -XX:FinalizerTimeoutMs, which AndroidRuntime takes from
+# dalvik.vm.finalizer-timeout-ms (libandroid_runtime.so); hw_timeout_multiplier
+# does not reach it. Tearing down a software rendering context at 1440x3120
+# outran it whenever the screen slept, and the watchdog killed the launcher
+# (journal#298, #299). 200 s: about ART's default (10 s, not checked here) times
+# the multiplier above.
+vendor/build.prop	dalvik.vm.finalizer-timeout-ms=200000

@@ -80,12 +80,11 @@ const CSS = `
 .aw-bios .aw-hit:hover, .aw-bios .aw-hit:focus-visible { background: #c0c0c0; color: #0000a8; outline: none; }
 .aw-bios-bar { display: flex; justify-content: space-between; gap: 8px; background: #c0c0c0; color: #0000a8; padding: 0 1ch; white-space: nowrap; }
 .aw-bios-bar button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.aw-view { position: absolute; left: 14px; bottom: 6px; font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 4px; border: 1px solid #3a4048; background: none; color: #8b949e; cursor: pointer; font-family: ui-monospace, monospace; z-index: 1; }
-.aw-view:hover, .aw-view:focus-visible { color: var(--aw-accent); border-color: var(--aw-accent); outline: none; }
-.aw-view[hidden] { display: none; }
-.aw-remode { position: absolute; right: 14px; bottom: 6px; font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 4px; border: 1px solid #3a4048; background: none; color: #8b949e; cursor: pointer; font-family: ui-monospace, monospace; z-index: 1; }
-.aw-remode:hover, .aw-remode:focus-visible { color: var(--aw-accent); border-color: var(--aw-accent); outline: none; }
-.aw-remode[hidden] { display: none; }
+/* Under the phone, never on the bezel: the attribution has the bezel to itself (journal#397). */
+.aw-tools { display: flex; justify-content: center; gap: 8px; min-height: 20px; }
+.aw-view, .aw-remode { font-size: 11px; line-height: 18px; padding: 0 8px; border-radius: 4px; border: 1px solid #3a4048; background: none; color: #8b949e; cursor: pointer; font-family: ui-monospace, monospace; }
+.aw-view:hover, .aw-view:focus-visible, .aw-remode:hover, .aw-remode:focus-visible { color: var(--aw-accent); border-color: var(--aw-accent); outline: none; }
+.aw-view[hidden], .aw-remode[hidden] { display: none; }
 .aw-modes { display: inline-flex; border: 1px solid #3a4048; border-radius: 999px; padding: 2px; gap: 2px; }
 .aw-modes[hidden] { display: none; }
 .aw-modes button { font: inherit; font-size: 12px; color: #8b949e; background: none; border: 0; border-radius: 999px; padding: 3px 12px; cursor: pointer; }
@@ -124,8 +123,6 @@ export function mountAndroid(el, opts = {}) {
 	el.innerHTML = `
 	<div class="aw-phone" style="--aw-aspect: ${o.width} / ${o.height}">
 		<button class="aw-power" type="button" title="Power button" aria-label="Power button" hidden></button>
-		<button class="aw-view" type="button" title="Switch to the BIOS text view (no screen drawing)" hidden>BIOS</button>
-		<button class="aw-remode" type="button" hidden></button>
 		<div class="aw-credit" data-attribution hidden>${LICENSE.attribution.text.replace("codefather.dev", "")}<a href="${LICENSE.attribution.url}" target="_blank" rel="noopener">codefather.dev</a></div>
 		<div class="aw-screen">
 			<canvas width="${o.width}" height="${o.height}" aria-label="Android screen"></canvas>
@@ -152,6 +149,7 @@ export function mountAndroid(el, opts = {}) {
 			</div>
 		</div>
 	</div>
+	<div class="aw-tools"><button class="aw-view" type="button" title="Switch to the BIOS text view (no screen drawing)" hidden>BIOS</button><button class="aw-remode" type="button" hidden></button></div>
 	<div class="aw-status" role="status"></div>
 `;
 	const canvas = el.querySelector("canvas");
@@ -465,10 +463,19 @@ function wireBios(el, { width, height, d, page, router }) {
 	const btn = el.querySelector(".aw-view"), canvas = el.querySelector("canvas");
 	let busy = null, again = false;
 	const render = (xml) => {
+		// The font's own advance and line height, measured at 100 px
+		// (journal#397: a guessed 0.6 em let the grid overflow).
 		const r = box.getBoundingClientRect();
-		const cols = 36, fs = r.width / ((cols + 2) * 0.6);
+		const probe = document.createElement("span");
+		probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font-size:100px;line-height:inherit";
+		probe.textContent = "═".repeat(20);
+		box.append(probe);
+		const adv = probe.getBoundingClientRect().width / 20 / 100, lh = probe.getBoundingClientRect().height / 100;
+		probe.remove();
+		const cols = 36, fs = Math.floor((r.width / ((cols + 2) * adv)) * 100) / 100;
 		pre.style.fontSize = box.style.fontSize = `${fs}px`;
-		const rows = Math.max(8, Math.floor(r.height / (fs * 1.2)) - 3);
+		// The bar is one line; the grid has a border line above and below.
+		const rows = Math.max(8, Math.floor(r.height / (fs * lh)) - 3);
 		const g = biosLayout(xml, { width, height, cols, rows, title: "ANDROID · BIOS VIEW" });
 		pre.textContent = "";
 		const byRow = new Map();

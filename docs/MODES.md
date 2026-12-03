@@ -3,8 +3,7 @@
 
 # Display modes: HD, 8-bit, and the BIOS view
 
-> Status: in progress (spec journal#391; work items journal#385–#388). This page describes
-> the behaviour being built; it becomes the reference once E1–E4 are verified.
+> Spec journal#391; verified journal#392, live on android-wasm.dev (journal#398).
 
 The emulator draws everything on the CPU (no GPU, by design). How much it draws
 is the main cost, so the embed offers two display modes and an optional text view.

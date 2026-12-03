@@ -46,7 +46,8 @@ const luma = () => ev(`(() => { const c = document.querySelector(".aw-screen can
 	for (let y = h * 0.1; y < h * 0.9; y += h / 40) { const d = x.getImageData(0, Math.floor(y), w, 1).data; for (let i = 0; i < d.length; i += 4 * 7) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; } } return Math.round(s / n); })()`);
 const call = (name, params = {}) => J(`await androidEmu.call(${JSON.stringify(name)}, ${JSON.stringify(params)})`).catch(async () => JSON.parse(await ev(`androidEmu.call(${JSON.stringify(name)}, ${JSON.stringify(params)}).then((r) => JSON.stringify(r))`)));
 try {
-	await page.send("Emulation.setDeviceMetricsOverride", { width: 720, height: 1600, deviceScaleFactor: 1, mobile: false });
+	const [vw, vh] = (process.env.VIEWPORT ?? "720x1600").split("x").map(Number);
+	await page.send("Emulation.setDeviceMetricsOverride", { width: vw, height: vh, deviceScaleFactor: 1, mobile: false });
 	await page.goto(`${base}/?image=/image/${disk}&snapshot=/image/${meta}&mode=${mode}`);
 	for (let i = 0; i < 100 && !(await ev("!!document.querySelector('[data-start]')")); i++) await sleep(200);
 	const tStart = Date.now();
@@ -87,6 +88,14 @@ try {
 	const fb1 = await frames();
 	step(`${mode}: no frames are drawn in the BIOS view`, fb1 === fb0, `${fb1 - fb0} frames in 10 s`);
 	const attr = await J(`(() => { const a = document.querySelector("[data-attribution]"), r = a.getBoundingClientRect(); return { hidden: a.hidden, text: a.textContent.trim(), w: r.width, h: r.height, vis: getComputedStyle(a).visibility }; })()`);
+	// Layout (journal#397): nothing covers the attribution, and the grid fits its panel.
+	const lay = await J(`(() => { const R = (s) => document.querySelector(s).getBoundingClientRect(); const a = R("[data-attribution]"), cut = (b) => !(b.right <= a.left || b.left >= a.right || b.bottom <= a.top || b.top >= a.bottom);
+		const t = document.createRange(); t.selectNodeContents(document.querySelector("[data-attribution]")); const tr = t.getBoundingClientRect();
+		const v = [...document.querySelectorAll(".aw-view, .aw-remode")].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect());
+		const cover = v.some((b) => !(b.right <= tr.left || b.left >= tr.right || b.bottom <= tr.top || b.top >= tr.bottom));
+		const box = R(".aw-bios"), pre = document.querySelector(".aw-bios pre"), bar = R(".aw-bios-bar");
+		return { textCovered: cover, textInBox: tr.left >= a.left - 0.5 && tr.right <= a.right + 0.5, gridW: pre.scrollWidth, preW: pre.clientWidth, gridH: pre.scrollHeight, preH: pre.clientHeight, barInside: bar.bottom <= box.bottom + 0.5 && bar.right <= box.right + 0.5 }; })()`);
+	step(`${mode}: no button covers the attribution and the BIOS grid fits its panel`, !lay.textCovered && lay.textInBox && lay.gridW <= lay.preW && lay.gridH <= lay.preH && lay.barInside, JSON.stringify(lay));
 	step(`${mode}: the attribution stays visible in the BIOS view`, !attr.hidden && attr.w > 0 && attr.h > 0 && attr.vis === "visible" && /codefather\.dev/.test(attr.text), JSON.stringify(attr));
 	// A tap through the BIOS view: the Gallery button opens the Gallery.
 	const top0 = (await call("status")).top ?? "";

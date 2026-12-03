@@ -24,7 +24,7 @@ const page = await lib.openPage("android-live", { shots: outDir });
 const ev = (expr) => page.evaluate(expr);
 try {
 	await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-	await page.goto(base + "/");
+	await page.goto(base + "/" + (process.env.LIVE_QUERY ? `?${process.env.LIVE_QUERY}` : ""));
 	for (let i = 0; i < 100 && !(await ev("!!document.querySelector('[data-start]')")); i++) await sleep(200);
 	await ev("document.querySelector('[data-start]').click()");
 	const shots = new Set();

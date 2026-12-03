@@ -1,0 +1,180 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev> -->
+<!-- Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Android WASM — real Android in a browser tab</title>
+<meta name="description" content="AOSP Android 16 running entirely in your browser tab on WebAssembly. CPU only, no server, with an AI-agent control API. Open source by codefather.dev.">
+<meta name="theme-color" content="#07090b">
+<meta property="og:title" content="Android WASM — real Android in a browser tab">
+<meta property="og:description" content="AOSP Android 16 on WebAssembly, in your tab. Drive it from an AI agent. Embed it on your own site.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307090b'/%3E%3Cpath d='M9 21a7 7 0 0 1 14 0z' fill='%233ddc84'/%3E%3Ccircle cx='13' cy='17.5' r='1' fill='%2307090b'/%3E%3Ccircle cx='19' cy='17.5' r='1' fill='%2307090b'/%3E%3C/svg%3E">
+<style>
+:root {
+	--bg: #07090b; --panel: rgba(255,255,255,.035); --line: rgba(255,255,255,.08); --text: #e6edf3; --muted: #8b949e; --dim: #6e7681;
+	--accent: #3ddc84; --accent-2: #7ee0ff;
+	color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+	background: var(--bg); color: var(--text);
+	font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+body::before { /* soft glow + faint grid */
+	content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+	background:
+		radial-gradient(60% 50% at 78% 30%, rgba(61,220,132,.13), transparent 70%),
+		radial-gradient(40% 40% at 10% 90%, rgba(126,224,255,.07), transparent 70%),
+		linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 48px 48px,
+		linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 48px 48px;
+	mask-image: radial-gradient(90% 90% at 60% 40%, #000 40%, transparent 100%);
+	opacity: .9;
+}
+a { color: inherit; }
+.page { min-height: 100%; height: 100dvh; display: grid; grid-template-rows: 1fr auto; }
+.hero {
+	display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: clamp(24px, 4vw, 72px);
+	align-items: center; padding: clamp(20px, 4vh, 48px) clamp(20px, 6vw, 96px) 8px; min-height: 0;
+}
+.intro { max-width: 620px; display: flex; flex-direction: column; gap: clamp(14px, 2.4vh, 24px); min-height: 0; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px;
+	background: var(--panel); color: var(--muted); font-size: 12.5px; letter-spacing: .02em; }
+.eyebrow b { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+h1 { margin: 0; font-size: clamp(34px, 4.6vw, 64px); line-height: 1.03; letter-spacing: -.035em; font-weight: 750; }
+h1 em { font-style: normal; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lead { margin: 0; color: var(--muted); font-size: clamp(15px, 1.25vw, 18px); max-width: 52ch; }
+.lead strong { color: var(--text); font-weight: 600; }
+.points { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; max-width: 58ch; }
+.points li { position: relative; padding: 10px 14px 10px 36px; border: 1px solid rgba(61,220,132,.28); border-radius: 12px; background: rgba(61,220,132,.06); color: var(--muted); font-size: 14px; }
+.points li::before { content: "✦"; position: absolute; left: 13px; top: 9px; color: var(--accent); }
+.points b { color: var(--text); }
+.points code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent-2); }
+.cta { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 14.5px; text-decoration: none; cursor: pointer;
+	border: 1px solid var(--line); background: var(--panel); color: var(--text); transition: border-color .15s, transform .15s; font-family: inherit; }
+.btn:hover { border-color: rgba(255,255,255,.22); transform: translateY(-1px); }
+.btn.primary { background: var(--accent); color: #04110a; border-color: transparent; box-shadow: 0 10px 30px -12px rgba(61,220,132,.7); }
+.btn:focus-visible, .nav button:focus-visible, .dots button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* slider */
+.slider { position: relative; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); backdrop-filter: blur(6px); overflow: hidden; }
+.track { display: flex; transition: transform .45s cubic-bezier(.2,.7,.2,1); touch-action: pan-y; }
+.slide { flex: 0 0 100%; padding: 18px 20px 14px; min-height: 172px; }
+.slide h2 { margin: 0 0 6px; font-size: 15px; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
+.slide h2 span { font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); border: 1px solid rgba(61,220,132,.35); border-radius: 6px; padding: 3px 6px; }
+.slide p { margin: 0; color: var(--muted); font-size: 14px; }
+.slide ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+.slide code, .slide pre { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.slide pre { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.45); border: 1px solid var(--line); color: #c9d1d9; overflow: auto; }
+.slide pre .k { color: var(--accent-2); } .slide pre .s { color: #a5d6ff; } .slide pre .c { color: var(--dim); }
+.slide a { color: var(--text); text-underline-offset: 2px; }
+.slider-foot { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 10px 20px; border-top: 1px solid var(--line); }
+.dots { display: flex; gap: 6px; }
+.dots button { width: 22px; height: 6px; padding: 0; border: 0; border-radius: 99px; background: rgba(255,255,255,.16); cursor: pointer; transition: background .2s, width .2s; }
+.dots button[aria-current="true"] { background: var(--accent); width: 34px; }
+.nav { display: flex; gap: 6px; }
+.nav button { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; font-size: 15px; }
+.nav button:hover { border-color: rgba(255,255,255,.25); }
+#play { font-size: 11px; letter-spacing: -1px; }
+
+.device { height: 100%; min-height: 0; max-height: calc(100dvh - 90px); display: flex; justify-content: center; }
+#device { height: 100%; width: 100%; }
+.mobile-note { display: none; }
+
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; padding: 12px clamp(20px, 6vw, 96px) 16px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--line); }
+footer a { color: var(--muted); text-decoration: none; }
+footer a:hover { color: var(--text); }
+footer .dev a { color: var(--text); font-weight: 600; }
+footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
+
+@media (max-width: 900px) {
+	.page { height: auto; }
+	.hero { grid-template-columns: minmax(0, 1fr); padding-top: 28px; }
+	.intro { max-width: none; }
+	.device { height: 78vh; max-height: none; }
+	.mobile-note { display: block; color: var(--muted); font-size: 13px; text-align: center; margin: -4px 0 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .track, .btn, .dots button { transition: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+	<main class="hero">
+		<section class="intro" aria-labelledby="title">
+			<span class="eyebrow"><b aria-hidden="true"></b>Open source · AI-native · WebAssembly · CPU only</span>
+			<h1 id="title">Real Android.<br><em>In a browser tab.</em></h1>
+			<p class="lead">AOSP <strong>Android 16</strong> boots right here, on a Linux kernel compiled to <strong>WebAssembly</strong>. No server runs it, no GPU, no install — and an <strong>AI agent</strong> can drive it through an open API.</p>
+			<ul class="points">
+				<li><b>AI-native.</b> The device speaks an API: an agent discovers every control with <code>describe()</code>, then taps, types, installs apps and takes screenshots with <code>call()</code>, and adds its own with <code>register()</code>.</li>
+			</ul>
+			<div class="cta">
+				<button class="btn primary" type="button" id="go">▶ Start the demo</button>
+				<a class="btn" href="https://github.com/codefather-labs/android-wasm" rel="noopener">GitHub</a>
+			</div>
+
+			<div class="slider" role="region" aria-roledescription="carousel" aria-label="About Android WASM">
+				<div class="track" id="track">
+					<article class="slide" role="group" aria-roledescription="slide" aria-label="1 of 5">
+						<h2><span>01</span>What it is</h2>
+						<p>A full Android system — init, binder, ART, SurfaceFlinger, the launcher — running in your tab on <a href="https://github.com/pithings/unkernel" rel="noopener">unkernel</a>'s Linux, rebuilt for Android. Graphics are software-rendered; everything stays on your machine.</p>
+					</article>
+					<article class="slide" role="group" aria-roledescription="slide" aria-label="2 of 5">
+						<h2><span>02</span>How to use it</h2>
+						<ul>
+							<li>Press <b>Start</b>: about 1.3 GB streams in as Android reads it; it is usually ready in 10–15 minutes.</li>
+							<li>Slow is normal: a whole phone runs on your CPU. Then click and drag on the screen like a finger.</li>
+							<li>Desktop Chrome or Edge, with 4 GB of free memory.</li>
+						</ul>
+					</article>
+					<article class="slide" role="group" aria-roledescription="slide" aria-label="3 of 5">
+						<h2><span>03</span>The agent API</h2>
+						<p>Every control is a self-describing method on <code>window.androidEmu</code>:</p>
+<pre><span class="k">await</span> androidEmu.describe()            <span class="c">// methods + JSON Schemas</span>
+<span class="k">await</span> androidEmu.call(<span class="s">"tap"</span>, { x: 720, y: 1500 })
+<span class="k">await</span> androidEmu.call(<span class="s">"apps.install"</span>, { apk })
+<span class="k">await</span> androidEmu.call(<span class="s">"screenshot"</span>)   <span class="c">// base64 PNG</span></pre>
+					</article>
+					<article class="slide" role="group" aria-roledescription="slide" aria-label="4 of 5">
+						<h2><span>04</span>Show your app on your site</h2>
+						<p>Build an image with your APK preinstalled, host it as static files, and drop the emulator into your page. Visitors try your Android app without installing anything. <a href="https://github.com/codefather-labs/android-wasm/blob/main/docs/DEPLOY.md" rel="noopener">Deployment guide →</a></p>
+					</article>
+					<article class="slide" role="group" aria-roledescription="slide" aria-label="5 of 5">
+						<h2><span>05</span>Licence</h2>
+						<p>Free under the <b>AGPL-3.0</b>, as long as the link <i>“Android on WebAssembly by codefather.dev”</i> stays visible next to the emulator. A commercial licence without the link is available. <a href="https://github.com/codefather-labs/android-wasm/blob/main/LICENSE-ATTRIBUTION.md" rel="noopener">Read the terms →</a></p>
+					</article>
+				</div>
+				<div class="slider-foot">
+					<div class="dots" id="dots" role="tablist" aria-label="Choose a slide"></div>
+					<div class="nav">
+						<button type="button" id="play" aria-label="Pause the slides">❚❚</button>
+						<button type="button" id="prev" aria-label="Previous slide">←</button>
+						<button type="button" id="next" aria-label="Next slide">→</button>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section class="device" aria-label="The emulator">
+			<div id="device"></div>
+		</section>
+		<p class="mobile-note">The emulator needs a desktop browser; on a phone, read on and come back from a computer.</p>
+	</main>
+
+	<footer>
+		<span class="dev">Developed by <a href="https://codefather.dev" rel="noopener">codefather.dev</a></span>
+		<nav aria-label="Links">
+			<a href="https://github.com/codefather-labs/android-wasm" rel="noopener">Source</a>
+			<a href="https://github.com/codefather-labs/android-wasm/blob/main/AGENTS.md" rel="noopener">For AI agents</a>
+			<a href="https://github.com/pithings/unkernel" rel="noopener">Kernel: unkernel by Pooya Parsa</a>
+			<a href="https://source.android.com" rel="noopener">Android: AOSP</a>
+		</nav>
+	</footer>
+</div>
+<script type="module" src="./src/site.mjs"></script>
+</body>
+</html>

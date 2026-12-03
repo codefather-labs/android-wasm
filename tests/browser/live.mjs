@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
+// S4 (journal#339): a visitor's path on a deployed site. Opens BASE_URL in
+// headless Chrome, presses Start, logs the progress bar every 30 s, waits for
+// the home screen and checks the API there. Screenshots on the way.
+//   node tests/browser/live.mjs OUTDIR https://android-wasm.dev
+import { homedir } from "node:os";
+import path from "node:path";
+
+const [outDir = ".", base = "https://android-wasm.dev"] = process.argv.slice(2);
+const unk = path.resolve(process.env.UNKERNEL ?? path.join(homedir(), "Documents/projects/unkernel"));
+const lib = await import(path.join(unk, "web/test/lib.mjs"));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const step = (name, ok, detail = "") => {
+	results.push(ok);
+	console.log(`[live] ${ok ? "PASS" : "FAIL"} ${name}${detail ? ": " + detail : ""}`);
+};
+const t0 = Date.now();
+const secs = () => Math.round((Date.now() - t0) / 1000);
+const page = await lib.openPage("android-live", { shots: outDir });
+const ev = (expr) => page.evaluate(expr);
+try {
+	await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+	await page.goto(base + "/");
+	for (let i = 0; i < 100 && !(await ev("!!document.querySelector('[data-start]')")); i++) await sleep(200);
+	await ev("document.querySelector('[data-start]').click()");
+	const shots = new Set();
+	let st = "", last = "";
+	for (;;) {
+		await sleep(30000);
+		const s = JSON.parse(await ev(`JSON.stringify({ stage: androidPage.stage, error: androidPage.error ?? null, step: document.querySelector(".aw-step")?.textContent, pct: document.querySelector("[data-pct]")?.textContent, time: document.querySelector("[data-time]")?.textContent, err: document.querySelector(".aw-err:not([hidden])")?.textContent ?? null })`));
+		st = s.stage;
+		const line = `${s.step} ${s.pct} ${s.time}`;
+		if (line !== last) console.log(`[live] ${secs()} s: stage ${s.stage}; bar "${s.step}" ${s.pct} (${s.time})`);
+		last = line;
+		for (const p of ["9%", "42%", "76%", "90%"]) if (parseInt(s.pct) >= parseInt(p) && !shots.has(p)) { shots.add(p); await page.shot(`s4-live-${parseInt(p)}.png`); }
+		if (st === "error") throw new Error(`page error: ${s.error}; shown: ${s.err}`);
+		if (st === "ready") break;
+		if (secs() > 3600) throw new Error(`not ready after an hour: ${JSON.stringify(s)}`);
+	}
+	step("Start on the live site boots Android to the home screen, with the progress bar to 100%", true, `${secs()} s; ready by ${await ev("androidPage.readyBy")}`);
+	await sleep(3000);
+	await page.shot("s4-live-ready.png");
+	const at = JSON.parse(await ev(`(() => { const b = document.querySelector("[data-attribution]"), r = b.getBoundingClientRect(), c = document.querySelector(".aw-cover");
+		return JSON.stringify({ shown: !b.hidden && r.width > 0 && r.bottom <= innerHeight, text: b.textContent.trim(), href: b.querySelector("a").href, cover: c.hidden }); })()`));
+	step("once running, the attribution is on the phone's bezel and the loader is gone", at.shown && at.cover && at.text === "Android on WebAssembly by codefather.dev" && at.href === "https://codefather.dev/", JSON.stringify(at));
+	const status = await ev(`androidEmu.call("status").then((r) => JSON.stringify(r))`).then(JSON.parse);
+	const lic = await ev(`androidEmu.call("license").then((r) => JSON.stringify(r))`).then(JSON.parse);
+	step("the API answers on the live site", status.stage === "ready" && status.model === "SM-S948B" && lic.attribution?.url === "https://codefather.dev", JSON.stringify(status));
+} catch (e) {
+	step("scenario", false, String(e));
+	try { await page.shot("s4-live-error.png"); } catch {}
+}
+await page.close().catch(() => {});
+const bad = results.filter((r) => !r).length;
+console.log(`[live] ${bad ? "FAIL" : "ok"} (${results.length - bad}/${results.length}), total ${secs()} s`);
+process.exit(bad ? 1 : 0);

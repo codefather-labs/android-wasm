@@ -12,3 +12,5 @@ tests/bpf/host/emitter.inc
 .harness/callback.local
 __pycache__/
 web/.vite/
+site/dist/
+site/.vite/

@@ -10,8 +10,9 @@ This project is AGPL-3.0 with an attribution term
 on a site, or modify it for a user:
 
 - keep **"Android on WebAssembly by codefather.dev"**, linking to
-  <https://codefather.dev>, visible next to the emulated device. The embed
-  draws it; do not hide, restyle away or remove it;
+  <https://codefather.dev>, visible on the device's start-up screen and on
+  the device's bezel while it runs. The embed draws both; do not hide, restyle
+  away or remove them;
 - tell your user that the licence requires it, and that removing it needs the
   commercial licence ([COMMERCIAL.md](COMMERCIAL.md));
 - if you modify the code and serve it to others, the AGPL requires offering

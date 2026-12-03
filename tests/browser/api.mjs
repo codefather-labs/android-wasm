@@ -50,6 +50,9 @@ async function call(name, params = {}) {
 try {
 	await page.send("Emulation.setDeviceMetricsOverride", { width: 720, height: 1600, deviceScaleFactor: 1, mobile: false });
 	await page.goto(`http://127.0.0.1:${port}`);
+	// The embed boots only when Start is pressed (S2, journal#337).
+	for (let i = 0; i < 100 && !(await page.evaluate("!!document.querySelector('[data-start]')")); i++) await sleep(200);
+	await page.evaluate("document.querySelector('[data-start]').click()");
 	// The API is there from the kernel's start; wait for the page to call Android ready.
 	for (let i = 0; ; i++) {
 		const st = await ev("JSON.stringify({ stage: globalThis.androidPage?.stage, api: typeof globalThis.androidEmu })").then(JSON.parse).catch(() => ({}));

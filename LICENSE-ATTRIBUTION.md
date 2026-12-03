@@ -23,15 +23,21 @@ with the words "codefather.dev" as a working link to <https://codefather.dev>.
 
 The attribution must be:
 
-1. shown on the same screen as the emulated device, next to it (directly
-   below, above or beside its frame), whenever the device is shown;
+1. shown on the device's start-up (loading) screen while it boots, and on
+   or next to the device's frame (on its bezel, or directly below, above or
+   beside it) whenever the running device is shown. The embed draws it at
+   the bottom of the loading screen, then on the phone's bottom bezel;
 2. legible: in a font size and contrast comparable to the surrounding text,
    not hidden, covered, transparent, clipped or shown only on hover;
 3. a real link a user can follow, without `rel="nofollow"` being required of
    you but without redirects to other targets.
 
-The embed in this repository already draws the attribution inside its own
-frame. Keeping it there satisfies this term.
+The embed in this repository already draws the attribution on its start-up
+screen and then on the phone's bezel. Keeping them satisfies this term.
+
+The start-up screen also carries a line inviting readers to hire the author.
+That line is a courtesy, not a condition of this licence: please keep it,
+but the term above requires only the attribution.
 
 ## What this term does not cover
 

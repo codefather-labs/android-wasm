@@ -19,6 +19,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { androidCmdline, consoleSink, makeDevice } from "./device.mjs";
+import { progressLine } from "./progress.mjs";
 
 // The device itself (input, shell, frames, events, uiautomator) lives in
 // device.mjs, shared with the browser page (journal#275); this file adds
@@ -120,6 +121,10 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		onOutput: con.feed,
 	});
 	const a = makeDevice(vm, con, { width, height, events, onEvent: forwardEvent, log });
+	// The engine's start-up progress (progress.mjs), one log line per step.
+	let lastStep = null;
+	a.progress.subscribe((s) => { if (s.key !== lastStep) { lastStep = s.key; log(`[android] progress ${progressLine(s)}`); } });
+	a.progress.stage("kernel-up");
 	// The version-mismatch warning also goes to the harness, as a bridge event.
 	if (preset?.warning) forwardEvent({ t: Date.now() / 1000, pid: 0, level: "W", tag: "kwevents", msg: `preset: ${preset.warning}` });
 	return Object.assign(a, {

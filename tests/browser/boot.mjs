@@ -56,7 +56,7 @@ async function waitStage(want, timeoutS, what) {
 }
 // In device pixels → the canvas's CSS pixels in the page.
 async function toPage(x, y) {
-	const r = JSON.parse(await ev(`(() => { const r = document.getElementById("screen").getBoundingClientRect(); return JSON.stringify([r.left, r.top, r.width, r.height]); })()`));
+	const r = JSON.parse(await ev(`(() => { const r = document.querySelector(".aw-screen canvas").getBoundingClientRect(); return JSON.stringify([r.left, r.top, r.width, r.height]); })()`));
 	return [r[0] + (x / 1440) * r[2], r[1] + (y / 3120) * r[3]];
 }
 const mouse = (type, x, y) => page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "mouse" });
@@ -85,6 +85,9 @@ const waitPageEvent = (re, timeoutS, what, after = 0) => (async () => {
 try {
 	await page.send("Emulation.setDeviceMetricsOverride", { width: 720, height: 1600, deviceScaleFactor: 1, mobile: false });
 	await page.goto(base);
+	// The embed boots only when Start is pressed (S2, journal#337).
+	for (let i = 0; i < 100 && !(await page.evaluate("!!document.querySelector('[data-start]')")); i++) await sleep(200);
+	await page.evaluate("document.querySelector('[data-start]').click()");
 	const s1 = await waitStage(["booting", "booted", "ready"], 600, "kernel start");
 	step("the kernel starts in the tab", true, `memory ${s1.mem} MiB${s1.fb ? " (fallback from the preset's)" : ""}, at ${secs()} s`);
 	await waitStage(["booted", "ready"], 3600, "boot_completed");
@@ -103,7 +106,7 @@ try {
 		if (icons.length < 3) await sleep(10000);
 	}
 	await page.shot("w1-home.png");
-	step("the canvas shows the home screen with the launcher's icons", icons.length >= 3, `${icons.slice(0, 6).join(", ")} (${icons.length} labelled launcher nodes); canvas ${await ev(`document.getElementById("screen").width + "x" + document.getElementById("screen").height`)}`);
+	step("the canvas shows the home screen with the launcher's icons", icons.length >= 3, `${icons.slice(0, 6).join(", ")} (${icons.length} labelled launcher nodes); canvas ${await ev(`document.querySelector(".aw-screen canvas").width + "x" + document.querySelector(".aw-screen canvas").height`)}`);
 	// The launcher's input focus, waking the screen while waiting (journal#285).
 	for (let i = 0; i < 40; i++) {
 		await ev("androidPage.device.wake()");

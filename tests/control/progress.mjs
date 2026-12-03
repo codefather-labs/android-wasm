@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
+// The engine's start-up progress (scripts/lib/progress.mjs), with a fake
+// clock and, through makeDevice, fake bridge events: steps in order, never
+// back, a creep that never reaches the next step, tips that rotate, the log
+// line, and the device moving it from Android's boot events.
+//   node tests/control/progress.mjs
+import { createProgress, progressLine, STAGES, TIPS } from "../../scripts/lib/progress.mjs";
+
+const results = [];
+const step = (name, ok, detail = "") => {
+	results.push(ok);
+	console.log(`[progress] ${ok ? "PASS" : "FAIL"} ${name}${detail ? ": " + detail : ""}`);
+};
+let clock = 1_000_000;
+const seen = [];
+const p = createProgress({ now: () => clock, onChange: (s) => seen.push(s) });
+step("before Start it is 0% and not started", p.snapshot().percent === 0 && p.snapshot().key === null && p.snapshot().elapsedS === 0);
+p.stage("check");
+p.stage("kernel");
+p.stage("kernel-up");
+const k = p.snapshot();
+step("host steps move the bar", k.key === "kernel-up" && k.percent === 9 && k.step === "Starting the kernel", JSON.stringify(k));
+p.stage("boot_progress_pms_ready");
+step("a skipped step is fine; a step already passed is ignored", p.stage("boot_progress_start") === false && p.snapshot().percent === 42);
+for (let i = 0; i < 1200; i++) { clock += 500; p.tick(); } // ten minutes in pms_ready
+const c = p.snapshot();
+step("the creep moves towards the next step but never reaches it", c.percent > 42 && c.percent < 76, `${c.percent}% after ${c.elapsedS} s`);
+const tips = new Set(seen.map((s) => s.tip));
+step("tips rotate while it waits", tips.size >= 10 && [...tips].every((t) => TIPS.includes(t)), `${tips.size} different tips seen`);
+step("the log line names the step, time and typical time", /^ +\d+% Android: starting the activity manager \(the longest step\) \(10:\d\d, usually 10–15 min\)$/.test(progressLine(c)), progressLine(c));
+step("the longest step carries its pinned note that slow is normal", /marathon step/.test(c.note ?? "") && /does not mean anything broke/.test(c.note), c.note);
+p.stage("ready");
+step("other steps have no pinned note", p.snapshot().note === null);
+step("ready is 100% and done", p.snapshot().percent === 100 && p.snapshot().done === true);
+step("the stages are in order of their percent", STAGES.every((s, i) => i === 0 || s[1] > STAGES[i - 1][1]));
+
+// Through makeDevice: Android's boot events move the device's own progress.
+const { makeDevice, consoleSink } = await import("../../scripts/lib/device.mjs");
+let handler = null;
+const vm = { vsock: { listen: (port, fn) => { handler = fn; } }, write: async () => {} };
+const d = makeDevice(vm, consoleSink(), { width: 1440, height: 3120 });
+const enc = new TextEncoder();
+step("a device has its own progress", typeof d.progress?.snapshot === "function" && d.progress.snapshot().key === null);
+// The bridge's wire format: logcat -v epoch lines (device.mjs parseEvent).
+const lines = ["boot_progress_start: 12250", "boot_progress_pms_ready: 47321", "kwevents: boot_completed"]
+	.map((m, i) => `  1764509123.${100 + i}  ${400 + i}  ${400 + i} I ${m}\n`);
+const stream = new ReadableStream({ start(c) { for (const l of lines) c.enqueue(enc.encode(l)); c.close(); } });
+handler?.({ readable: stream });
+await new Promise((r) => setTimeout(r, 200));
+const ds = d.progress.snapshot();
+step("Android's boot events move it (bridge → device → progress)", ds.key === "boot_completed" && ds.percent === 90, JSON.stringify({ key: ds.key, percent: ds.percent }));
+const bad = results.filter((r) => !r).length;
+console.log(`[progress] ${bad ? "FAIL" : "ok"} (${results.length - bad}/${results.length})`);
+process.exit(bad ? 1 : 0);

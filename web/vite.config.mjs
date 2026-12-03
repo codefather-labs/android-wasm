@@ -24,7 +24,7 @@ const repo = path.resolve(here, "..");
 const unk = path.resolve(process.env.UNKERNEL ?? path.join(homedir(), "Documents/projects/unkernel"));
 const image = path.resolve(process.env.ANDROID_IMAGE ?? path.join(homedir(), "Documents/projects/android-wasm-work/android16.ext4"));
 // Bytes of the image served (W1 item 6: what a visitor downloads), at /image/stats.
-const served = { requests: 0, bytes: 0 };
+const served = { requests: 0, bytes: 0, any: 0 }; // any: every request for the image or its preset (S2: none before Start)
 const isolation = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 
 /** A file with Range support, ETag and Last-Modified (the http disk checks every range against them). */
@@ -80,6 +80,7 @@ export default {
 			server.middlewares.use((req, res, next) => {
 				for (const [k, v] of Object.entries(isolation)) res.setHeader(k, v);
 				const url = (req.url ?? "").split("?")[0];
+				if (url.startsWith("/image/android.ext4")) served.any++;
 				if (url === "/image/android.ext4") return serveFile(image, req, res, "application/octet-stream");
 				if (url === "/image/stats") { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(served)); return; }
 				if (url === "/image/android.ext4.preset.json") return serveFile(`${image}.preset.json`, req, res, "application/json");

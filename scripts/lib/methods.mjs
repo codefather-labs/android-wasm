@@ -23,7 +23,7 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
 export const LICENSE = Object.freeze({
 	license: "AGPL-3.0-only WITH an attribution term under section 7(b); kernel changes GPL-2.0-only",
 	attribution: Object.freeze({ text: "Android on WebAssembly by codefather.dev", url: "https://codefather.dev" }),
-	required: "Wherever the emulated device is shown, keep this attribution visible next to it, as a working link. Do not hide or remove it.",
+	required: "Keep this attribution visible, as a working link, on the device's start-up screen and on or next to the device's frame wherever it is shown. Do not hide or remove it.",
 	commercial: "A commercial licence without the attribution is available from the author: https://codefather.dev",
 	source: "https://github.com/codefather-labs/android-wasm",
 });
@@ -41,15 +41,16 @@ export function registerDeviceMethods(router, d, env = {}) {
 	const nodes = async () => d.uiNodes(await d.uiDump({ tries: 3, everyS: 5 }));
 
 	// lifecycle
-	router.register("status", { group: "lifecycle", description: "Where the device is: boot stage, preset, memory, guest uptime and the resumed activity.",
-		params: obj({}), result: obj({ stage: str("loading|booting|booted|ready|error"), model: str("device model"), memoryMiB: int("guest memory"), uptimeS: { type: "number" }, top: str("resumed activity") }) },
+	router.register("status", { group: "lifecycle", description: "Where the device is: boot stage and start-up progress (step, percent, elapsed, typical time), preset, memory, guest uptime and the resumed activity.",
+		params: obj({}), result: obj({ stage: str("loading|booting|booted|ready|error"), model: str("device model"), memoryMiB: int("guest memory"), uptimeS: { type: "number" }, top: str("resumed activity"),
+			progress: { type: "object", description: "start-up progress (progress.mjs): key, step, percent 0-100, elapsedS, typical {low, high} seconds, tip, note (pinned for the step, or null), done" } }) },
 	async () => {
 		const s = env.status?.() ?? {};
 		const booted = ["booted", "ready"].includes(s.stage);
 		// The first number in the output: kernel messages or a prompt can come
 		// along in the console (journal#305), and NaN would turn into null.
 		const up = booted ? Number((await d.sh0("cat /proc/uptime")).match(/\d+\.\d+/)?.[0] ?? NaN) : NaN;
-		return { ...s, model: env.preset?.preset?.build?.model ?? null, uptimeS: Number.isFinite(up) ? up : null, top: booted ? await d.top() : null };
+		return { ...s, model: env.preset?.preset?.build?.model ?? null, uptimeS: Number.isFinite(up) ? up : null, top: booted ? await d.top() : null, progress: d.progress?.snapshot() ?? null };
 	});
 
 	// input

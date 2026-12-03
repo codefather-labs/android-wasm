@@ -11,6 +11,7 @@
 //   const d = makeDevice(vm, con, { width, height });
 //   await d.waitBoot(); await d.tap(720, 950);
 
+import { createProgress } from "./progress.mjs";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The vsock port of the event bridge (kwevents.rc runs kwevpipe 7070). */
@@ -137,7 +138,7 @@ export function androidCmdline(dpi) {
  * `onEvent(e)` sees every event of the bridge (the node driver forwards
  * milestones to the harness). `log(s)` reports progress.
  */
-export function makeDevice(vm, con, { width, height, events = true, onEvent, log = () => {} } = {}) {
+export function makeDevice(vm, con, { width, height, events = true, onEvent, log = () => {}, progress = createProgress() } = {}) {
 	const start = Date.now();
 	let seq = 0;
 	const evs = [];
@@ -147,11 +148,16 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 			e.h = Date.now() / 1000; // host receive time; e.t is the guest's (epoch s)
 			evs.push(e);
 			for (const w of [...evWaiters]) if (w.pred(e)) { evWaiters.delete(w); w.resolve(e); }
+			// The engine's own start-up progress (progress.mjs): Android's boot stages.
+			if (/^boot_progress_/.test(e.tag)) progress.stage(e.tag);
+			if (e.tag === "kwevents" && /boot_completed/.test(e.msg)) progress.stage("boot_completed");
 			onEvent?.(e);
 		}));
 	}
 	const d = {
 		vm, width, height,
+		/** The start-up progress (progress.mjs): snapshot(), subscribe(fn). */
+		progress,
 		elapsed: () => Math.round((Date.now() - start) / 1000),
 		/**
 		 * Run a shell command on the console and return its output, waiting
@@ -426,11 +432,11 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 			const displayed = (e) => e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed com.android.launcher3");
 			for (;;) {
 				const ev = evs.slice(after).find(displayed);
-				if (ev) return { by: "displayed", event: ev };
+				if (ev) { progress.stage("ready"); return { by: "displayed", event: ev }; }
 				await d.wake().catch(() => {});
 				const xml = await d.uiDump({ tries: 1 }).catch(() => "");
 				const icons = [...xml.matchAll(/<node [^>]*text="([^"]+)"[^>]*package="com\.android\.launcher3"/g)].map((m) => m[1]);
-				if (icons.length >= 3) return { by: "icons", icons };
+				if (icons.length >= 3) { progress.stage("ready"); return { by: "icons", icons }; }
 				if ((Date.now() - t0) / 1000 > timeoutS) throw new Error("timeout waiting for the home screen");
 				await sleep(20000);
 			}

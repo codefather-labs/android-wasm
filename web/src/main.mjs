@@ -12,5 +12,6 @@ mountAndroid(document.getElementById("device"), {
 	image: q.get("image") ?? "/image/android.ext4",
 	preset: q.get("preset") ?? undefined,
 	snapshot: q.get("snapshot") ?? undefined, // the quick start's meta JSON (journal#361)
+	mode: q.get("mode") === "8bit" ? "8bit" : "hd", // docs/MODES.md (journal#383)
 	autostart: q.get("autostart") === "1",
 });

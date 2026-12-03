@@ -359,11 +359,27 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 				try {
 					return await vm.snapshot({ stop });
 				} catch (e) {
+					if (i >= tries && /did not park/.test(String(e))) await d.parkDiag(String(e)).catch((x) => log(`[android] park diag failed: ${x}`));
 					if (i >= tries || !/did not park|errno 16/.test(String(e))) throw e;
 					log(`[android] snapshot attempt ${i}: ${String(e).split("\n")[0]}; retrying`);
 					await sleep(15000);
 				}
 			}
+		},
+		/**
+		 * What keeps a task from parking (journal#390): for "name[tid]:R did
+		 * not park", the thread's status, CPU time twice 5 s apart, wchan and
+		 * its process; read-only, logged.
+		 */
+		async parkDiag(msg) {
+			const tid = msg.match(/\[(\d+)\]:\w+ did not park/)?.[1];
+			if (!tid) return;
+			const q = (s) => d.sh0(s, 120).catch((x) => `(${x})`);
+			const st = `cut -d' ' -f14,15 /proc/${tid}/stat`;
+			const a = await q(`grep -E '^(Name|State|Tgid|Pid|voluntary|nonvoluntary)' /proc/${tid}/status; echo wchan=$(cat /proc/${tid}/wchan); echo cmdline=$(tr '\\0' ' ' < /proc/$(awk '/^Tgid/{print $2}' /proc/${tid}/status)/cmdline); echo utime_stime=$(${st})`);
+			await sleep(5000);
+			const b = await q(`echo utime_stime=$(${st}); grep -E '^(State|voluntary|nonvoluntary)' /proc/${tid}/status; cat /proc/${tid}/stack 2>/dev/null | head -12`);
+			log(`[android] park diag for ${tid}:\n${a.trim()}\n-- 5 s later --\n${b.trim()}`);
 		},
 		/** Android events from the bridge so far: { t, h, pid, level, tag, msg }. */
 		events: () => evs,

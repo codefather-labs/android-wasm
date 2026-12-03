@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 # Samsung Galaxy S26 Ultra (SM-S948B), the values read over adb from the
 # owner's own phone on 2026-11-28 (getprop, wm size, wm density; journal#5).
 # No serial, IMEI or other per-unit identifier belongs in a preset.

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // Why does a task not park for a snapshot (journal#156)? Boots to the
 // launcher, then for the provisioning app (or PKG): its threads' states,
 // wait channels and CPU time, twice 20 s apart, and a park cycle requested

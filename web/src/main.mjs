@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // The android-wasm page (W1, journal#276): boots the preset image in this
 // tab on unkernel's browser SDK and shows its screen. The device itself
 // (shell, input, events, uiautomator) is scripts/lib/device.mjs, the same

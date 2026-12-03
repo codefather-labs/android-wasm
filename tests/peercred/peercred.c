@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // peercred: what pid does SO_PEERCRED report for a unix-socket connection made
 // from a secondary thread? Linux reports the process id (tgid). Android's init
 // relies on it: its property service treats a write of

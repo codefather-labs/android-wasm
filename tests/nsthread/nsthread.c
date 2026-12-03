@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // nsthread: the shape of Android init's thread layout (journal#100). init
 // starts its property-service threads, then its main thread calls
 // unshare(CLONE_NEWNS) (SetupMountNamespaces); later a property-service thread

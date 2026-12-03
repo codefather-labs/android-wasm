@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // The control API's router (spec journal#8 + journal#226; W2 journal#277):
 // one registry of methods, each with JSON Schemas for its params and result.
 // An agent needs two calls: describe() to learn the methods and call(name,

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // T-JIT-2 (journal#111), B5 (journal#132): the eBPF->wasm JIT in the browser.
 //   node tests/bpf/browser-jit.mjs UNKERNEL_DIR [CPUS=2] [FUZZ=300]
 // Starts unkernel's page (Vite dev server, web/kernel/unkernel.wasm: the

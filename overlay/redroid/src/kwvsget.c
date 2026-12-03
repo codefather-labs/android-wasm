@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // kwvsget: copy what the host sends on vsock (CID 2, the port given) to
 // stdout, until the host closes its side; for host→guest files such as APKs
 // (android-wasm journal#130, B3). The host side is push() in

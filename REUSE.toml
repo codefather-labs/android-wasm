@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Licences of the files that cannot carry a header of their own
+# (https://reuse.software/spec/).
+version = 1
+
+[[annotations]]
+path = ["README.md", "devices/README.md", "devices/schema.json", ".gitignore", ".gitmodules", "AGENTS.md", "llms.txt", "docs/**", ".harness/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Vladislav Benkovskiy <https://codefather.dev>"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = ["kernel/**", "tests/futex/futex_shared", "tests/nsthread/nsthread", "tests/peercred/peercred"]
+# override: the patches carry the kernel's own "GPL-2.0" tags for the files
+# they add to Linux; as a whole they are GPL-2.0-only.
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Vladislav Benkovskiy <https://codefather.dev>"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
+path = "overlay/redroid/files/vendor/etc/ueventd.rc"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["The Android Open Source Project", "2026 Vladislav Benkovskiy <https://codefather.dev>"]
+SPDX-License-Identifier = "Apache-2.0"

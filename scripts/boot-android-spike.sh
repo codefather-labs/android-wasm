@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 # T2 spike: boot an Android root file system (ext4 image) on unkernel's
 # binder kernel, headless, and keep the console log.
 #   scripts/boot-android-spike.sh IMAGE.ext4 LOG [SECONDS] [MEM_MIB] [CPUS] [WxH] [DPI]

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 """Device presets (devices/*.toml) for the Android image, per spec journal#218.
 
   preset.py validate PRESET.toml SCHEMA.json > preset.json

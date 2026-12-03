@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 # Host-side check of the JIT emitter: extract it from the kernel source,
 # generate N programs with jit_alu's generator, emit and validate every
 # module for each memory flavour (memory64/32, shared or not).

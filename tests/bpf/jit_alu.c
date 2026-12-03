@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // jit_alu: the wasm eBPF JIT (journal#109, journal#113) against the kernel's
 // interpreter. Run as root; it toggles /proc/sys/net/core/bpf_jit_enable.
 //

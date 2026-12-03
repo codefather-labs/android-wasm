@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // futex_shared: can one process wake another through a futex word in shared
 // memory? Android's system properties rely on this: a reader (vold's
 // WaitForProperty) sleeps in a shared (non-private) FUTEX_WAIT on a word in

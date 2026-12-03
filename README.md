@@ -37,4 +37,18 @@ add TBI to the emulator; see the journal.
 
 ## License
 
-The kernel changes here are GPL-2.0, matching unkernel's kernel.
+android-wasm is free software under the **GNU AGPL-3.0** ([LICENSE](LICENSE))
+with one additional term ([LICENSE-ATTRIBUTION.md](LICENSE-ATTRIBUTION.md)):
+anywhere the emulated device is shown, the attribution **"Android on
+WebAssembly by [codefather.dev](https://codefather.dev)"** stays visible next
+to it. The embed draws it for you. A commercial licence without the
+attribution is available: see [COMMERCIAL.md](COMMERCIAL.md).
+
+- The kernel changes (`kernel/`) and the kernel-side tests are
+  **GPL-2.0-only**, as unkernel's Linux kernel is.
+- [unkernel](https://github.com/pithings/unkernel) itself is GPL-2.0 (kernel)
+  and MIT (SDK); Android is AOSP under its own licences.
+- Every file names its licence (SPDX); the repository is
+  [REUSE](https://reuse.software)-compliant (`uvx reuse lint`).
+
+Copyright © 2026 Vladislav Benkovskiy, [codefather.dev](https://codefather.dev).

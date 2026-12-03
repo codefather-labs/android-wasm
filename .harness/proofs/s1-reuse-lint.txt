@@ -1,0 +1,14 @@
+# SUMMARY
+
+* Bad licenses: 0
+* Deprecated licenses: 0
+* Licenses without file extension: 0
+* Missing licenses: 0
+* Unused licenses: 0
+* Used licenses: AGPL-3.0-only, Apache-2.0, GPL-2.0-only
+* Read errors: 0
+* Invalid SPDX License Expressions: 0
+* Files with copyright information: 235 / 235
+* Files with license information: 235 / 235
+
+Congratulations! Your project is compliant with version 3.3 of the REUSE Specification :-)

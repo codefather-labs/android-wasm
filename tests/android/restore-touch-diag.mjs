@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // Why does touch not reach Android after a snapshot restore (journal#169)?
 //   node tests/android/restore-touch-diag.mjs WORKDIR OUTDIR
 // Restores WORKDIR/home.kwsnap on a fresh copy of WORKDIR/snap-pristine.ext4,

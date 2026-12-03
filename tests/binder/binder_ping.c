@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // binder_ping: proves binder IPC works in the guest, without any Android
 // user space. A parent becomes the context manager (handle 0), a child sends
 // it a two-way transaction carrying "ping", and the parent replies "pong".

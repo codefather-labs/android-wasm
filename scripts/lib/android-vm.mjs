@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // Drive an Android guest on unkernel from a script, by events of the guest
 // rather than host timers (journal#146: the host may be busy with other
 // work, so fixed delays do not hold).

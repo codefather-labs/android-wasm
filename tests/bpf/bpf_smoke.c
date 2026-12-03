@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // bpf_smoke: proves the guest kernel's eBPF works the way Android's bpfloader
 // needs (journal#54): the bpf() system call, an array map round-trip, and the
 // verifier accepting a program that then runs on the interpreter (arch/wasm

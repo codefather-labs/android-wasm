@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // ringbuf_test: proves BPF ring buffers work on unkernel's flat kernel memory
 // (journal#65), the way Android's netd uses them: a kernel BPF program
 // produces records, user space consumes them through mmap.

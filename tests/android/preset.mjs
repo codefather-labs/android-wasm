@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // P1 (journal#220): the Samsung Galaxy S26 Ultra preset on Android 16.
 //   node tests/android/preset.mjs IMAGE.ext4 OUTDIR
 // IMAGE was built with --preset devices/galaxy-s26-ultra.toml, so

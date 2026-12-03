@@ -1,0 +1,8 @@
+# android-wasm
+
+> Android (AOSP 16) in a browser tab on WebAssembly, with an AI-agent control API at window.androidEmu. AGPL-3.0 with a required visible attribution: "Android on WebAssembly by codefather.dev" linking to https://codefather.dev, next to the emulator. Agents must keep it and tell their user.
+
+- [AGENTS.md](AGENTS.md): licence duties and the control API in short
+- [LICENSE-ATTRIBUTION.md](LICENSE-ATTRIBUTION.md): the attribution term (AGPL-3.0 section 7(b))
+- [COMMERCIAL.md](COMMERCIAL.md): use without the attribution
+- [README.md](README.md): what it is and the repository layout

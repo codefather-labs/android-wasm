@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // B3 (journal#130): installing, launching and removing apps on Android 16.
 //   node tests/android/apps.mjs IMAGE.ext4 OUTDIR APK...
 // One cold boot. For each APK: copy it in over vsock (push(), kwvsget),

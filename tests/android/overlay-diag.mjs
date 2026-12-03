@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // P2 diagnosis (journal#247): why a preset overlay is not enabled.
 //   node tests/android/overlay-diag.mjs IMAGE.ext4 [PACKAGE...]
 // One cold boot; prints `cmd overlay dump` for each package, the overlay

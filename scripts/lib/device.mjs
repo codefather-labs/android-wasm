@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // The Android device on an unkernel machine, for node and the browser alike
 // (design journal#275 item 2, spec journal#226 item 3). No node APIs here:
 // the node driver (android-vm.mjs) and the browser page (web/) both build on

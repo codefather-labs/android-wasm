@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 # Build the guest's Android disk from a redroid image:
 #   scripts/build-android-image.sh TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml]
 # e.g. scripts/build-android-image.sh 15.0.0_64only-latest android15.ext4

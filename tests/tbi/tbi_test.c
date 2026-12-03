@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // tbi_test: a fast reproduction of the Android-boot blocker (journal#38).
 // On real arm64 the CPU ignores the top byte of a data address (TBI), so a
 // pointer with a non-zero tag in bits 56-63 dereferences the same memory as

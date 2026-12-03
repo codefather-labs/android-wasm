@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // B2 (journal#129), the items still open: a swipe scrolls, and text typed
 // on the evdev keyboard lands in Settings' search field.
 //   node tests/android/text.mjs WORKDIR OUTDIR      (restores home.kwsnap)

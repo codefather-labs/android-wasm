@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // The snapshot test's touch step after a restore (journal#169), step by step,
 // with a frame and Android's input log after each step.
 //   node tests/android/restore-tap-diag.mjs WORKDIR OUTDIR

@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // kwevpipe: copy stdin to the host over vsock (CID 2, the port given), for
 // the Android event bridge (android-wasm journal#147, journal#148). init
 // runs `logcat ... | kwevpipe PORT` (vendor/etc/init/kwevents.rc). The host

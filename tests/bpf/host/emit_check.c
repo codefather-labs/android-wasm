@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 // emit_check: the wasm eBPF JIT's emitter (arch/wasm/net/bpf_jit_comp.c,
 // the section between "The emitter." and bw_caps) built for the host, so its
 // modules can be validated by node without a kernel build:

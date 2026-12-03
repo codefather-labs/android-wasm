@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 # Device presets (spec journal#218): every devices/*.toml validates against
 # devices/schema.json, and broken variants of the first one are refused with
 # the failing field named. Prints one line per case; exits 1 on any failure.

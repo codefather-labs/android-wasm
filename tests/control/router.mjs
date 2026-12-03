@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // W2 (journal#277): the control API's router without a guest. A fake device
 // records what each method asks of it; checks describe(), params checking,
 // error objects and register().
@@ -26,7 +29,7 @@ const r = registerDeviceMethods(createRouter(), fake, { encodePng: async () => "
 
 const all = r.describe();
 const builtins = ["status", "tap", "longPress", "swipe", "text", "key", "home", "back", "recents", "wake", "screenshot", "uiDump", "waitForText",
-	"apps.list", "apps.install", "apps.launch", "apps.stop", "apps.uninstall", "apps.clearData", "shell", "logcat", "getprop", "settings", "device"];
+	"apps.list", "apps.install", "apps.launch", "apps.stop", "apps.uninstall", "apps.clearData", "shell", "logcat", "getprop", "settings", "device", "license"];
 const missing = builtins.filter((n) => !all.find((m) => m.name === n));
 step("describe() lists every built-in method", missing.length === 0, `${all.length} methods${missing.length ? `; missing ${missing.join(", ")}` : ""}`);
 step("every method has params and result schemas and a description", all.every((m) => m.params?.type === "object" && m.result && m.description));
@@ -55,6 +58,8 @@ step("register() adds a method that describe() lists and call() runs", r.describ
 const thrown = createRouter().register("boom", {}, async () => { throw new Error("kaput"); });
 const bo = await thrown.call("boom");
 step("a handler that throws becomes an error object", bo.error?.code === "failed" && bo.error.message === "kaput", JSON.stringify(bo));
+const lic = await r.call("license");
+step("call(license) names the licence and the attribution agents must keep", /AGPL-3\.0-only/.test(lic.license) && lic.attribution?.text === "Android on WebAssembly by codefather.dev" && lic.attribution?.url === "https://codefather.dev" && !lic.error, JSON.stringify(lic));
 const bad = results.filter((x) => !x).length;
 console.log(`[router] ${bad ? "FAIL" : "ok"} (${results.length - bad}/${results.length})`);
 process.exit(bad ? 1 : 0);

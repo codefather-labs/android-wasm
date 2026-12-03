@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // Android's version properties and the BPF JIT state, from a restored
 // home-screen snapshot (journal#171) or a cold boot of IMAGE.
 //   node tests/android/props.mjs WORKDIR            (snapshot)

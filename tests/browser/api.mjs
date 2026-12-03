@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // W2 (journal#277): the AI router window.androidEmu in the page, driven the
 // way an agent does it, through page.evaluate (Playwright's path, spec
 // journal#8), on a booted page.

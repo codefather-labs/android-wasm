@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // B4 (journal#131): one cold boot to a launcher-visible frame.
 //   node tests/android/beta-boot.mjs IMAGE.ext4 OUTDIR N
 // Prints one JSON line: host seconds to boot_completed and to the hotseat

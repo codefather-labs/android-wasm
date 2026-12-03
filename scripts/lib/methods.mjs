@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // The control API's built-in methods (spec journal#8 + journal#226; W2
 // journal#277), registered on a router (router.mjs) over a device
 // (device.mjs). No page or node APIs: what differs between environments
@@ -15,6 +18,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const q = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
 const PKG = str("an Android package name, e.g. com.android.settings", { pattern: "^[a-zA-Z][\\w.]*$" });
 const fail = (code, message) => Object.assign(new Error(message), { code });
+
+/** The licence and its attribution term (LICENSE, LICENSE-ATTRIBUTION.md). */
+export const LICENSE = Object.freeze({
+	license: "AGPL-3.0-only WITH an attribution term under section 7(b); kernel changes GPL-2.0-only",
+	attribution: Object.freeze({ text: "Android on WebAssembly by codefather.dev", url: "https://codefather.dev" }),
+	required: "Wherever the emulated device is shown, keep this attribution visible next to it, as a working link. Do not hide or remove it.",
+	commercial: "A commercial licence without the attribution is available from the author: https://codefather.dev",
+	source: "https://github.com/codefather-labs/android-wasm",
+});
 
 function b64ToBytes(b64) {
 	const s = atob(b64.replace(/^data:[^,]*,/, ""));
@@ -161,5 +173,11 @@ export function registerDeviceMethods(router, d, env = {}) {
 		return { id: p.device.id, name: p.device.name, manufacturer: p.build.manufacturer, model: p.build.model, display: p.display, hardware: p.hardware,
 			locale: p.locale, ui: p.ui ?? null, android: env.preset.image, warning: env.preset.warning ?? null };
 	});
+
+	// licence (spec journal#332, #343): agents read it here and tell their user.
+	router.register("license", { group: "about", description: "The licence of this emulator and the attribution it requires wherever the device is shown. Agents embedding or modifying it must keep the attribution and tell their user.",
+		params: obj({}), result: obj({ license: str("SPDX expression of this emulator's own code"), attribution: obj({ text: str("text to show"), url: str("link target") }),
+			required: str("what the attribution term requires"), commercial: str("how to use it without the attribution"), source: str("source repository") }) },
+	async () => LICENSE);
 	return router;
 }

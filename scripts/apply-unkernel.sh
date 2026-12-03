@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 # Apply android-wasm's kernel changes to an unkernel checkout:
 #   scripts/apply-unkernel.sh /path/to/unkernel
 # Then build with UNKERNEL_ANDROID=1 ./setup.sh (or kernel/build.sh). It

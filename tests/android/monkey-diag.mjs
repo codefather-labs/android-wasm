@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // Why does monkey not run in the soak (journal#198)? Restores the home-screen
 // snapshot (journal#171) and runs monkey in the foreground, then in the
 // background the way soak.mjs starts it, and prints what each says.

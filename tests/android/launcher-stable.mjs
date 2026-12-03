@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // B1 (journal#128): the launcher is drawn once and stays, with no relaunch.
 //   node tests/android/launcher-stable.mjs IMAGE.ext4 OUTDIR
 // One cold boot. After the launcher's first Displayed: 10 key events, half

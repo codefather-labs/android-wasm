@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // Boot timing of an Android image, from Android's own event log.
 //   node tests/android/boottime.mjs IMAGE.ext4 [LABEL]
 // Boots, waits for boot_completed and the launcher's first display, then

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // journal#308: device.mjs sh() after the console text passed its 256 KiB
 // cap. A fake kernel echoes each command and prints its output (some of it
 // large, like uiautomator's XML); every later command must still return

@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+// Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // P2 diagnosis (journal#254, #257): what takes the window focus away, so that
 // uiautomator gets "null root node". One boot; at each stage: wakefulness,
 // window focus, one uiautomator dump.

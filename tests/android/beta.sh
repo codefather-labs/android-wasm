@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 # B4 (journal#131): the beta's stability check.
 #   tests/android/beta.sh IMAGE.ext4 OUTDIR [BOOTS=5] [SOAK_MINUTES=30]
 # BOOTS cold boots to a launcher-visible frame (beta-boot.mjs), one after the

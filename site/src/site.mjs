@@ -7,7 +7,10 @@ import { mountAndroid } from "../../web/src/embed.mjs";
 
 const q = new URLSearchParams(location.search);
 const emu = mountAndroid(document.getElementById("device"), {
-	image: q.get("image") ?? "/image/android.ext4",
+	// The quick start (journal#360): a saved home screen and the disk it was
+	// saved with; ?snapshot=none boots from scratch (the fallback's own path).
+	image: q.get("image") ?? (q.get("snapshot") === "none" ? "/image/android.ext4" : "/image/android-home.ext4"),
+	snapshot: q.get("snapshot") === "none" ? null : (q.get("snapshot") ?? "/image/android-home.kwsnap.json"),
 	autostart: q.get("autostart") === "1",
 });
 document.getElementById("go").addEventListener("click", () => {

@@ -65,6 +65,12 @@ const CSS = `
 .aw-sign-hire { font-size: 12px; color: #8b949e; }
 .aw-sign-hire a { color: var(--aw-accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .aw-sign-hire a:hover { text-decoration: underline; }
+.aw-power { position: absolute; right: -5px; top: 22%; width: 5px; height: 9%; border: 0; padding: 0; border-radius: 0 3px 3px 0; background: #3a4048; cursor: pointer; }
+.aw-power:hover, .aw-power:focus-visible { background: var(--aw-accent); outline: none; }
+.aw-power[hidden] { display: none; }
+.aw-sleep { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: rgba(20,24,28,.85); border: 1px solid rgba(255,255,255,.12);
+  color: #e6edf3; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
+.aw-sleep[hidden] { display: none; }
 .aw-credit { position: absolute; left: 0; right: 0; bottom: 7px; text-align: center; font-size: 11.5px; line-height: 16px; color: #8b949e; opacity: 1; visibility: visible; white-space: nowrap; overflow: hidden; }
 .aw-credit[hidden] { display: none; }
 .aw-credit a { color: #c9d1d9; text-decoration: underline; text-underline-offset: 2px; }
@@ -73,7 +79,7 @@ const CSS = `
 
 /** Mount the emulator into `el`. Returns { start() } ; window.androidEmu appears once the kernel runs. */
 export function mountAndroid(el, opts = {}) {
-	const o = { image: "/image/android.ext4", preset: null, autostart: false, apps: [], width: 1440, height: 3120, ...opts };
+	const o = { image: "/image/android.ext4", preset: null, snapshot: null, autostart: false, apps: [], width: 1440, height: 3120, ...opts };
 	o.preset ??= `${o.image}.preset.json`;
 	if (!document.getElementById("aw-style")) {
 		const st = document.createElement("style");
@@ -84,13 +90,15 @@ export function mountAndroid(el, opts = {}) {
 	el.classList.add("aw");
 	el.innerHTML = `
 	<div class="aw-phone" style="--aw-aspect: ${o.width} / ${o.height}">
+		<button class="aw-power" type="button" title="Power button" aria-label="Power button" hidden></button>
 		<div class="aw-credit" data-attribution hidden>${LICENSE.attribution.text.replace("codefather.dev", "")}<a href="${LICENSE.attribution.url}" target="_blank" rel="noopener">codefather.dev</a></div>
 		<div class="aw-screen">
 			<canvas width="${o.width}" height="${o.height}" aria-label="Android screen"></canvas>
+			<div class="aw-sleep" role="status" hidden>Screen off · tap it to wake</div>
 			<div class="aw-cover">
 				<div class="aw-logo" aria-hidden="true">▶</div>
 				<button class="aw-start" type="button" data-start>Start Android</button>
-				<div class="aw-note">Usually ready in 10–15 minutes on a desktop. Downloads about 1.3 GB, all in this tab. Needs desktop Chrome or Edge.</div>
+				<div class="aw-note">${o.snapshot ? "Quick start: downloads a saved phone (about 360 MB) and resumes it, usually in under a minute or two. Needs desktop Chrome or Edge." : "Usually ready in 10–15 minutes on a desktop. Downloads about 1.3 GB, all in this tab. Needs desktop Chrome or Edge."}</div>
 				<div class="aw-progress" hidden role="progressbar" aria-label="Starting Android" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
 					<div class="aw-step">Starting…</div>
 					<div class="aw-bar"><i></i></div>
@@ -132,7 +140,9 @@ export function mountAndroid(el, opts = {}) {
 		timeEl.textContent = fmt(s.elapsedS);
 		etaEl.textContent = s.elapsedS > s.typical.high
 			? "Taking longer than usual: slower CPUs and busy machines need more time. It is still working."
-			: `Usually ready in ${s.typical.low / 60}–${s.typical.high / 60} min. Slow is normal here; it is not stuck.`;
+			: s.path === "snapshot"
+				? `Usually ready in under ${Math.ceil(s.typical.high / 60)} min: a saved phone is downloaded, then resumed.`
+				: `Usually ready in ${s.typical.low / 60}–${s.typical.high / 60} min. Slow is normal here; it is not stuck.`;
 		// The step's pinned note (the longest step says that slow is normal).
 		pinEl.hidden = !s.note;
 		if (s.note && pinEl.textContent !== s.note) pinEl.textContent = s.note;
@@ -180,7 +190,7 @@ export function mountAndroid(el, opts = {}) {
 		say("Checking this browser…");
 		// The SDK (about 0.4 MB of JS, then the 15 MB kernel) loads only now:
 		// the page before Start stays light (S3's budget, journal#342).
-		const { checkSupport, createKernel } = await import("unkernel");
+		const { checkSupport, createKernel, decodeSnapshot } = await import("unkernel");
 		const support = typeof checkSupport === "function" ? await checkSupport() : null;
 		if (support && support.ok === false) throw new Error(`this browser cannot run it: ${JSON.stringify(support)}`);
 		// The preset the image was built with (build-android-image.sh --preset).
@@ -199,10 +209,26 @@ export function mountAndroid(el, opts = {}) {
 			disks: [{ kind: "http", url: new URL(o.image, location.href).href }],
 			onOutput: con.feed,
 		};
+		// The quick start (journal#360, #361): a home-screen snapshot saved in
+		// node and rebound to the image it was saved with (published as
+		// meta.image). Anything that does not fit falls back to the cold boot.
+		let vm = null, memoryMiB = p?.hardware.memory_mib ?? 3072;
+		page.path = "cold";
+		if (o.snapshot) {
+			try {
+				vm = await restoreSnapshot(new URL(o.snapshot, location.href).href, { createKernel, decodeSnapshot, kopts });
+				page.path = "snapshot";
+			} catch (e) {
+				page.restoreError = String(e);
+				progress.usePath("cold");
+				console.warn(`[page] quick start: ${e}`);
+				say(`Quick start not possible (${String(e).slice(0, 120)}); booting from scratch…`);
+				vm = null;
+			}
+		}
 		// The preset's memory, or 2048 MiB if this tab cannot get that much
 		// (wasm32: at most 4 GiB; design journal#275 item 5).
-		let vm, memoryMiB = p?.hardware.memory_mib ?? 3072;
-		for (const mib of [memoryMiB, 2048]) {
+		for (const mib of vm ? [] : [memoryMiB, 2048]) {
 			try {
 				progress.stage("kernel");
 				say(`Starting the kernel: ${cpus} CPUs, ${mib} MiB…`);
@@ -267,6 +293,12 @@ export function mountAndroid(el, opts = {}) {
 		async ({ x, y, down, slot = 0 }) => { d.touch(slot, x, y, down); });
 		globalThis.androidEmu = { describe: () => router.describe(), call: (name, params) => router.call(name, params), register: (name, spec, handler) => { router.register(name, spec, handler); return true; } };
 		page.router = router;
+		if (page.path === "snapshot") {
+			// The snapshot is the home screen already: ready once the
+			// console answers (the restored shell is the saved one).
+			d.sh("su 0 dmesg -n 1", 120).catch(() => {});
+			d.sh("echo restored", 300).then(() => ready("restored from the home-screen snapshot")).catch((e) => console.warn(`[page] after restore: ${e}`));
+		}
 		// The embedder's own apps (EMBED.md): installed, and started if asked, once Android is ready.
 		async function installApps() {
 			for (const a of o.apps ?? []) {
@@ -280,7 +312,52 @@ export function mountAndroid(el, opts = {}) {
 		page.stage = "booting";
 		say("Booting Android…");
 		draw(vm, canvas, page);
-		wireTouch(canvas, width, height);
+		wireTouch(canvas, width, height, { el, d, isReady: () => page.stage === "ready" });
+	}
+
+	/**
+	 * Download the snapshot (meta JSON, then its .gz with a byte count),
+	 * unpack it into one buffer of the raw size, decode it and resume it on
+	 * the image it was rebound to, with an in-memory overlay.
+	 */
+	async function restoreSnapshot(metaUrl, { createKernel, decodeSnapshot, kopts }) {
+		progress.usePath("snapshot");
+		progress.stage("check");
+		const meta = await (await fetch(metaUrl, { cache: "no-cache" })).json();
+		progress.stage("snap-download");
+		const gzUrl = new URL(meta.snapshot, metaUrl).href;
+		const res = await fetch(gzUrl);
+		if (!res.ok) throw new Error(`${gzUrl}: HTTP ${res.status}`);
+		const total = meta.gzBytes;
+		let got = 0, last = 0;
+		const counted = res.body.pipeThrough(new TransformStream({ transform(chunk, c) {
+			got += chunk.byteLength;
+			progress.bytes(got, total);
+			if (got - last > 4 << 20) { last = got; say(`Downloading the saved phone: ${Math.floor((got / total) * 100)}% of ${(total / 1048576).toFixed(0)} MB…`); }
+			c.enqueue(chunk);
+		} }));
+		const raw = new Uint8Array(meta.rawBytes);
+		let at = 0;
+		const rd = counted.pipeThrough(new DecompressionStream("gzip")).getReader();
+		for (;;) {
+			const { value, done } = await rd.read();
+			if (done) break;
+			if (at + value.byteLength > raw.byteLength) throw new Error("the snapshot is larger than its meta says");
+			raw.set(value, at);
+			at += value.byteLength;
+		}
+		if (at !== raw.byteLength) throw new Error(`the snapshot is ${at} bytes, its meta says ${raw.byteLength}`);
+		page.snapshotBytes = { gz: got, raw: at };
+		progress.stage("snap-unpack");
+		say("Unpacking the saved phone…");
+		const snap = decodeSnapshot(raw);
+		progress.stage("snap-restore");
+		say("Resuming Android…");
+		return createKernel({
+			worker: true, restore: snap, transferRestore: true, cpus: snap.cpus,
+			vsock: kopts.vsock, display: kopts.display, onOutput: kopts.onOutput,
+			disks: [{ kind: "http", url: meta.image }],
+		});
 	}
 
 	button.addEventListener("click", start);
@@ -317,17 +394,38 @@ async function draw(vm, canvas, page) {
 }
 
 /** Pointer on the canvas → the evdev touchscreen, one finger, in device pixels; through the API (spec journal#8). */
-function wireTouch(canvas, width, height) {
+function wireTouch(canvas, width, height, { el, d, isReady }) {
 	const at = (e) => {
 		const r = canvas.getBoundingClientRect();
 		return [Math.round(((e.clientX - r.left) / r.width) * width), Math.round(((e.clientY - r.top) / r.height) * height)];
 	};
-	let down = false;
-	const touch = (x, y, isDown) => globalThis.androidEmu.call("touch", { x, y, down: isDown });
+	// The preset's screen sleeps after 60 s without input, as on the phone
+	// (journal#371): a visitor has no power button, so a touch after a pause
+	// wakes the screen first, a hint says so while it is likely off, and
+	// the frame has a power button.
+	const SLEEP_AFTER_MS = 60000, WAKE_IF_IDLE_MS = 50000;
+	let last = Date.now(), chain = Promise.resolve(), down = false;
+	const hint = el.querySelector(".aw-sleep"), power = el.querySelector(".aw-power");
+	const send = (x, y, isDown) => { chain = chain.then(() => globalThis.androidEmu.call("touch", { x, y, down: isDown })); };
 	canvas.style.cursor = "pointer";
-	canvas.addEventListener("pointerdown", (e) => { down = true; canvas.setPointerCapture(e.pointerId); touch(...at(e), true); });
-	canvas.addEventListener("pointermove", (e) => { if (down) touch(...at(e), true); });
-	const up = () => { if (down) { down = false; touch(0, 0, false); } };
+	canvas.addEventListener("pointerdown", (e) => {
+		down = true;
+		canvas.setPointerCapture(e.pointerId);
+		const idle = Date.now() - last;
+		last = Date.now();
+		hint.hidden = true;
+		if (idle > WAKE_IF_IDLE_MS) chain = chain.then(() => d.sh0("input keyevent KEYCODE_WAKEUP", 120)).catch(() => {});
+		send(...at(e), true);
+	});
+	canvas.addEventListener("pointermove", (e) => { if (down) { last = Date.now(); send(...at(e), true); } });
+	const up = () => { if (down) { down = false; last = Date.now(); send(0, 0, false); } };
 	canvas.addEventListener("pointerup", up);
 	canvas.addEventListener("pointercancel", up);
+	power.hidden = false;
+	power.addEventListener("click", () => {
+		last = Date.now();
+		hint.hidden = true;
+		chain = chain.then(() => d.sh0("input keyevent KEYCODE_POWER", 120)).catch(() => {});
+	});
+	setInterval(() => { if (isReady() && Date.now() - last > SLEEP_AFTER_MS) hint.hidden = false; }, 2000);
 }

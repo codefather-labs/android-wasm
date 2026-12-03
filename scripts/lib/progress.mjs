@@ -36,6 +36,7 @@ export const STAGES = Object.freeze([
 	["boot_completed", 90, "Android booted; drawing the home screen", 120],
 	["ready", 100, "Ready", 0],
 ].map(Object.freeze));
+const COLD = STAGES;
 
 /**
  * How long a cold start takes, Start to home screen, in seconds: measured in
@@ -43,6 +44,21 @@ export const STAGES = Object.freeze([
  * W2 runs: 17.5 min under heavy load; boot_completed alone 8 min, journal#303).
  */
 export const TYPICAL_START_S = Object.freeze({ low: 600, high: 900 });
+
+/**
+ * The quick start (journal#360): a saved home screen, downloaded and resumed.
+ * The download step's share of the bar follows the bytes (`bytes()`), not
+ * time. Its typical time is an estimate until the spike measures it
+ * (journal#361); most of it is the download, so a fast line is quicker.
+ */
+export const SNAP_STAGES = Object.freeze([
+	["check", 2, "Checking this browser", 2],
+	["snap-download", 6, "Downloading the saved phone", 60],
+	["snap-unpack", 82, "Unpacking the saved phone", 8],
+	["snap-restore", 90, "Resuming Android", 10],
+	["ready", 100, "Ready", 0],
+].map(Object.freeze));
+export const TYPICAL_QUICK_S = Object.freeze({ low: 30, high: 120 });
 
 /** Things to read while it boots: why it is slow, that slow is not broken, some fun. */
 export const TIPS = Object.freeze([
@@ -72,15 +88,39 @@ export const TIPS = Object.freeze([
  */
 export function createProgress({ onChange, now = () => Date.now(), tipEveryS = 9 } = {}) {
 	let idx = -1, shown = 0, base = 0, t0 = null, tStage = 0, tipAt = Math.floor(Math.random() * TIPS.length), tipT = 0;
+	let path = "cold", STAGES = COLD, typical = TYPICAL_START_S, byteFrac = null;
 	const listeners = new Set(onChange ? [onChange] : []);
 	const p = {
-		/** Move to the step `key` of STAGES (unknown keys and steps already passed are ignored). Returns whether it moved. */
+		/**
+		 * Which way it starts: "snapshot" (the quick start's steps) or "cold".
+		 * Switching to "cold" after a failed quick start goes on from the
+		 * cold boot's steps; the bar does not jump back past what it showed.
+		 */
+		usePath(which) {
+			if (which === path) return;
+			path = which === "snapshot" ? "snapshot" : "cold";
+			STAGES = path === "snapshot" ? SNAP_STAGES : COLD;
+			typical = path === "snapshot" ? TYPICAL_QUICK_S : TYPICAL_START_S;
+			idx = -1;
+			byteFrac = null;
+			emit();
+		},
+		/** The download's share of its step, from bytes received (the quick start). */
+		bytes(got, total) {
+			if (!(total > 0)) return;
+			byteFrac = Math.min(1, got / total);
+			const next = STAGES[idx + 1];
+			if (next) shown = Math.max(shown, base + (next[1] - 0.5 - base) * byteFrac);
+			emit();
+		},
+		/** Move to the step `key` of the path's steps (unknown keys and steps already passed are ignored). Returns whether it moved. */
 		stage(key) {
 			const i = STAGES.findIndex((s) => s[0] === key);
 			if (i <= idx) return false;
 			t0 ??= now();
 			idx = i;
 			tStage = now();
+			byteFrac = null;
 			shown = base = Math.max(shown, STAGES[i][1]);
 			emit();
 			return true;
@@ -93,7 +133,7 @@ export function createProgress({ onChange, now = () => Date.now(), tipEveryS = 9
 			// Measured from this boot's logs (boot_progress_* times, journal#153,
 			// #157, #303); a slow machine just fills it more slowly.
 			const next = STAGES[idx + 1];
-			if (next) {
+			if (next && byteFrac === null) {
 				const tau = Math.max(1, STAGES[idx][3]);
 				const f = 1 - Math.exp(-(now() - tStage) / 1000 / tau);
 				shown = Math.max(shown, base + (next[1] - 0.5 - base) * f);
@@ -102,12 +142,12 @@ export function createProgress({ onChange, now = () => Date.now(), tipEveryS = 9
 			if (el - tipT >= tipEveryS) { tipT = el; tipAt = (tipAt + 1) % TIPS.length; }
 			emit(); // every tick: the elapsed time moves even when the percentage does not
 		},
-		/** { key, step, percent, elapsedS, typical: {low, high}, tip, note (the step's pinned note, or null), done } */
+		/** { key, step, percent, elapsedS, typical: {low, high} seconds, path ("cold"|"snapshot"), tip, note (the step's pinned note, or null), done } */
 		snapshot() {
 			const s = STAGES[idx];
 			return {
 				key: s?.[0] ?? null, step: s?.[2] ?? "Not started", percent: Math.floor(shown),
-				elapsedS: t0 === null ? 0 : Math.round((now() - t0) / 1000), typical: { ...TYPICAL_START_S },
+				elapsedS: t0 === null ? 0 : Math.round((now() - t0) / 1000), typical: { ...typical }, path,
 				tip: TIPS[tipAt], note: s?.[4] ?? null, done: s?.[0] === "ready",
 			};
 		},
@@ -124,5 +164,6 @@ export function createProgress({ onChange, now = () => Date.now(), tipEveryS = 9
 /** One line for a log or a terminal: "42% Android: starting the activity manager … (5:12, usually 10–15 min)". */
 export function progressLine(s) {
 	const m = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
-	return `${String(s.percent).padStart(3)}% ${s.step} (${m(s.elapsedS)}, usually ${s.typical.low / 60}–${s.typical.high / 60} min)`;
+	const usual = s.typical.high < 300 ? `${s.typical.low}–${s.typical.high} s` : `${s.typical.low / 60}–${s.typical.high / 60} min`;
+	return `${String(s.percent).padStart(3)}% ${s.step} (${m(s.elapsedS)}, usually ${usual})`;
 }

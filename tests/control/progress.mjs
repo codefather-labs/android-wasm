@@ -37,6 +37,35 @@ step("other steps have no pinned note", p.snapshot().note === null);
 step("ready is 100% and done", p.snapshot().percent === 100 && p.snapshot().done === true);
 step("the stages are in order of their percent", STAGES.every((s, i) => i === 0 || s[1] > STAGES[i - 1][1]));
 
+// The quick start's path (journal#362): steps, a byte-driven download, the fallback.
+{
+	let clk = 5_000_000;
+	const q = createProgress({ now: () => clk });
+	q.usePath("snapshot");
+	q.stage("check");
+	q.stage("snap-download");
+	q.bytes(0, 400);
+	const a0 = q.snapshot().percent;
+	q.bytes(200, 400);
+	const a1 = q.snapshot().percent;
+	q.bytes(400, 400);
+	const a2 = q.snapshot().percent;
+	step("the quick start's download moves the bar by bytes, not time", a0 === 6 && a1 >= 43 && a1 <= 44 && a2 === 81 && q.snapshot().path === "snapshot", `${a0}% → ${a1}% at half → ${a2}% at all`);
+	q.stage("snap-unpack");
+	q.stage("snap-restore");
+	q.stage("ready");
+	const done = q.snapshot();
+	step("the quick start ends ready with its own typical time", done.done && done.percent === 100 && done.typical.high <= 300 && /usually \d+–\d+ s\)$/.test(progressLine(done)), progressLine(done));
+	const f = createProgress({ now: () => clk });
+	f.usePath("snapshot");
+	f.stage("snap-download");
+	f.bytes(100, 400);
+	f.usePath("cold");
+	f.stage("kernel");
+	const fs = f.snapshot();
+	step("a failed quick start switches to the cold boot's steps without the bar going back", fs.path === "cold" && fs.key === "kernel" && fs.percent >= 6 && fs.typical.low === 600, JSON.stringify({ key: fs.key, percent: fs.percent, path: fs.path }));
+}
+
 // Through makeDevice: Android's boot events move the device's own progress.
 const { makeDevice, consoleSink } = await import("../../scripts/lib/device.mjs");
 let handler = null;

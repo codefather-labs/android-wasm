@@ -80,10 +80,18 @@ export default {
 			server.middlewares.use((req, res, next) => {
 				for (const [k, v] of Object.entries(isolation)) res.setHeader(k, v);
 				const url = (req.url ?? "").split("?")[0];
-				if (url.startsWith("/image/android.ext4")) served.any++;
+				if (url.startsWith("/image/") && url !== "/image/stats") served.any++;
 				if (url === "/image/android.ext4") return serveFile(image, req, res, "application/octet-stream");
 				if (url === "/image/stats") { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(served)); return; }
 				if (url === "/image/android.ext4.preset.json") return serveFile(`${image}.preset.json`, req, res, "application/json");
+				// Other files beside the image (the quick start's post-boot disk
+				// and snapshot, journal#361), by plain name only.
+				const m = /^\/image\/([\w.-]+)$/.exec(url);
+				if (m && m[1] !== "stats") {
+					const f = path.join(path.dirname(image), m[1]);
+					const type = m[1].endsWith(".json") ? "application/json" : "application/octet-stream";
+					return serveFile(f, req, res, type);
+				}
 				next();
 			});
 		},

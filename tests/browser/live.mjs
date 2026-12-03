@@ -30,7 +30,7 @@ try {
 	const shots = new Set();
 	let st = "", last = "";
 	for (;;) {
-		await sleep(30000);
+		await sleep(Number(process.env.POLL_MS ?? 30000));
 		const s = JSON.parse(await ev(`JSON.stringify({ stage: androidPage.stage, error: androidPage.error ?? null, step: document.querySelector(".aw-step")?.textContent, pct: document.querySelector("[data-pct]")?.textContent, time: document.querySelector("[data-time]")?.textContent, err: document.querySelector(".aw-err:not([hidden])")?.textContent ?? null })`));
 		st = s.stage;
 		const line = `${s.step} ${s.pct} ${s.time}`;
@@ -41,8 +41,17 @@ try {
 		if (st === "ready") break;
 		if (secs() > 3600) throw new Error(`not ready after an hour: ${JSON.stringify(s)}`);
 	}
-	step("Start on the live site boots Android to the home screen, with the progress bar to 100%", true, `${secs()} s; ready by ${await ev("androidPage.readyBy")}`);
-	await sleep(3000);
+	const how = JSON.parse(await ev(`JSON.stringify({ path: androidPage.path ?? null, restoreError: androidPage.restoreError ?? null, snapshotBytes: androidPage.snapshotBytes ?? null })`));
+	step("Start on the live site boots Android to the home screen, with the progress bar to 100%", true, `${secs()} s by the ${how.path} path; ready by ${await ev("androidPage.readyBy")}${how.snapshotBytes ? `; snapshot ${(how.snapshotBytes.gz / 1048576).toFixed(0)} MB` : ""}${how.restoreError ? `; quick start failed: ${how.restoreError}` : ""}`);
+	if (process.env.EXPECT_PATH) step(`the start took the ${process.env.EXPECT_PATH} path`, how.path === process.env.EXPECT_PATH, JSON.stringify(how));
+	// The screen shows the phone, not black (journal#375): mean luma of the canvas within 5 s of ready.
+	let luma = 0;
+	for (let i = 0; i < 10 && luma < 20; i++) {
+		await sleep(500);
+		luma = await ev(`(() => { const c = document.querySelector(".aw-screen canvas"), x = c.getContext("2d"), w = c.width, h = c.height; let s = 0, n = 0;
+			for (let y = h * 0.1; y < h * 0.9; y += h / 40) { const d = x.getImageData(0, Math.floor(y), w, 1).data; for (let i = 0; i < d.length; i += 4 * 37) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; } } return Math.round(s / n); })()`);
+	}
+	step("right after ready the screen shows the phone, not black", luma >= 20, `mean luma ${luma}`);
 	await page.shot("s4-live-ready.png");
 	const at = JSON.parse(await ev(`(() => { const b = document.querySelector("[data-attribution]"), r = b.getBoundingClientRect(), c = document.querySelector(".aw-cover");
 		return JSON.stringify({ shown: !b.hidden && r.width > 0 && r.bottom <= innerHeight, text: b.textContent.trim(), href: b.querySelector("a").href, cover: c.hidden }); })()`));

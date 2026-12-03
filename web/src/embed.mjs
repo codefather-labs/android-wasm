@@ -297,7 +297,12 @@ export function mountAndroid(el, opts = {}) {
 			// The snapshot is the home screen already: ready once the
 			// console answers (the restored shell is the saved one).
 			d.sh("su 0 dmesg -n 1", 120).catch(() => {});
-			d.sh("echo restored", 300).then(() => ready("restored from the home-screen snapshot")).catch((e) => console.warn(`[page] after restore: ${e}`));
+			// The restored screen shows nothing until Android draws again (it may
+			// have been off in the saved state, journal#375): wake it first.
+			d.sh("echo restored", 300)
+				.then(() => d.sh0("input keyevent KEYCODE_WAKEUP", 120))
+				.then(() => ready("restored from the home-screen snapshot"))
+				.catch((e) => console.warn(`[page] after restore: ${e}`));
 		}
 		// The embedder's own apps (EMBED.md): installed, and started if asked, once Android is ready.
 		async function installApps() {

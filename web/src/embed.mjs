@@ -23,7 +23,6 @@ import { androidCmdline, consoleSink, makeDevice } from "../../scripts/lib/devic
 import { createRouter } from "../../scripts/lib/router.mjs";
 import { LICENSE, registerDeviceMethods } from "../../scripts/lib/methods.mjs";
 import { createProgress } from "../../scripts/lib/progress.mjs";
-import { layout as biosLayout } from "./bios.mjs";
 
 const CSS = `
 .aw { --aw-accent: #3ddc84; display: flex; flex-direction: column; align-items: center; gap: 10px; height: 100%; min-height: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #c9d1d9; }
@@ -72,23 +71,6 @@ const CSS = `
 .aw-sleep { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: rgba(20,24,28,.85); border: 1px solid rgba(255,255,255,.12);
   color: #e6edf3; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
 .aw-sleep[hidden] { display: none; }
-.aw[data-mode="8bit"] .aw-screen canvas { image-rendering: pixelated; }
-.aw-bios { position: absolute; inset: 0; background: #0000a8; color: #c0c0c0; font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; line-height: 1.15; display: flex; flex-direction: column; overflow: hidden; }
-.aw-bios[hidden] { display: none; }
-.aw-bios pre { margin: 0; padding: 0; white-space: pre; font: inherit; flex: 1; overflow: hidden; }
-.aw-bios .aw-hit { color: #ffff55; cursor: pointer; }
-.aw-bios .aw-hit:hover, .aw-bios .aw-hit:focus-visible { background: #c0c0c0; color: #0000a8; outline: none; }
-.aw-bios-bar { display: flex; justify-content: space-between; gap: 8px; background: #c0c0c0; color: #0000a8; padding: 0 1ch; white-space: nowrap; }
-.aw-bios-bar button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-/* Under the phone, never on the bezel: the attribution has the bezel to itself (journal#397). */
-.aw-tools { display: flex; justify-content: center; gap: 8px; min-height: 20px; }
-.aw-view, .aw-remode { font-size: 11px; line-height: 18px; padding: 0 8px; border-radius: 4px; border: 1px solid #3a4048; background: none; color: #8b949e; cursor: pointer; font-family: ui-monospace, monospace; }
-.aw-view:hover, .aw-view:focus-visible, .aw-remode:hover, .aw-remode:focus-visible { color: var(--aw-accent); border-color: var(--aw-accent); outline: none; }
-.aw-view[hidden], .aw-remode[hidden] { display: none; }
-.aw-modes { display: inline-flex; border: 1px solid #3a4048; border-radius: 999px; padding: 2px; gap: 2px; }
-.aw-modes[hidden] { display: none; }
-.aw-modes button { font: inherit; font-size: 12px; color: #8b949e; background: none; border: 0; border-radius: 999px; padding: 3px 12px; cursor: pointer; }
-.aw-modes button[aria-checked="true"] { background: var(--aw-accent); color: #0b0f14; font-weight: 600; }
 .aw-credit { position: absolute; left: 0; right: 0; bottom: 7px; text-align: center; font-size: 11.5px; line-height: 16px; color: #8b949e; opacity: 1; visibility: visible; white-space: nowrap; overflow: hidden; }
 .aw-credit[hidden] { display: none; }
 .aw-credit a { color: #c9d1d9; text-decoration: underline; text-underline-offset: 2px; }
@@ -97,21 +79,8 @@ const CSS = `
 
 /** Mount the emulator into `el`. Returns { start() } ; window.androidEmu appears once the kernel runs. */
 export function mountAndroid(el, opts = {}) {
-	const o = { image: "/image/android.ext4", preset: null, snapshot: null, autostart: false, apps: [], width: 1440, height: 3120, mode: "hd", ...opts };
-	if (o.mode !== "8bit") o.mode = "hd";
-	// `modes` (docs/MODES.md): per mode { image, snapshot, preset, snapshotMB };
-	// given, the start screen offers HD / 8-bit and the bezel a restart in
-	// the other mode (onModeSwitch, or ?mode= and a reload).
-	const fixedPreset = o.preset;
-	const applyMode = (m) => {
-		o.mode = m === "8bit" ? "8bit" : "hd";
-		if (o.modes?.[o.mode]) Object.assign(o, o.modes[o.mode]);
-		o.preset = o.modes?.[o.mode]?.preset ?? fixedPreset ?? `${o.image}.preset.json`;
-	};
-	applyMode(o.mode);
-	const note = () => o.snapshot
-		? `Quick start${o.mode === "8bit" ? " in 8-bit" : ""}: downloads a saved phone${o.snapshotMB ? ` (about ${o.snapshotMB} MB)` : ""} and resumes it, usually in under a minute or two. Needs desktop Chrome or Edge.`
-		: "Usually ready in 10–15 minutes on a desktop. Downloads about 1.3 GB, all in this tab. Needs desktop Chrome or Edge.";
+	const o = { image: "/image/android.ext4", preset: null, snapshot: null, autostart: false, apps: [], width: 1440, height: 3120, ...opts };
+	o.preset ??= `${o.image}.preset.json`;
 	if (!document.getElementById("aw-style")) {
 		const st = document.createElement("style");
 		st.id = "aw-style";
@@ -119,7 +88,6 @@ export function mountAndroid(el, opts = {}) {
 		document.head.append(st);
 	}
 	el.classList.add("aw");
-	el.dataset.mode = o.mode;
 	el.innerHTML = `
 	<div class="aw-phone" style="--aw-aspect: ${o.width} / ${o.height}">
 		<button class="aw-power" type="button" title="Power button" aria-label="Power button" hidden></button>
@@ -127,12 +95,10 @@ export function mountAndroid(el, opts = {}) {
 		<div class="aw-screen">
 			<canvas width="${o.width}" height="${o.height}" aria-label="Android screen"></canvas>
 			<div class="aw-sleep" role="status" hidden>Screen off · tap it to wake</div>
-			<div class="aw-bios" hidden><pre aria-label="The screen as text"></pre><div class="aw-bios-bar"><button type="button" data-bios-refresh>F5 Refresh</button><span data-bios-state></span><button type="button" data-bios-exit>ESC Screen</button></div></div>
 			<div class="aw-cover">
 				<div class="aw-logo" aria-hidden="true">▶</div>
 				<button class="aw-start" type="button" data-start>Start Android</button>
-				<div class="aw-modes" role="radiogroup" aria-label="Display mode" ${o.modes ? "" : "hidden"}><button type="button" role="radio" data-mode="hd" title="The phone's own 1440x3120 screen">HD</button><button type="button" role="radio" data-mode="8bit" title="A 360x780 screen, pixel by pixel, no animations: much less work for your CPU">8-bit</button></div>
-				<div class="aw-note">${note()}</div>
+				<div class="aw-note">${o.snapshot ? "Quick start: downloads a saved phone (about 360 MB) and resumes it, usually in under a minute or two. Needs desktop Chrome or Edge." : "Usually ready in 10–15 minutes on a desktop. Downloads about 1.3 GB, all in this tab. Needs desktop Chrome or Edge."}</div>
 				<div class="aw-progress" hidden role="progressbar" aria-label="Starting Android" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
 					<div class="aw-step">Starting…</div>
 					<div class="aw-bar"><i></i></div>
@@ -149,14 +115,13 @@ export function mountAndroid(el, opts = {}) {
 			</div>
 		</div>
 	</div>
-	<div class="aw-tools"><button class="aw-view" type="button" title="Switch to the BIOS text view (no screen drawing)" hidden>BIOS</button><button class="aw-remode" type="button" hidden></button></div>
 	<div class="aw-status" role="status"></div>
 `;
 	const canvas = el.querySelector("canvas");
 	const cover = el.querySelector(".aw-cover");
 	const button = el.querySelector("[data-start]");
 	const statusEl = el.querySelector(".aw-status");
-	const page = (globalThis.androidPage = { stage: "idle", events: [], log: [], mode: o.mode, view: "screen" });
+	const page = (globalThis.androidPage = { stage: "idle", events: [], log: [] });
 	const say = (s) => { statusEl.textContent = s; console.log(`[page] ${s}`); };
 	// The start-up progress is the engine's (scripts/lib/progress.mjs): the
 	// same model the node driver logs and the API's status returns. This
@@ -189,34 +154,12 @@ export function mountAndroid(el, opts = {}) {
 	});
 	page.progress = progress;
 	let started = false;
-	const modeButtons = [...el.querySelectorAll(".aw-modes button")];
-	const showMode = () => {
-		el.dataset.mode = page.mode = o.mode;
-		modeButtons.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === o.mode)));
-		el.querySelector(".aw-note").textContent = note();
-	};
-	modeButtons.forEach((b) => b.addEventListener("click", () => { if (!started) { applyMode(b.dataset.mode); showMode(); } }));
-	showMode();
-	if (o.modes) {
-		const other = o.mode === "8bit" ? "hd" : "8bit", re = el.querySelector(".aw-remode");
-		re.textContent = other === "8bit" ? "8-BIT" : "HD";
-		re.title = `Restart in ${other === "8bit" ? "8-bit" : "HD"} mode`;
-		re.addEventListener("click", () => {
-			const m = o.mode === "8bit" ? "hd" : "8bit";
-			if (o.onModeSwitch) return o.onModeSwitch(m);
-			const u = new URL(location.href);
-			u.searchParams.set("mode", m);
-			u.searchParams.set("autostart", "1");
-			location.assign(u.href);
-		});
-	}
 	async function start() {
 		if (started) return;
 		started = true;
 		button.disabled = true;
 		button.hidden = true;
 		el.querySelector(".aw-note").hidden = true;
-		el.querySelector(".aw-modes").hidden = true;
 		el.querySelector(".aw-logo").hidden = true;
 		errEl.hidden = true;
 		prog.hidden = false;
@@ -253,11 +196,8 @@ export function mountAndroid(el, opts = {}) {
 		// The preset the image was built with (build-android-image.sh --preset).
 		const preset = await (await fetch(o.preset)).json().catch(() => null);
 		const p = preset?.preset;
-		// 8bit (docs/MODES.md, spec journal#383): Android itself runs on a
-		// display a quarter as wide and high, with the same layout in dp.
-		const scale = o.mode === "8bit" ? 4 : 1;
-		const width = (p?.display.width ?? o.width) / scale, height = (p?.display.height ?? o.height) / scale;
-		const dpi = (p?.display.density ?? 600) / scale, cpus = p?.hardware.cpus ?? 2;
+		const width = p?.display.width ?? o.width, height = p?.display.height ?? o.height;
+		const dpi = p?.display.density ?? 600, cpus = p?.hardware.cpus ?? 2;
 		canvas.width = width;
 		canvas.height = height;
 		el.querySelector(".aw-phone").style.setProperty("--aw-aspect", `${width} / ${height}`);
@@ -312,14 +252,6 @@ export function mountAndroid(el, opts = {}) {
 			// The loader shows the attribution while it boots; from here the
 			// phone's bezel does (LICENSE-ATTRIBUTION.md): always one on screen.
 			setTimeout(() => { cover.hidden = true; el.querySelector("[data-attribution]").hidden = false; }, 600);
-			el.querySelector(".aw-view").hidden = false;
-			el.querySelector(".aw-remode").hidden = !o.modes;
-			if (o.mode === "8bit") {
-				// No animations (spec journal#383 item 2): a runtime switch of this
-				// mode; the 8bit snapshot already has it, setting it again is cheap.
-				d.sh0("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0", 300)
-					.then(() => { page.animationsOff = true; }).catch((e) => console.warn(`[page] animations: ${e}`));
-			}
 			installApps().catch((e) => console.warn(`[page] apps: ${e}`));
 			say(`${p ? `${p.build.manufacturer} ${p.build.model}` : "Android"} is ready`);
 		};
@@ -351,7 +283,7 @@ export function mountAndroid(el, opts = {}) {
 		// The AI router (spec journal#8 + journal#226, W2 journal#277).
 		const router = registerDeviceMethods(createRouter(), d, {
 			preset,
-			status: () => ({ stage: page.stage, mode: page.mode, view: page.view, memoryMiB: page.memoryMiB, memoryFallback: page.memoryFallback, readyBy: page.readyBy ?? null, error: page.error ?? null }),
+			status: () => ({ stage: page.stage, memoryMiB: page.memoryMiB, memoryFallback: page.memoryFallback, readyBy: page.readyBy ?? null, error: page.error ?? null }),
 			encodePng,
 			fetchBytes: async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()),
 		});
@@ -359,11 +291,6 @@ export function mountAndroid(el, opts = {}) {
 			params: { type: "object", properties: { x: { type: "integer" }, y: { type: "integer" }, down: { type: "boolean" }, slot: { type: "integer", minimum: 0, maximum: 9 } }, required: ["x", "y", "down"], additionalProperties: false },
 			result: { type: "object" } },
 		async ({ x, y, down, slot = 0 }) => { d.touch(slot, x, y, down); });
-		const bios = wireBios(el, { width, height, d, page, router });
-		router.register("view", { group: "screen", description: "Show the screen as pixels (\"screen\") or as the BIOS text view (\"bios\": the view tree as characters, no screen drawing). The display mode (hd/8bit) is chosen before start and is in status.",
-			params: { type: "object", properties: { view: { type: "string", enum: ["screen", "bios"] } }, required: ["view"], additionalProperties: false },
-			result: { type: "object", properties: { view: { type: "string" } } } },
-		async ({ view }) => { await bios.set(view); return { view: page.view }; });
 		globalThis.androidEmu = { describe: () => router.describe(), call: (name, params) => router.call(name, params), register: (name, spec, handler) => { router.register(name, spec, handler); return true; } };
 		page.router = router;
 		if (page.path === "snapshot") {
@@ -389,7 +316,7 @@ export function mountAndroid(el, opts = {}) {
 		}
 		page.stage = "booting";
 		say("Booting Android…");
-		draw(vm, canvas, page, { minGapMs: o.mode === "8bit" ? 100 : 0 });
+		draw(vm, canvas, page);
 		wireTouch(canvas, width, height, { el, d, isReady: () => page.stage === "ready" });
 	}
 
@@ -453,91 +380,11 @@ async function encodePng(f) {
 	return btoa(bin);
 }
 
-/**
- * The BIOS view (spec journal#383 item 3): the view tree as characters over
- * the screen. Refreshed on entering, after each tap (1.5 s later) and on
- * Refresh; never on a timer, as each dump costs the guest CPU.
- */
-function wireBios(el, { width, height, d, page, router }) {
-	const box = el.querySelector(".aw-bios"), pre = box.querySelector("pre"), state = box.querySelector("[data-bios-state]");
-	const btn = el.querySelector(".aw-view"), canvas = el.querySelector("canvas");
-	let busy = null, again = false;
-	const render = (xml) => {
-		// The font's own advance and line height, measured at 100 px
-		// (journal#397: a guessed 0.6 em let the grid overflow).
-		const r = box.getBoundingClientRect();
-		const probe = document.createElement("span");
-		probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font-size:100px;line-height:inherit";
-		probe.textContent = "═".repeat(20);
-		box.append(probe);
-		const adv = probe.getBoundingClientRect().width / 20 / 100, lh = probe.getBoundingClientRect().height / 100;
-		probe.remove();
-		const cols = 36, fs = Math.floor((r.width / ((cols + 2) * adv)) * 100) / 100;
-		pre.style.fontSize = box.style.fontSize = `${fs}px`;
-		// The bar is one line; the grid has a border line above and below.
-		const rows = Math.max(8, Math.floor(r.height / (fs * lh)) - 3);
-		const g = biosLayout(xml, { width, height, cols, rows, title: "ANDROID · BIOS VIEW" });
-		pre.textContent = "";
-		const byRow = new Map();
-		for (const h of g.hits) byRow.set(h.row, [...(byRow.get(h.row) ?? []), h]);
-		g.lines.forEach((line, i) => {
-			let at = 0;
-			for (const h of (byRow.get(i) ?? []).sort((a, b) => a.col - b.col)) {
-				pre.append(line.slice(at, h.col));
-				const s = document.createElement("span");
-				s.className = "aw-hit";
-				s.tabIndex = 0;
-				s.textContent = line.slice(h.col, h.col + h.len);
-				s.title = `Tap ${h.label}`;
-				const go = () => tap(h);
-				s.addEventListener("click", go);
-				s.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
-				pre.append(s);
-				at = h.col + h.len;
-			}
-			pre.append(`${line.slice(at)}\n`);
-		});
-		page.bios = { hits: g.hits.length, lines: g.lines };
-	};
-	const refresh = () => {
-		if (busy) { again = true; return busy; }
-		state.textContent = "reading…";
-		busy = d.uiDump({ tries: 2, everyS: 3 }).then(render, (e) => render(`${e}`))
-			.finally(() => { busy = null; state.textContent = ""; if (again && page.view === "bios") { again = false; refresh(); } });
-		return busy;
-	};
-	const tap = async (h) => {
-		state.textContent = `tap ${h.label}`;
-		await router.call("tap", { x: h.x, y: h.y });
-		setTimeout(refresh, 1500);
-	};
-	const set = async (view) => {
-		page.view = view === "bios" ? "bios" : "screen";
-		box.hidden = page.view !== "bios";
-		canvas.style.visibility = page.view === "bios" ? "hidden" : "";
-		btn.textContent = page.view === "bios" ? "SCREEN" : "BIOS";
-		btn.title = page.view === "bios" ? "Back to the screen" : "Switch to the BIOS text view (no screen drawing)";
-		if (page.view === "bios") await refresh();
-	};
-	btn.addEventListener("click", () => set(page.view === "bios" ? "screen" : "bios"));
-	box.querySelector("[data-bios-refresh]").addEventListener("click", () => refresh());
-	box.querySelector("[data-bios-exit]").addEventListener("click", () => set("screen"));
-	box.addEventListener("keydown", (e) => { if (e.key === "F5") { e.preventDefault(); refresh(); } if (e.key === "Escape") set("screen"); });
-	return { set, refresh };
-}
-
 /** Frames to the canvas as they come (readFrame waits for a fresh one). */
-async function draw(vm, canvas, page, { minGapMs = 0 } = {}) {
+async function draw(vm, canvas, page) {
 	const ctx = canvas.getContext("2d");
-	let last = 0;
 	for (;;) {
 		try {
-			// The BIOS view shows no pixels: no frames are read or drawn.
-			if (page.view === "bios") { await new Promise((r) => setTimeout(r, 250)); continue; }
-			// 8bit: at most one frame per minGapMs (10 per second).
-			const wait = last + minGapMs - performance.now();
-			if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-			last = performance.now();
 			const f = await vm.readFrame();
 			if (f) {
 				const data = f.data instanceof Uint8ClampedArray ? f.data : new Uint8ClampedArray(f.data.buffer ?? f.data, f.data.byteOffset ?? 0, f.width * f.height * 4);

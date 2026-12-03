@@ -21,27 +21,6 @@ presses Start.
 The element's height sets the phone's size; the phone keeps the preset's
 aspect ratio. `site/` is a complete example that builds with Vite.
 
-### Display modes and the quick start
-
-`mode: "8bit"` runs Android on a quarter-size screen (360x780, pixelated, at
-most 10 frames a second, no animations): much less work for the visitor's CPU.
-`snapshot` points at a quick-start meta JSON (a saved home screen; see
-DEPLOY.md). To offer both modes, give each its files; the start screen then
-has an HD / 8-bit toggle and the frame a button to restart in the other mode:
-
-```js
-mountAndroid(el, {
-  mode: "8bit",
-  modes: {
-    hd:     { image: "/image/android-home.ext4",      snapshot: "/image/android-home.kwsnap.json",      snapshotMB: 360 },
-    "8bit": { image: "/image/android-home-8bit.ext4", snapshot: "/image/android-home-8bit.kwsnap.json", snapshotMB: 350 },
-  },
-});
-```
-
-A **BIOS** button under the phone shows the screen as text (buttons as
-`[labels]` you click) and stops drawing frames. Details: [MODES.md](MODES.md).
-
 ## What the frame shows
 
 - before Start: a cover with **Start Android** and what starting costs;

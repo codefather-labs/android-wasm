@@ -6,18 +6,11 @@
 import { mountAndroid } from "../../web/src/embed.mjs";
 
 const q = new URLSearchParams(location.search);
-// The default display mode (docs/MODES.md); the user's choice journal#384.
-const DEFAULT_MODE = "hd";
-// The quick start (journal#360): per mode, a saved home screen and the disk
-// it was saved with; ?snapshot=none boots from scratch (the fallback's path).
-const cold = q.get("snapshot") === "none";
-const modes = {
-	hd: { image: cold ? "/image/android.ext4" : "/image/android-home.ext4", snapshot: cold ? null : "/image/android-home.kwsnap.json", snapshotMB: 360 },
-	"8bit": { image: cold ? "/image/android.ext4" : "/image/android-home-8bit.ext4", snapshot: cold ? null : "/image/android-home-8bit.kwsnap.json", snapshotMB: 350 },
-};
 const emu = mountAndroid(document.getElementById("device"), {
-	mode: q.get("mode") ?? DEFAULT_MODE,
-	modes,
+	// The quick start (journal#360): a saved home screen and the disk it was
+	// saved with; ?snapshot=none boots from scratch (the fallback's own path).
+	image: q.get("image") ?? (q.get("snapshot") === "none" ? "/image/android.ext4" : "/image/android-home.ext4"),
+	snapshot: q.get("snapshot") === "none" ? null : (q.get("snapshot") ?? "/image/android-home.kwsnap.json"),
 	autostart: q.get("autostart") === "1",
 });
 document.getElementById("go").addEventListener("click", () => {

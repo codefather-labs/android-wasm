@@ -126,10 +126,10 @@ export function consoleSink({ onText } = {}) {
  * devtmpfs.mount=0 for kernels built before CONFIG_DEVTMPFS_MOUNT was turned
  * off (journal#141).
  */
-export function androidCmdline(dpi) {
+export function androidCmdline(dpi, extra = "") {
 	return "console=hvc0 root=/dev/wda rw init=/init devtmpfs.mount=0 -- " +
 		"androidboot.redroid_gpu_mode=guest androidboot.selinux=permissive androidboot.console=hvc0 " +
-		`androidboot.redroid_dpi=${Number(dpi)}`;
+		`androidboot.redroid_dpi=${Number(dpi)}` + (extra ? ` ${extra}` : "");
 }
 
 /**

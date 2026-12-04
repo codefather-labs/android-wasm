@@ -86,7 +86,7 @@ export function png(frame) {
  * kernel command line is device.mjs's androidCmdline().
  */
 export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
-	consoleLog, persist = false, restore, events = true, log = (s) => console.log(s) } = {}) {
+	consoleLog, persist = false, restore, events = true, cmdlineExtra = "", log = (s) => console.log(s) } = {}) {
 	// The device preset the image was built with (IMAGE.preset.json, written
 	// by build-android-image.sh --preset; spec journal#218): the screen,
 	// density, CPUs and memory come from it. Arguments given here still win.
@@ -109,7 +109,7 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 	// unchanged, so it runs with snapshot (in-memory) writes.
 	const boot = restore
 		? { worker: true, restore: decodeSnapshot(new Uint8Array(readFileSync(restore))) }
-		: { worker: true, cpus, memoryMiB, initrd: null, cmdline: androidCmdline(dpi) };
+		: { worker: true, cpus, memoryMiB, initrd: null, cmdline: androidCmdline(dpi, cmdlineExtra) };
 	const vm = await createKernel({
 		...boot,
 		// The event bridge (overlay/redroid/files/vendor/etc/init/kwevents.rc)

@@ -116,8 +116,13 @@ try {
 	const s1 = JSON.parse(await ev(`(async () => JSON.stringify({ hint: !document.querySelector(".aw-sleep").hidden, awake: await androidPage.device.isAwake() }))()`));
 	step("after a minute idle the screen sleeps with a hint; one tap wakes it", s0.hint && s0.awake === false && !s1.hint && s1.awake === true, JSON.stringify({ before: s0, after: s1 }));
 	await ev(`document.querySelector(".aw-power").click()`);
-	await sleep(8000);
-	const off = JSON.parse(await ev(`(async () => JSON.stringify({ awake: await androidPage.device.isAwake(), button: !document.querySelector(".aw-power").hidden }))()`));
+	// Polled, not a fixed wait: on a loaded host the key takes longer (journal#146, #457).
+	let off = {};
+	for (let i = 0; i < 12; i++) {
+		await sleep(5000);
+		off = JSON.parse(await ev(`(async () => JSON.stringify({ awake: await androidPage.device.isAwake(), button: !document.querySelector(".aw-power").hidden }))()`));
+		if (off.awake === false) break;
+	}
 	step("the frame's power button turns the screen off", off.button && off.awake === false, JSON.stringify(off));
 	const st1 = await stats();
 	console.log(`[restore] measured: Start → ready ${tReady.toFixed(1)} s; snapshot ${sb ? `${sb.gz} B gz / ${sb.raw} B raw` : "-"}; image read until ready ${(st0.bytes / 1048576).toFixed(1)} MiB in ${st0.requests} requests, until the end ${(st1.bytes / 1048576).toFixed(1)} MiB; total ${secs()} s`);

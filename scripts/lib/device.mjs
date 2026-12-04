@@ -126,9 +126,21 @@ export function consoleSink({ onText } = {}) {
  * devtmpfs.mount=0 for kernels built before CONFIG_DEVTMPFS_MOUNT was turned
  * off (journal#141).
  */
-export function androidCmdline(dpi, extra = "") {
+export function androidCmdline(dpi, extra = "", gpuMode = "guest") {
+	// gpuMode: redroid's gpu_config.sh mode, "guest" (ANGLE on SwiftShader)
+	// or "host" (Mesa on a DRM render node: virtio-gpu + virgl, journal#441).
+	// Once only: ro.boot.* properties take their first value.
 	return "console=hvc0 root=/dev/wda rw init=/init devtmpfs.mount=0 -- " +
-		"androidboot.redroid_gpu_mode=guest androidboot.selinux=permissive androidboot.console=hvc0 " +
+		`androidboot.redroid_gpu_mode=${gpuMode === "host" ? "host" : "guest"} ` +
+		// Host mode needs the render node named: without debugfs, redroid's
+		// gpu_config.sh exits at `cd /sys/kernel/debug/dri` before choosing
+		// Mesa (journal#449).
+		(gpuMode === "host" ? "androidboot.redroid_gpu_node=/dev/dri/renderD128 " : "") +
+		// …and redroid's own HWC (hwcomposer.redroid, a dummy): the composer's
+		// fallback to gralloc's fb0 fails with gbm buffers (journal#450).
+		// Nothing presents to the page yet in this mode.
+		(gpuMode === "host" ? "androidboot.hardware=redroid " : "") +
+		"androidboot.selinux=permissive androidboot.console=hvc0 " +
 		`androidboot.redroid_dpi=${Number(dpi)}` + (extra ? ` ${extra}` : "");
 }
 

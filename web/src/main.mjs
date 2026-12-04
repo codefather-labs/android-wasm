@@ -12,5 +12,9 @@ mountAndroid(document.getElementById("device"), {
 	image: q.get("image") ?? "/image/android.ext4",
 	preset: q.get("preset") ?? undefined,
 	snapshot: q.get("snapshot") ?? undefined, // the quick start's meta JSON (journal#361)
+	// ?gpu=virgl: GPU mode; ?gpu=choice: the CPU/GPU choice on the start screen (docs/GPU.md, journal#454)
+	gpu: q.get("gpu") === "virgl" ? "virgl" : undefined,
+	gpuChoice: q.get("gpu") === "choice",
+	gpuImage: q.get("gpuImage") ?? undefined,
 	autostart: q.get("autostart") === "1",
 });

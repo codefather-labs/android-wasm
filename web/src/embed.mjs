@@ -41,6 +41,10 @@ const CSS = `
 .aw-start:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .aw-start:disabled { opacity: .6; cursor: default; transform: none; }
 .aw-note { font-size: 12px; color: #8b949e; max-width: 26ch; }
+.aw-modes { display: inline-flex; border: 1px solid #3a4048; border-radius: 999px; padding: 2px; gap: 2px; }
+.aw-modes[hidden] { display: none; }
+.aw-modes button { font: inherit; font-size: 12px; color: #8b949e; background: none; border: 0; border-radius: 999px; padding: 3px 14px; cursor: pointer; }
+.aw-modes button[aria-checked="true"] { background: var(--aw-accent); color: #0b0f14; font-weight: 600; }
 .aw-cover.aw-glass { background: linear-gradient(180deg, rgba(5,7,6,.25), rgba(5,7,6,.82) 70%); justify-content: flex-end; padding-bottom: 12%; }
 .aw-progress { width: min(82%, 260px); display: flex; flex-direction: column; gap: 8px; }
 .aw-progress[hidden] { display: none; }
@@ -79,8 +83,26 @@ const CSS = `
 
 /** Mount the emulator into `el`. Returns { start() } ; window.androidEmu appears once the kernel runs. */
 export function mountAndroid(el, opts = {}) {
-	const o = { image: "/image/android.ext4", preset: null, snapshot: null, autostart: false, apps: [], width: 1440, height: 3120, ...opts };
-	o.preset ??= `${o.image}.preset.json`;
+	const o = { image: "/image/android.ext4", preset: null, snapshot: null, autostart: false, apps: [], width: 1440, height: 3120, gpu: null, ...opts };
+	// `gpu: "virgl"` (docs/GPU.md, spec journal#431, spike G1 journal#441):
+	// unkernel's virtio-gpu with virglrenderer on this page's WebGL2, and
+	// Android in redroid's host GPU mode (Mesa virgl). Cold boot only: a
+	// snapshot cannot hold 3D state (journal#438).
+	if (o.gpu !== "virgl") o.gpu = null;
+	// The CPU/GPU choice before Start (G3, journal#454): `gpuChoice: true`
+	// shows it when this browser has a real GPU; remembered in localStorage.
+	// GPU mode boots cold from a clean image (`gpuImage`; the quick start's
+	// post-boot disk does not boot cold, journal#407).
+	const cpuSetup = { image: o.image, snapshot: o.snapshot, preset: o.preset };
+	const gpuInfo = o.gpuChoice ? detectGpu() : null;
+	const fellBack = sessionStorage.getItem("aw-gpu-fallback");
+	if (gpuInfo?.real && !o.gpu && !fellBack && localStorage.getItem("aw-gpu") === "gpu") o.gpu = "virgl";
+	const applyGpu = (on) => {
+		o.gpu = on ? "virgl" : null;
+		Object.assign(o, on ? { image: o.gpuImage ?? "/image/android.ext4", snapshot: null, preset: cpuSetup.preset } : cpuSetup);
+		o.preset = (on ? null : cpuSetup.preset) ?? `${o.image}.preset.json`;
+	};
+	applyGpu(!!o.gpu);
 	if (!document.getElementById("aw-style")) {
 		const st = document.createElement("style");
 		st.id = "aw-style";
@@ -98,7 +120,8 @@ export function mountAndroid(el, opts = {}) {
 			<div class="aw-cover">
 				<div class="aw-logo" aria-hidden="true">▶</div>
 				<button class="aw-start" type="button" data-start>Start Android</button>
-				<div class="aw-note">${o.snapshot ? "Quick start: downloads a saved phone (about 360 MB) and resumes it, usually in under a minute or two. Needs desktop Chrome or Edge." : "Usually ready in 10–15 minutes on a desktop. Downloads about 1.3 GB, all in this tab. Needs desktop Chrome or Edge."}</div>
+				<div class="aw-modes" role="radiogroup" aria-label="Run on" hidden><button type="button" role="radio" data-run="cpu" title="Software graphics on your CPU: the quick start">CPU</button><button type="button" role="radio" data-run="gpu" title="">GPU</button></div>
+				<div class="aw-note"></div>
 				<div class="aw-progress" hidden role="progressbar" aria-label="Starting Android" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
 					<div class="aw-step">Starting…</div>
 					<div class="aw-bar"><i></i></div>
@@ -154,12 +177,35 @@ export function mountAndroid(el, opts = {}) {
 	});
 	page.progress = progress;
 	let started = false;
+	const noteEl = el.querySelector(".aw-note"), runEl = el.querySelector(".aw-modes");
+	const showRun = () => {
+		page.gpu = o.gpu ?? "cpu";
+		runEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String((b.dataset.run === "gpu") === !!o.gpu)));
+		noteEl.textContent = o.gpu
+			? `GPU (${gpuInfo?.name ?? "WebGL2"}): Android draws on your graphics card. A full start, a few minutes; then apps open several times faster. Experimental.`
+			: o.snapshot
+				? "Quick start: downloads a saved phone (about 360 MB) and resumes it, usually in under a minute or two. Needs desktop Chrome or Edge."
+				: "Usually ready in 10–15 minutes on a desktop. Downloads about 1.3 GB, all in this tab. Needs desktop Chrome or Edge.";
+	};
+	if (gpuInfo?.real) {
+		runEl.hidden = false;
+		runEl.querySelector('[data-run="gpu"]').title = `Hardware graphics on ${gpuInfo.name}`;
+		runEl.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+			if (started) return;
+			applyGpu(b.dataset.run === "gpu");
+			localStorage.setItem("aw-gpu", o.gpu ? "gpu" : "cpu");
+			showRun();
+		}));
+	}
+	showRun();
+	if (fellBack) { say(`GPU start failed (${fellBack}); running on the CPU.`); sessionStorage.removeItem("aw-gpu-fallback"); }
 	async function start() {
 		if (started) return;
 		started = true;
 		button.disabled = true;
 		button.hidden = true;
 		el.querySelector(".aw-note").hidden = true;
+		runEl.hidden = true;
 		el.querySelector(".aw-logo").hidden = true;
 		errEl.hidden = true;
 		prog.hidden = false;
@@ -168,6 +214,14 @@ export function mountAndroid(el, opts = {}) {
 		try {
 			await boot();
 		} catch (e) {
+			// A GPU start that fails falls back to the CPU (spec journal#431 item 2):
+			// the choice is reset and the page reloads on the CPU, saying why.
+			if (o.gpu && o.gpuChoice) {
+				sessionStorage.setItem("aw-gpu-fallback", String(e).slice(0, 160));
+				localStorage.setItem("aw-gpu", "cpu");
+				location.reload();
+				return;
+			}
 			clearInterval(tick);
 			page.stage = "error";
 			page.error = String(e);
@@ -204,7 +258,8 @@ export function mountAndroid(el, opts = {}) {
 		page.preset = preset;
 		const con = consoleSink({ onText: (t) => { page.log.push(t); if (page.log.length > 2000) page.log.splice(0, 1000); } });
 		const kopts = {
-			worker: true, cpus, initrd: null, cmdline: androidCmdline(dpi),
+			worker: true, cpus, initrd: null, cmdline: androidCmdline(dpi, o.gpu ? `androidboot.redroid_width=${width} androidboot.redroid_height=${height}` : "", o.gpu ? "host" : "guest"),
+			...(o.gpu ? { gl: true, gpu: true } : {}),
 			vsock: true, display: { width, height },
 			disks: [{ kind: "http", url: new URL(o.image, location.href).href }],
 			onOutput: con.feed,
@@ -283,7 +338,7 @@ export function mountAndroid(el, opts = {}) {
 		// The AI router (spec journal#8 + journal#226, W2 journal#277).
 		const router = registerDeviceMethods(createRouter(), d, {
 			preset,
-			status: () => ({ stage: page.stage, memoryMiB: page.memoryMiB, memoryFallback: page.memoryFallback, readyBy: page.readyBy ?? null, error: page.error ?? null }),
+			status: () => ({ stage: page.stage, gpu: o.gpu ?? "cpu", memoryMiB: page.memoryMiB, memoryFallback: page.memoryFallback, readyBy: page.readyBy ?? null, error: page.error ?? null }),
 			encodePng,
 			fetchBytes: async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()),
 		});
@@ -378,6 +433,25 @@ async function encodePng(f) {
 	let bin = "";
 	for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode(...buf.subarray(i, i + 32768));
 	return btoa(bin);
+}
+
+/**
+ * This browser's WebGL2 renderer, and whether it is a real GPU: SwiftShader,
+ * llvmpipe, softpipe, lavapipe and WARP are software (journal#454).
+ */
+function detectGpu() {
+	try {
+		const g = document.createElement("canvas").getContext("webgl2");
+		if (!g) return { real: false, name: null };
+		const ext = g.getExtension("WEBGL_debug_renderer_info");
+		const name = String(g.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : g.RENDERER));
+		g.getExtension("WEBGL_lose_context")?.loseContext();
+		const real = !/swiftshader|llvmpipe|softpipe|lavapipe|warp|basic render/i.test(name);
+		const short = name.replace(/^ANGLE \(([^,]+), (.+?)(?: \(0x[0-9a-f]+\))?(?:,.*)?\)$/i, "$2").replace(/ Direct3D.*$| \(.*$/i, "").trim();
+		return { real, name: short || name };
+	} catch {
+		return { real: false, name: null };
+	}
 }
 
 /** Frames to the canvas as they come (readFrame waits for a fresh one). */

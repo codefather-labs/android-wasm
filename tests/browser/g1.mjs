@@ -59,8 +59,25 @@ ws.onmessage = (m) => {
 	if (d.method === "Runtime.exceptionThrown") appendFileSync(consoleFile, `EXCEPTION: ${d.params.exceptionDetails?.exception?.description ?? d.params.exceptionDetails?.text}\n`);
 };
 const send = (method, params = {}) => new Promise((r) => { const id = ++seq; pending.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+// A page that stops answering is paused through the debugger and its stack
+// saved (journal#471: run 2 hung with no message).
+let dumped = false;
+async function dumpStack(why) {
+	if (dumped) return;
+	dumped = true;
+	await send("Debugger.enable");
+	const paused = new Promise((r) => { const prev = ws.onmessage; ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method === "Debugger.paused") { ws.onmessage = prev; r(d.params); } else prev(m); }; });
+	await send("Debugger.pause");
+	const p = await Promise.race([paused, sleep(30000).then(() => null)]);
+	const stack = p ? p.callFrames.map((f) => `${f.functionName || "(anon)"} ${f.url.replace(/^.*\//, "")}:${f.location.lineNumber + 1}`).join("\n") : "no pause within 30 s (the page's thread does not run JS?)";
+	appendFileSync(consoleFile, `\n--- page unresponsive (${why}): main-thread stack ---\n${stack}\n`);
+	await report(`page unresponsive (${why}); stack: ${stack.split("\n").slice(0, 6).join(" ← ")}`);
+	await send("Debugger.resume").catch(() => {});
+}
 const ev = async (expression) => {
-	const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+	const r = await Promise.race([send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }),
+		sleep(120000).then(() => null)]);
+	if (!r) { await dumpStack(`no answer in 120 s to ${expression.slice(0, 60)}`); throw new Error("page unresponsive"); }
 	if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text);
 	return r.result?.result?.value;
 };
@@ -96,7 +113,12 @@ try {
 		const shot = await sh0("input keyevent KEYCODE_WAKEUP; sleep 2; screencap -p /data/local/tmp/g1.png; stat -c %s /data/local/tmp/g1.png", 300);
 		const bytes = Number(shot.trim().split(/\s+/).pop());
 		const sc = await luma();
-		await step("Android's screenshot shows a screen", bytes > 30000, `screencap PNG ${bytes} B; page canvas ${JSON.stringify(sc)}`);
+		await step("Android's screenshot shows a screen", bytes > 30000, `screencap PNG ${bytes} B`);
+		// G5 (journal#466): with hwcomposer.kwdrm the page shows the GPU frame too.
+		let pc = sc;
+		for (let i = 0; i < 20 && (pc.luma <= 20 || pc.colours < 40); i++) { await sleep(1500); pc = await luma(); }
+		await step("the page canvas shows the phone", pc.luma > 20 && pc.colours >= 40, JSON.stringify(pc));
+		await send("Page.captureScreenshot", { format: "png" }).then((r) => r.result?.data && writeFileSync(path.join(outDir, `g1-${MODE}-page.png`), Buffer.from(r.result.data, "base64")));
 		const times = [];
 		for (let i = 1; i <= 3; i++) {
 			await sh0("input keyevent KEYCODE_WAKEUP; am force-stop com.android.settings", 120);

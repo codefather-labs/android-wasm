@@ -258,7 +258,7 @@ export function mountAndroid(el, opts = {}) {
 		page.preset = preset;
 		const con = consoleSink({ onText: (t) => { page.log.push(t); if (page.log.length > 2000) page.log.splice(0, 1000); } });
 		const kopts = {
-			worker: true, cpus, initrd: null, cmdline: androidCmdline(dpi, o.gpu ? `androidboot.redroid_width=${width} androidboot.redroid_height=${height}` : "", o.gpu ? "host" : "guest"),
+			worker: true, cpus, initrd: null, cmdline: androidCmdline(dpi, o.gpu ? `androidboot.redroid_width=${width} androidboot.redroid_height=${height}` : "", o.gpu ? "host" : "guest", o.gpuHwc === "kwdrm" ? "kwdrm" : "redroid"),
 			...(o.gpu ? { gl: true, gpu: true } : {}),
 			vsock: true, display: { width, height },
 			disks: [{ kind: "http", url: new URL(o.image, location.href).href }],

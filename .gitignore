@@ -14,3 +14,6 @@ __pycache__/
 web/.vite/
 site/dist/
 site/.vite/
+/vendor/downloads/
+/vendor/ndk/
+/vendor/src/

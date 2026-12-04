@@ -16,5 +16,6 @@ mountAndroid(document.getElementById("device"), {
 	gpu: q.get("gpu") === "virgl" ? "virgl" : undefined,
 	gpuChoice: q.get("gpu") === "choice",
 	gpuImage: q.get("gpuImage") ?? undefined,
+	gpuHwc: q.get("gpuHwc") ?? undefined, // "kwdrm": our composer (an image with hal/kwdrm), journal#464
 	autostart: q.get("autostart") === "1",
 });

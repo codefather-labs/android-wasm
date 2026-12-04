@@ -126,7 +126,7 @@ export function consoleSink({ onText } = {}) {
  * devtmpfs.mount=0 for kernels built before CONFIG_DEVTMPFS_MOUNT was turned
  * off (journal#141).
  */
-export function androidCmdline(dpi, extra = "", gpuMode = "guest") {
+export function androidCmdline(dpi, extra = "", gpuMode = "guest", gpuHwc = "redroid") {
 	// gpuMode: redroid's gpu_config.sh mode, "guest" (ANGLE on SwiftShader)
 	// or "host" (Mesa on a DRM render node: virtio-gpu + virgl, journal#441).
 	// Once only: ro.boot.* properties take their first value.
@@ -136,10 +136,12 @@ export function androidCmdline(dpi, extra = "", gpuMode = "guest") {
 		// gpu_config.sh exits at `cd /sys/kernel/debug/dri` before choosing
 		// Mesa (journal#449).
 		(gpuMode === "host" ? "androidboot.redroid_gpu_node=/dev/dri/renderD128 " : "") +
-		// …and redroid's own HWC (hwcomposer.redroid, a dummy): the composer's
-		// fallback to gralloc's fb0 fails with gbm buffers (journal#450).
-		// Nothing presents to the page yet in this mode.
-		(gpuMode === "host" ? "androidboot.hardware=redroid " : "") +
+		// …and a composer module: "redroid" (the image's own, a dummy: Android
+		// renders but nothing reaches the page, journal#450) or "kwdrm" (ours,
+		// hal/kwdrm, journal#464: presents to virtio-gpu's KMS scanout; only in
+		// an image that carries it, and the page hangs on the first frame so
+		// far, journal#471).
+		(gpuMode === "host" ? `androidboot.hardware=${gpuHwc === "kwdrm" ? "kwdrm" : "redroid"} ` : "") +
 		"androidboot.selinux=permissive androidboot.console=hvc0 " +
 		`androidboot.redroid_dpi=${Number(dpi)}` + (extra ? ` ${extra}` : "");
 }

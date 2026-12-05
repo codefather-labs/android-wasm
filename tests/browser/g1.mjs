@@ -4,7 +4,7 @@
 // Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 // G1 (journal#441, docs/GPU.md): does Android 16 boot and draw on unkernel's
 // virtio-gpu + virglrenderer on WebGL2 (redroid host GPU mode)?
-//   G1_GPU=real|swiftshader|cpu node tests/browser/g1.mjs OUTDIR [PORT=19557]
+//   G1_GPU=real|swiftshader|cpu [G1_HWC=kwdrm] node tests/browser/g1.mjs OUTDIR [PORT=19557]
 // Starts the dev server (web/vite.config.mjs, the preset image) and a
 // headless Chrome with flags for the real GPU (ANGLE on GL; journal#446) or
 // SwiftShader, opens /?gpu=virgl (cpu: the plain cold boot, for comparison),
@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const [outDir = ".", portArg = "19557"] = process.argv.slice(2);
 const MODE = process.env.G1_GPU ?? "real";
+const HWC = process.env.G1_HWC ?? ""; // "kwdrm": our composer (journal#466), needs an image with the module
 const port = Number(portArg);
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const unk = path.resolve(process.env.UNKERNEL ?? path.join(homedir(), "Documents/projects/unkernel"));
@@ -65,23 +66,23 @@ let dumped = false;
 async function dumpStack(why) {
 	if (dumped) return;
 	dumped = true;
-	await send("Debugger.enable");
 	const paused = new Promise((r) => { const prev = ws.onmessage; ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method === "Debugger.paused") { ws.onmessage = prev; r(d.params); } else prev(m); }; });
-	await send("Debugger.pause");
+	send("Debugger.pause"); // its answer may not come: the event says it paused
 	const p = await Promise.race([paused, sleep(30000).then(() => null)]);
 	const stack = p ? p.callFrames.map((f) => `${f.functionName || "(anon)"} ${f.url.replace(/^.*\//, "")}:${f.location.lineNumber + 1}`).join("\n") : "no pause within 30 s (the page's thread does not run JS?)";
 	appendFileSync(consoleFile, `\n--- page unresponsive (${why}): main-thread stack ---\n${stack}\n`);
 	await report(`page unresponsive (${why}); stack: ${stack.split("\n").slice(0, 6).join(" ← ")}`);
 	await send("Debugger.resume").catch(() => {});
 }
-const ev = async (expression) => {
+// limitMs: how long the page may take to answer; a shell call may take its own timeout (sh0).
+const ev = async (expression, limitMs = 120000) => {
 	const r = await Promise.race([send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }),
-		sleep(120000).then(() => null)]);
-	if (!r) { await dumpStack(`no answer in 120 s to ${expression.slice(0, 60)}`); throw new Error("page unresponsive"); }
+		sleep(limitMs).then(() => null)]);
+	if (!r) { await dumpStack(`no answer in ${limitMs / 1000} s to ${expression.slice(0, 60)}`); throw new Error("page unresponsive"); }
 	if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text);
 	return r.result?.result?.value;
 };
-const sh0 = (cmd, t = 300) => ev(`androidPage.device.sh0(${JSON.stringify(cmd)}, ${t})`);
+const sh0 = (cmd, t = 300) => ev(`androidPage.device.sh0(${JSON.stringify(cmd)}, ${t})`, (t + 120) * 1000);
 const luma = () => ev(`(() => { const c = document.querySelector(".aw-screen canvas"), x = c.getContext("2d"), w = c.width, h = c.height; let s = 0, n = 0; const seen = new Set();
 	for (let y = h * 0.1; y < h * 0.9; y += h / 40) { const d = x.getImageData(0, Math.floor(y), w, 1).data; for (let i = 0; i < d.length; i += 4 * 37) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; seen.add(d[i] >> 3 << 10 | d[i + 1] >> 3 << 5 | d[i + 2] >> 3); } } return { luma: Math.round(s / n), colours: seen.size }; })()`);
 
@@ -90,8 +91,9 @@ for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { try { chrome.ki
 const t0 = Date.now();
 try {
 	await send("Runtime.enable");
+	await send("Debugger.enable"); // now: a page that hangs later no longer answers it (journal#473)
 	await send("Emulation.setDeviceMetricsOverride", { width: 720, height: 1600, deviceScaleFactor: 1, mobile: false });
-	await send("Page.navigate", { url: `${base}/?${MODE === "cpu" ? "" : "gpu=virgl"}` });
+	await send("Page.navigate", { url: `${base}/?${MODE === "cpu" ? "" : "gpu=virgl"}${HWC ? `&gpuHwc=${HWC}` : ""}` });
 	for (let i = 0; i < 100 && !(await ev("!!document.querySelector('[data-start]')").catch(() => false)); i++) await sleep(200);
 	const webgl = await ev(`(() => { const g = document.createElement("canvas").getContext("webgl2"); if (!g) return "none"; const e = g.getExtension("WEBGL_debug_renderer_info"); return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); })()`);
 	await report(`page's WebGL2: ${webgl}`);
@@ -108,6 +110,36 @@ try {
 		const stack = await sh0("echo egl=$(getprop ro.hardware.egl) gralloc=$(getprop ro.hardware.gralloc) mode=$(getprop ro.boot.redroid_gpu_mode) size=$(getprop ro.boot.redroid_width)x$(getprop ro.boot.redroid_height); wm size; dumpsys SurfaceFlinger 2>/dev/null | grep -m4 -E '^GLES|^EGL|GL_VERSION|OpenGL ES'", 600);
 		await step("the guest's graphics stack", true, stack.trim().replace(/\s+/g, " ").slice(0, 900));
 		await sleep(5000);
+		if (HWC) {
+			// journal#476: the picture after a sleep and a wake. Samples once a second:
+			// Android's wakefulness, the page canvas, the renderer's presents.
+			const samples = [];
+			const sample = async (tag) => {
+				const w = (await sh0("dumpsys power 2>/dev/null | grep mWakefulness= | head -1", 60).catch(() => "?")).trim().replace("mWakefulness=", "");
+				const l = await luma(), g = await ev("androidPage.gpuStats ? { presents: androidPage.gpuStats.presents, errors: androidPage.gpuStats.errors } : null");
+				const line = `${tag} t=${Math.round((Date.now() - t0) / 1000)} wake=${w} luma=${l.luma} colours=${l.colours} gpu=${JSON.stringify(g)} frames=${await ev("androidPage.frames")}`;
+				samples.push({ tag, wake: w, ...l });
+				console.log(`[g1] wake: ${line}`);
+				appendFileSync(path.join(outDir, `g5-wake.log`), line + "\n");
+			};
+			await sample("awake-before");
+			await sh0("input keyevent KEYCODE_SLEEP", 60);
+			for (let i = 0; i < 8; i++) { await sleep(1000); await sample("sleep"); }
+			await sh0("input keyevent KEYCODE_WAKEUP", 60);
+			for (let i = 0; i < 10; i++) { await sleep(1000); await sample("wake"); }
+			appendFileSync(path.join(outDir, `g5-wake.log`), "--- logcat kwdrm / power ---\n" + (await sh0("logcat -d 2>/dev/null | grep -iE 'kwdrm|hwcomposer|setPowerMode|DisplayPowerController.*(on|off)' | tail -40", 600).catch((e) => String(e))) + "\n"); // long under load: a timed-out call's late output would land in the next call (run 11)
+			// Judged by Android's own power state: black while it sleeps, the phone once it is awake
+			// (the preset's 60 s screen-off timeout ends any later sample, journal#478).
+			const asleep = samples.filter((x) => x.tag === "sleep" && x.wake === "Asleep"), awake = samples.filter((x) => x.tag === "wake" && x.wake === "Awake");
+			const ok = asleep.length > 0 && asleep.every((x) => x.luma === 0) && awake.length > 0 && awake.at(-1).luma > 20 && awake.at(-1).colours >= 40;
+			await step("the page follows Android's screen: black asleep, the phone after a wake", ok, `asleep ${asleep.length} (luma ${[...new Set(asleep.map((x) => x.luma))]}), awake ${awake.length} (last ${JSON.stringify(awake.at(-1) ?? null)})`);
+		}
+		// The checks below must not run into the preset's 60 s screen-off timeout (journal#478). `svc power
+		// stayon` only holds while plugged in, which the preset's battery is not (run 10): raise the timeout
+		// itself (the browser disk is an in-memory overlay, nothing persists) and wake.
+		const batt = (await sh0("dumpsys battery 2>/dev/null | grep -E 'powered|status:' | tr '\\n' ' '", 60).catch(() => "")).trim();
+		await sh0("settings put system screen_off_timeout 1800000; input keyevent KEYCODE_WAKEUP", 60);
+		await report(`screen kept on for the checks: screen_off_timeout 30 min (battery: ${batt})`);
 		// The page shows nothing in GPU mode yet (redroid's HWC is a dummy,
 		// journal#450): Android's own screenshot judges the screen.
 		const shot = await sh0("input keyevent KEYCODE_WAKEUP; sleep 2; screencap -p /data/local/tmp/g1.png; stat -c %s /data/local/tmp/g1.png", 300);
@@ -118,13 +150,58 @@ try {
 		let pc = sc;
 		for (let i = 0; i < 20 && (pc.luma <= 20 || pc.colours < 40); i++) { await sleep(1500); pc = await luma(); }
 		await step("the page canvas shows the phone", pc.luma > 20 && pc.colours >= 40, JSON.stringify(pc));
+		if (HWC) {
+			// G5b protocol (journal#466): our composer is the one SurfaceFlinger uses.
+			const comp = (await sh0("for p in $(pidof android.hardware.graphics.composer@2.1-service); do grep -m1 -o 'hwcomposer\\.[a-z0-9_]*\\.so' /proc/$p/maps; done; dumpsys SurfaceFlinger 2>/dev/null | grep -c kwdrm", 300)).trim().split(/\s+/);
+			await step("the composer service runs hwcomposer.kwdrm", comp[0] === "hwcomposer.kwdrm.so", comp.join(" "));
+			// vsync: the display's refresh period as SurfaceFlinger has it (first line of --latency, ns).
+			const period = Number((await sh0("dumpsys SurfaceFlinger --latency 2>/dev/null | head -1", 120)).trim().split(/\s+/)[0]);
+			await step("vsync near 60 Hz", period > 16.0e6 && period < 17.4e6, `${period} ns = ${(1e9 / period).toFixed(2)} Hz`);
+			// The canvas against Android's own screenshot of the same (still) screen: 20 full rows.
+			const ROWS = 20;
+			const tCap = Date.now();
+			const raw = await sh0(`screencap > /data/local/tmp/g5.raw; sz=$(stat -c %s /data/local/tmp/g5.raw); echo SZ=$sz; echo B64; ( W=$(dd if=/data/local/tmp/g5.raw bs=4 count=1 2>/dev/null | od -An -tu4 | tr -d ' '); H=$(dd if=/data/local/tmp/g5.raw bs=4 skip=1 count=1 2>/dev/null | od -An -tu4 | tr -d ' '); F=$(dd if=/data/local/tmp/g5.raw bs=4 skip=2 count=1 2>/dev/null | od -An -tu4 | tr -d ' '); HDR=$((sz - W*H*4)); echo W=$W H=$H F=$F HDR=$HDR; for k in $(seq 0 ${ROWS - 1}); do y=$(( (H * (2*k+1)) / (2*${ROWS}) )); tail -c +$((HDR + y*W*4 + 1)) /data/local/tmp/g5.raw | head -c $((W*4)); done | base64 -w0 ); echo; echo END; rm -f /data/local/tmp/g5.raw`, 900);
+			const meta = Object.fromEntries([...raw.matchAll(/\b(W|H|F|HDR)=(\d+)/g)].map((m) => [m[1], Number(m[2])]));
+			const b64 = (raw.split("B64")[1] ?? "").replace(/W=\d+ H=\d+ F=\d+ HDR=\d+/, "").split("END")[0].replace(/\s+/g, "");
+			const rows = await ev(`(() => { const c = document.querySelector(".aw-screen canvas"), x = c.getContext("2d"), H = c.height, out = []; for (let k = 0; k < ${ROWS}; k++) { const y = Math.floor((H * (2 * k + 1)) / (2 * ${ROWS})); out.push(Array.from(x.getImageData(0, y, c.width, 1).data)); } return out; })()`);
+			const a = Buffer.from(b64, "base64");
+			let same = 0, n = 0;
+			const bgr = meta.F === 5; // HAL_PIXEL_FORMAT_BGRA_8888; 1 is RGBA_8888
+			for (let k = 0; k < ROWS && (k + 1) * meta.W * 4 <= a.length; k++) {
+				const r = rows[k];
+				for (let i = 0; i < meta.W; i++) {
+					const o = (k * meta.W + i) * 4, R = a[o + (bgr ? 2 : 0)], G = a[o + 1], B = a[o + (bgr ? 0 : 2)];
+					const p = i * 4;
+					n++;
+					if (Math.abs(R - r[p]) <= 8 && Math.abs(G - r[p + 1]) <= 8 && Math.abs(B - r[p + 2]) <= 8) same++;
+				}
+			}
+			const share = n ? same / n : 0;
+			if (share < 0.95) {
+				// What each side holds: mean colour per row, a few raw pixels, and the canvas again.
+				const mean = (get) => Array.from({ length: ROWS }, (_, k) => { let r = 0, g = 0, b = 0; for (let i = 0; i < meta.W; i++) { const [R, G, B] = get(k, i); r += R; g += G; b += B; } return [r, g, b].map((v) => Math.round(v / meta.W)); });
+				const capPx = (k, i) => { const o = (k * meta.W + i) * 4; return [a[o + (bgr ? 2 : 0)], a[o + 1], a[o + (bgr ? 0 : 2)]]; };
+				const pagePx = (k, i) => rows[k].slice(i * 4, i * 4 + 3);
+				const again = await luma();
+				const diag = { capSeconds: (Date.now() - tCap) / 1000, meta, b64Chars: b64.length, capMeans: mean(capPx), pageMeans: mean(pagePx), pairs: [0, 360, 720, 1080, 1439].map((i) => ({ i, cap: capPx(10, i), page: pagePx(10, i) })), canvasAfter: again, head: raw.slice(0, 300) };
+				appendFileSync(path.join(outDir, "g5-pixels-diag.json"), JSON.stringify(diag) + "\n");
+				await report(`pixel diag: cap ${diag.capSeconds}s; row10 cap/page ${JSON.stringify(diag.pairs.slice(0, 3))}; canvas after ${JSON.stringify(again)}`);
+			}
+			await step("the page canvas matches Android's screencap", n >= meta.W * ROWS * 0.9 && share >= 0.95, `${(share * 100).toFixed(2)}% of ${n} pixels within ±8 (screencap ${meta.W}x${meta.H} format ${meta.F}, header ${meta.HDR} B, ${a.length} B of rows)`);
+			// The rows came back through the shell as one long line: the next command must still answer cleanly.
+			const echo = (await sh0("echo shell-ok", 60).catch((e) => String(e))).trim();
+			if (echo !== "shell-ok") await report(`after the pixel rows the shell answered: ${JSON.stringify(echo.slice(0, 200))}`);
+		}
 		await send("Page.captureScreenshot", { format: "png" }).then((r) => r.result?.data && writeFileSync(path.join(outDir, `g1-${MODE}-page.png`), Buffer.from(r.result.data, "base64")));
 		const times = [];
 		for (let i = 1; i <= 3; i++) {
 			await sh0("input keyevent KEYCODE_WAKEUP; am force-stop com.android.settings", 120);
 			await sleep(4000);
 			const o = await sh0("am start -W -n com.android.settings/.Settings 2>&1", 900);
-			times.push(Number(o.match(/TotalTime: (\d+)/)?.[1] ?? NaN));
+			// TotalTime is missing when Android cannot classify the launch (LaunchState UNKNOWN: .Settings
+			// forwards to SettingsHomepageActivity); then a launch with Status ok counts by its WaitTime.
+			times.push(Number(o.match(/TotalTime: (\d+)/)?.[1] ?? (/Status: ok/.test(o) ? o.match(/WaitTime: (\d+)/)?.[1] : undefined) ?? NaN));
+			if (!/TotalTime: \d+/.test(o)) await report(`Settings open ${i}: no TotalTime; am said: ${o.trim().replace(/\s+/g, " ").slice(0, 600)}`);
 			await sh0("input keyevent KEYCODE_HOME", 60);
 			await sleep(5000);
 		}

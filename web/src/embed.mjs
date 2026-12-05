@@ -454,12 +454,27 @@ function detectGpu() {
 	}
 }
 
-/** Frames to the canvas as they come (readFrame waits for a fresh one). */
+/**
+ * Frames to the canvas as they come (readFrame waits for a fresh one). In GPU
+ * mode, once a 3D resource is on virtio-gpu's scanout (hwcomposer.kwdrm,
+ * journal#466), the presented frame is drawn as the renderer's ImageBitmap,
+ * once per animation frame: no 18 MB readback per frame (journal#473).
+ */
 async function draw(vm, canvas, page) {
 	const ctx = canvas.getContext("2d");
+	let scanoutWait = null; // one pending nextFrame(), shared by the reads until it comes
 	for (;;) {
 		try {
-			const f = await vm.readFrame();
+			const gpu = vm.gl?.gpu;
+			if (gpu) page.gpuStats = gpu.stats; // presents, reads, errors… (read-only, for tests)
+			if (gpu?.scanout) {
+				await new Promise((r) => requestAnimationFrame(r));
+				if (gpu.drawFrame(ctx)) page.frames = (page.frames ?? 0) + 1;
+				continue;
+			}
+			// A scanout that appears meanwhile ends the wait (the fb0 read may not come).
+			if (gpu) scanoutWait ??= gpu.nextFrame().then(() => { scanoutWait = null; return null; });
+			const f = await (gpu ? Promise.race([vm.readFrame(), scanoutWait]) : vm.readFrame());
 			if (f) {
 				const data = f.data instanceof Uint8ClampedArray ? f.data : new Uint8ClampedArray(f.data.buffer ?? f.data, f.data.byteOffset ?? 0, f.width * f.height * 4);
 				ctx.putImageData(new ImageData(data, f.width, f.height), 0, 0);

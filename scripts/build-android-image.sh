@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
 # Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 # Build the guest's Android disk from a redroid image:
-#   scripts/build-android-image.sh TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml]
+#   scripts/build-android-image.sh TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm]
 # e.g. scripts/build-android-image.sh 15.0.0_64only-latest android15.ext4
 # Pulls redroid/redroid:TAG for arm64, unpacks it with owners and xattrs,
 # applies overlay/redroid (lines removed from redroid's container setup that do
@@ -12,15 +12,22 @@
 # build.prop files and OUT.preset.json is written beside the image for the
 # driver (scripts/preset.py, spec journal#218); an invalid preset stops the
 # build before anything is pulled.
+# With --kwdrm, the GPU mode's composer hwcomposer.kwdrm.so (hal/kwdrm, G5,
+# docs/GPU.md) is built with hal/kwdrm/build.sh and installed as
+# vendor/lib64/hw/hwcomposer.kwdrm.so; it needs the NDK and sources under
+# vendor/ that build.sh names. The CPU mode does not load it (it boots with
+# no androidboot.hardware set), so the image serves both modes.
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml]"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm]"
 preset=
+kwdrm=
 set -- "$@" --end
 while [ "$1" != --end ]; do
 	case "$1" in
 	--preset) preset="${2:?$usage}"; shift 2 ;;
+	--kwdrm) kwdrm=1; shift ;;
 	*) set -- "$@" "$1"; shift ;;
 	esac
 done
@@ -125,6 +132,18 @@ if [ -d "$here/overlay/redroid/src" ]; then
 		echo "overlay: built vendor/bin/$name"
 	done
 	rm -rf "$tmp"
+fi
+
+# The GPU mode's composer (--kwdrm), built before it is needed so a missing
+# toolchain stops here; an existing file stops the build.
+if [ -n "$kwdrm" ]; then
+	bash "$here/hal/kwdrm/build.sh"
+	if sudo test -e "$root/vendor/lib64/hw/hwcomposer.kwdrm.so"; then
+		echo "kwdrm: vendor/lib64/hw/hwcomposer.kwdrm.so already exists in redroid (redroid changed?)" >&2
+		exit 1
+	fi
+	sudo install -D -m 0644 -o 0 -g 0 "$here/vendor/build/kwdrm/hwcomposer.kwdrm.so" "$root/vendor/lib64/hw/hwcomposer.kwdrm.so"
+	echo "kwdrm: installed vendor/lib64/hw/hwcomposer.kwdrm.so"
 fi
 
 # The device preset: identity into build.prop, OUT.preset.json beside the image.

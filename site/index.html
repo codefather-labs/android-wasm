@@ -7,7 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Android WASM — real Android in a browser tab</title>
-<meta name="description" content="AOSP Android 16 running entirely in your browser tab on WebAssembly. CPU only, no server, with an AI-agent control API. Open source by codefather.dev.">
+<meta name="description" content="AOSP Android 16 running entirely in your browser tab on WebAssembly, on your CPU or your GPU, no server, with an AI-agent control API. Open source by codefather.dev.">
 <meta name="theme-color" content="#07090b">
 <meta property="og:title" content="Android WASM — real Android in a browser tab">
 <meta property="og:description" content="AOSP Android 16 on WebAssembly, in your tab. Drive it from an AI agent. Embed it on your own site.">
@@ -106,9 +106,9 @@ footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
 <div class="page">
 	<main class="hero">
 		<section class="intro" aria-labelledby="title">
-			<span class="eyebrow"><b aria-hidden="true"></b>Open source · AI-native · WebAssembly · CPU only</span>
+			<span class="eyebrow"><b aria-hidden="true"></b>Open source · AI-native · WebAssembly · CPU or GPU</span>
 			<h1 id="title">Real Android.<br><em>In a browser tab.</em></h1>
-			<p class="lead">AOSP <strong>Android 16</strong> boots right here, on a Linux kernel compiled to <strong>WebAssembly</strong>. No server runs it, no GPU, no install — and an <strong>AI agent</strong> can drive it through an open API.</p>
+			<p class="lead">AOSP <strong>Android 16</strong> boots right here, on a Linux kernel compiled to <strong>WebAssembly</strong>. No server runs it, no install, it can draw on your GPU — and an <strong>AI agent</strong> can drive it through an open API.</p>
 			<ul class="points">
 				<li><b>AI-native.</b> The device speaks an API: an agent discovers every control with <code>describe()</code>, then taps, types, installs apps and takes screenshots with <code>call()</code>, and adds its own with <code>register()</code>.</li>
 			</ul>
@@ -127,6 +127,7 @@ footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
 						<h2><span>02</span>How to use it</h2>
 						<ul>
 							<li>Press <b>Start</b>: a saved phone (about 360 MB) downloads and resumes, usually in under a minute or two.</li>
+							<li>With a real graphics card, pick <b>GPU</b> before Start: Android boots from scratch and draws on your GPU, in about 10 minutes.</li>
 							<li>Click and drag on the screen like a finger; the side button is the power button.</li>
 							<li>Desktop Chrome or Edge, with 4 GB of free memory.</li>
 						</ul>

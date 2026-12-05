@@ -50,8 +50,13 @@ for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/")).ok) break; }
 const dport = 32000 + Math.floor(Math.random() * 9000);
 const profile = path.join("/tmp", `g1-chrome-${process.pid}`);
 const chrome = spawn(process.env.CHROME ?? "/usr/bin/google-chrome", ["--headless=new", "--no-sandbox", "--hide-scrollbars", `--remote-debugging-port=${dport}`, `--user-data-dir=${profile}`, ...FLAGS[MODE], "about:blank"], { stdio: "ignore" });
+// Whatever ends this process (a crash included) ends its browser and dev server too: an
+// orphaned vite keeps the port, and the next run then talks to it (journal#508).
+process.on("exit", () => { try { chrome.kill(); } catch {} try { vite.kill(); } catch {} });
 let target;
-for (let i = 0; i < 100 && !target; i++) { await sleep(150); try { target = (await (await fetch(`http://127.0.0.1:${dport}/json/list`)).json()).find((x) => x.type === "page"); } catch {} }
+// Up to 60 s: on a loaded host Chrome can take over 15 s to open its port (journal#508).
+for (let i = 0; i < 400 && !target; i++) { await sleep(150); try { target = (await (await fetch(`http://127.0.0.1:${dport}/json/list`)).json()).find((x) => x.type === "page"); } catch {} }
+if (!target) { console.error(`[g1] Chrome did not open its debugging port ${dport} within 60 s`); process.exit(2); }
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let seq = 0;
@@ -213,6 +218,9 @@ try {
 			await sleep(5000);
 		}
 		const after = await luma();
+		// journal#487: the renderer's own counters after the opens (GpuRenderer.stats via page.gpuStats).
+		const gs = await ev("androidPage.gpuStats ? JSON.stringify({ presents: androidPage.gpuStats.presents, commands: androidPage.gpuStats.commands, fenced: androidPage.gpuStats.fenced, parks: androidPage.gpuStats.parks, parkedMs: Math.round(androidPage.gpuStats.parkedMs), reads: androidPage.gpuStats.reads, errors: androidPage.gpuStats.errors }) : null").catch(() => null);
+		await report(`gpu stats after the opens: ${gs} (hwc ${HWC || "redroid"}, load ${(await import("node:os")).loadavg().map((x) => x.toFixed(1)).join(" ")})`);
 		await step("Settings opens (3 cold opens)", times.every((x) => x > 0), `${times.join(" / ")} ms; screen ${JSON.stringify(after)}`);
 		const crash = (await sh0("logcat -b crash -d 2>/dev/null | grep -cE 'FATAL|Abort'", 120)).trim();
 		const heads = crash === "0" ? "" : (await sh0("logcat -b crash -d 2>/dev/null | grep -E 'Process:|Cmdline:|Abort message|FATAL EXCEPTION' | head -12", 120)).trim().replace(/\s+/g, " ");

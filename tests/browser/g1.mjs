@@ -38,10 +38,13 @@ const FLAGS = {
 	swiftshader: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 	cpu: ["--use-angle=gl", "--ignore-gpu-blocklist"],
 };
-const vite = spawn(path.join(unk, "web/node_modules/.bin/vite"), ["--config", path.join(repo, "web/vite.config.mjs"), "--port", String(port), "--strictPort", "--host", "127.0.0.1"],
+// G1_BASE=https://…: a deployed site instead of the dev server (G5d, journal#467): no
+// vite; the GPU start is chosen on the start screen as a visitor does (gpuChoice).
+const LIVE = process.env.G1_BASE?.replace(/\/$/, "");
+const vite = LIVE ? { kill() {} } : spawn(path.join(unk, "web/node_modules/.bin/vite"), ["--config", path.join(repo, "web/vite.config.mjs"), "--port", String(port), "--strictPort", "--host", "127.0.0.1"],
 	{ cwd: repo, env: { ...process.env, UNKERNEL: unk, ANDROID_PAGE_TEST: "1" }, stdio: ["ignore", "pipe", "pipe"] });
-vite.stderr.on("data", (b) => process.stderr.write(b));
-const base = `http://127.0.0.1:${port}`;
+vite.stderr?.on("data", (b) => process.stderr.write(b));
+const base = LIVE ?? `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/")).ok) break; } catch {} await sleep(300); }
 
 const dport = 32000 + Math.floor(Math.random() * 9000);
@@ -93,8 +96,12 @@ try {
 	await send("Runtime.enable");
 	await send("Debugger.enable"); // now: a page that hangs later no longer answers it (journal#473)
 	await send("Emulation.setDeviceMetricsOverride", { width: 720, height: 1600, deviceScaleFactor: 1, mobile: false });
-	await send("Page.navigate", { url: `${base}/?${MODE === "cpu" ? "" : "gpu=virgl"}${HWC ? `&gpuHwc=${HWC}` : ""}` });
+	await send("Page.navigate", { url: LIVE ? `${base}/` : `${base}/?${MODE === "cpu" ? "" : "gpu=virgl"}${HWC ? `&gpuHwc=${HWC}` : ""}` });
 	for (let i = 0; i < 100 && !(await ev("!!document.querySelector('[data-start]')").catch(() => false)); i++) await sleep(200);
+	if (LIVE && MODE !== "cpu") {
+		const chosen = await ev(`(() => { const b = document.querySelector('[data-run="gpu"]'); if (!b || b.closest("[hidden]")) return "no GPU choice shown"; b.click(); return b.getAttribute("aria-checked") + " " + (b.title || ""); })()`);
+		await step("the site offers GPU and it is chosen", /^true/.test(chosen), chosen);
+	}
 	const webgl = await ev(`(() => { const g = document.createElement("canvas").getContext("webgl2"); if (!g) return "none"; const e = g.getExtension("WEBGL_debug_renderer_info"); return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); })()`);
 	await report(`page's WebGL2: ${webgl}`);
 	await ev("document.querySelector('[data-start]').click()");

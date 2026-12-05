@@ -259,7 +259,8 @@ export function mountAndroid(el, opts = {}) {
 		const con = consoleSink({ onText: (t) => { page.log.push(t); if (page.log.length > 2000) page.log.splice(0, 1000); } });
 		const kopts = {
 			worker: true, cpus, initrd: null, cmdline: androidCmdline(dpi, o.gpu ? `androidboot.redroid_width=${width} androidboot.redroid_height=${height}` : "", o.gpu ? "host" : "guest", o.gpuHwc === "kwdrm" ? "kwdrm" : "redroid"),
-			...(o.gpu ? { gl: true, gpu: true } : {}),
+			// A build names the renderer's own copy (web/vite.config.mjs, journal#501).
+			...(o.gpu ? { gl: typeof __AW_GL_MODULE__ === "string" ? { module: new URL(__AW_GL_MODULE__, location.href) } : true, gpu: true } : {}),
 			vsock: true, display: { width, height },
 			disks: [{ kind: "http", url: new URL(o.image, location.href).href }],
 			onOutput: con.feed,
@@ -295,6 +296,11 @@ export function mountAndroid(el, opts = {}) {
 				if (mib === 2048) throw e;
 			}
 		}
+		// GPU mode needs the renderer: load it now, so that one that cannot load
+		// (journal#499: a .mjs served with the wrong type) fails the start and
+		// the GPU choice falls back to the CPU, instead of Android looping
+		// without a GPU.
+		if (o.gpu) await vm.gl?.load().catch((e) => { throw new Error(`the GPU renderer did not load: ${e?.message ?? e}`); });
 		progress.stage("kernel-up");
 		page.memoryMiB = memoryMiB;
 		page.memoryFallback = memoryMiB !== (p?.hardware.memory_mib ?? 3072);

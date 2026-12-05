@@ -14,7 +14,8 @@
 // lazily) and /image/android.ext4.preset.json from it.
 // The page needs cross-origin isolation (SharedArrayBuffer for the kernel's
 // worker CPUs), so every response carries COOP/COEP.
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,6 +63,18 @@ function serveFile(file, req, res, type) {
 	createReadStream(file).pipe(res);
 }
 
+// The GPU mode's renderer in a build (journal#501): unkernel's web entry finds
+// virgl.mjs by `new URL("./virgl.mjs", import.meta.url)`, which Vite emits
+// hashed, but virgl.mjs then loads ./virgl.wasm by name, which no build step
+// sees, so a built site had no virgl.wasm. As unkernel's own build does
+// (web/vite.config.ts), both go unchanged into a directory named by their
+// content, and the embed passes that virgl.mjs as gl.module
+// (__AW_GL_MODULE__; null in the dev server, which serves them as they are).
+const glSrc = ["virgl.mjs", "virgl.wasm"].map((f) => path.join(unk, "js", f));
+const glDir = glSrc.every((f) => existsSync(f))
+	? `assets/virgl-${createHash("sha256").update(readFileSync(glSrc[0])).update(readFileSync(glSrc[1])).digest("hex").slice(0, 16)}`
+	: null;
+
 export default {
 	root: here,
 	resolve: { alias: { unkernel: path.join(unk, "js/web.ts") } },
@@ -75,6 +88,16 @@ export default {
 	},
 	worker: { format: "es" },
 	plugins: [{
+		name: "android-gl-renderer",
+		config(_, { command }) {
+			return { define: { __AW_GL_MODULE__: command === "build" && glDir ? JSON.stringify(`/${glDir}/virgl.mjs`) : "null" } };
+		},
+		generateBundle() {
+			if (!glDir) return;
+			this.emitFile({ type: "asset", fileName: `${glDir}/virgl.mjs`, source: readFileSync(glSrc[0]) });
+			this.emitFile({ type: "asset", fileName: `${glDir}/virgl.wasm`, source: readFileSync(glSrc[1]) });
+		},
+	}, {
 		name: "android-image",
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {

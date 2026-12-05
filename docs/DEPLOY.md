@@ -74,7 +74,9 @@ Your host must send:
   `Last-Modified`, and `Cross-Origin-Resource-Policy: same-origin`. If the
   image lives on another origin, use `cross-origin` plus
   `Access-Control-Allow-Origin` for your page's origin;
-- `.wasm` as `application/wasm`.
+- `.wasm` as `application/wasm`, and `.mjs` as `application/javascript`
+  (the GPU mode loads its renderer, `assets/virgl-*.mjs`, as an ES module, and
+  a browser refuses a module served with any other type).
 
 ### nginx
 
@@ -85,6 +87,8 @@ server {
     add_header Cross-Origin-Opener-Policy same-origin always;
     add_header Cross-Origin-Embedder-Policy require-corp always;
     location / { try_files $uri $uri/ =404; }
+    # nginx 1.24's mime.types knows .js but not .mjs
+    location ~ \.mjs$ { types { } default_type application/javascript; }
     location /image/ {
         add_header Cross-Origin-Opener-Policy same-origin always;
         add_header Cross-Origin-Embedder-Policy require-corp always;
@@ -101,7 +105,8 @@ nginx answers `Range` on static files by itself. `add_header` in a `location`
 replaces the server's headers, so they are repeated there. If
 `/etc/nginx/mime.types` has no `wasm` line, add `application/wasm wasm;`
 there. Do not put a `types { }` block in the server: it replaces the whole
-type map.
+type map; inside the one `location` for `.mjs`, as above, it changes only
+those files.
 
 ### Caddy
 

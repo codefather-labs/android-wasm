@@ -64,16 +64,28 @@ and comes back with Android's screen. A hang at the first frame is fixed
 (journal#473–#475). Showing every frame has a cost not yet measured on a quiet
 host: Settings opened in 7–9 s against 3.9 s with redroid's stub (journal#487).
 
-It is still opt-in (`gpuHwc: "kwdrm"`, dev page `?gpuHwc=kwdrm`) and needs an
-image that carries the module. Build one with
+android-wasm.dev offers it (G5d, journal#467): with a real GPU the start
+screen shows CPU / GPU, and a GPU start boots `/image/android-gpu-<hash>.ext4`,
+an image with the module, to ready in about 9 minutes from the VPS on a
+Radeon 780M (the CPU cold boot is 10–15). In the embed it is opt-in
+(`gpuHwc: "kwdrm"`, dev page `?gpuHwc=kwdrm`) and needs an image that carries
+the module. Build one with
 `scripts/build-android-image.sh … --kwdrm`, which runs `hal/kwdrm/build.sh`;
 that needs the Android NDK r30 and the libdrm and AOSP header sources under
 `vendor/` named at the top of `hal/kwdrm/build.sh`. The CPU mode never loads
-the module, so one image serves both modes. GPU mode's default stays redroid's
-composer until the site switches (G5d).
+the module, so one image serves both modes. Without `gpuHwc` GPU mode uses
+redroid's composer (renders, no picture on the page).
+
+A built page must ship the renderer as a pair: `virgl.mjs` loads `virgl.wasm`
+from its own directory, which Vite does not see. `web/vite.config.mjs` emits
+both into `assets/virgl-<hash>/` and the embed passes that `virgl.mjs` as
+`gl.module`. The host must serve `.mjs` as `application/javascript`
+(DEPLOY.md). If the renderer still cannot load, the GPU start falls back to
+the CPU and says why.
 
 ## Using it
 
 `mountAndroid(el, { gpuChoice: true })` shows CPU / GPU on the start screen when
 the browser has a real GPU; `gpu: "virgl"` forces GPU mode; `gpuImage` names the
-image a GPU start boots (default `/image/android.ext4`).
+image a GPU start boots (default `/image/android.ext4`); `gpuHwc: "kwdrm"`
+uses our composer, so the page shows the picture (the image must carry it).

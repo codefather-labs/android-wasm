@@ -35,7 +35,7 @@ async function browser(flags, name) {
 	const ev = async (e) => (await send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
 	const open = async (q) => { await send("Page.navigate", { url: `${base}/?${q}` }); for (let i = 0; i < 100 && !(await ev("!!document.querySelector('[data-start]')")); i++) await sleep(200); await sleep(500); };
 	const state = () => ev(`JSON.stringify({ shown: !document.querySelector(".aw-modes").hidden, gpu: document.querySelector('[data-run="gpu"]')?.getAttribute("aria-checked"), title: document.querySelector('[data-run="gpu"]')?.title, note: document.querySelector(".aw-note").textContent.slice(0, 80), status: document.querySelector(".aw-status").textContent })`).then(JSON.parse);
-	return { ev, open, state, close: () => { ws.close(); chrome.kill(); } };
+	return { ev, send, open, state, close: () => { ws.close(); chrome.kill(); } };
 }
 try {
 	const b = await browser(["--use-angle=gl", "--ignore-gpu-blocklist"], "real");
@@ -53,6 +53,17 @@ try {
 	let fb = null;
 	for (let i = 0; i < 60 && !fb; i++) { await sleep(1000); s = await b.state().catch(() => null); if (s && /GPU start failed/.test(s.status)) fb = s; }
 	step("a GPU start that fails falls back to the CPU, saying why", !!fb && fb.gpu === "false", JSON.stringify(fb ?? s));
+	// journal#499: a renderer that cannot load (on the site a .mjs served with the
+	// wrong type) must fail the GPU start too, not leave Android looping without a GPU.
+	await b.send("Network.enable");
+	await b.send("Network.setBlockedURLs", { urls: ["*virgl*"] });
+	await b.open("gpu=choice");
+	await b.ev(`document.querySelector('[data-run="gpu"]').click()`);
+	await b.ev(`document.querySelector('[data-start]').click()`);
+	fb = null;
+	for (let i = 0; i < 120 && !fb; i++) { await sleep(1000); s = await b.state().catch(() => null); if (s && /GPU start failed/.test(s.status)) fb = s; }
+	step("a GPU renderer that cannot load falls back to the CPU, saying why", !!fb && fb.gpu === "false" && /renderer/.test(fb.status), JSON.stringify(fb ?? s));
+	await b.send("Network.setBlockedURLs", { urls: [] });
 	b.close();
 	const sw = await browser(["--use-angle=swiftshader", "--enable-unsafe-swiftshader"], "sw");
 	await sw.open("gpu=choice");

@@ -12,6 +12,12 @@ const emu = mountAndroid(document.getElementById("device"), {
 	image: q.get("image") ?? (q.get("snapshot") === "none" ? "/image/android.ext4" : "/image/android-home.ext4"),
 	snapshot: q.get("snapshot") === "none" ? null : (q.get("snapshot") ?? "/image/android-home.kwsnap.json"),
 	autostart: q.get("autostart") === "1",
+	// G5d (journal#467, #496): CPU / GPU on the start screen when the browser
+	// has a real GPU; a GPU start boots cold from its own versioned image,
+	// which carries our composer (hwcomposer.kwdrm, the picture on the page).
+	gpuChoice: q.get("gpu") !== "off",
+	gpuImage: q.get("gpuImage") ?? "/image/android-gpu-12d459ab.ext4",
+	gpuHwc: "kwdrm",
 });
 document.getElementById("go").addEventListener("click", () => {
 	document.querySelector(".device").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });

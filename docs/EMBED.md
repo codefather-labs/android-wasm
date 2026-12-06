@@ -14,6 +14,11 @@ presses Start.
     preset: "/image/android.ext4.preset.json",   // default: image + ".preset.json"
     autostart: false,                            // true: boot on load (costs ~1.3 GB per view)
     apps: [{ url: "/apps/my-app.apk", launch: true }], // installed (and started) once ready
+    snapshot: "/image/android-home.kwsnap.json", // optional: resume a saved phone (the quick start)
+    gpuChoice: true,                             // CPU / GPU on the start screen when there is a real GPU
+    gpuImage: "/image/android-gpu.ext4",         // the image a GPU start boots (with hwcomposer.kwdrm)
+    gpuHwc: "kwdrm",                             // our composer: the GPU picture on the page
+    gpuSnapshot: "/image/android-gpu-home.kwsnap.json", // optional: a GPU snapshot (docs/GPU.md)
   });
 </script>
 ```

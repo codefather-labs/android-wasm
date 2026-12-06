@@ -83,9 +83,48 @@ both into `assets/virgl-<hash>/` and the embed passes that `virgl.mjs` as
 (DEPLOY.md). If the renderer still cannot load, the GPU start falls back to
 the CPU and says why.
 
+## A quick start for the GPU mode (G6)
+
+unkernel cannot save the GPU's own state: it refuses a snapshot while the
+guest holds 3D resources, and the renderer's WebGL objects are never in one
+(journal#515). So the GPU snapshot is saved with Android's graphics stopped
+(zygote, surfaceflinger and the composer and allocator HALs), and after the
+restore the page starts them again: the kernel and init are skipped and the
+download is small (81 MB), but Android's framework starts again on the GPU.
+
+Measured: locally ready in 139–172 s against a 343 s cold GPU boot
+(journal#522, #536); live on android-wasm.dev 287 s against 560 s
+(journal#543), both at a host load of ~20. Saving Android's GPU state itself,
+so it resumes in about a minute like the CPU path, was sized at 25–40 days of
+unkernel work (journal#520) and is not done.
+
+A failed GPU restore falls back to a GPU cold boot from the clean image, and
+that to the CPU (journal#516).
+
+### Making one
+
+A GPU snapshot can only be saved in a browser (Node has no WebGL2), and the
+disk's writes must become a published image. `tests/browser/g6a.mjs` does it
+against the dev server:
+
+1. a GPU boot with the disk's overlay in IndexedDB (`diskPersist`), to ready;
+2. Android's graphics stopped (`GRAPHICS_STOP` in `web/src/embed.mjs`), then
+   `vm.snapshot()`; the page uploads the snapshot and the overlay's blocks to
+   the dev server (`/__upload/…`, dev only);
+3. `scripts/overlay-apply.mjs BASE OUT BLOCKS` writes the blocks into a copy
+   of the image: the disk to publish;
+4. `scripts/snapshot-rebind.mjs SNAP DISK URL OUT --versioned` binds the
+   snapshot to that disk's public URL; add `"graphics": "stopped"` to the
+   `.json` it writes.
+
+Publish the disk first, then rebind against its live URL, then the `.gz`, and
+the `.json` last.
+
 ## Using it
 
 `mountAndroid(el, { gpuChoice: true })` shows CPU / GPU on the start screen when
 the browser has a real GPU; `gpu: "virgl"` forces GPU mode; `gpuImage` names the
 image a GPU start boots (default `/image/android.ext4`); `gpuHwc: "kwdrm"`
-uses our composer, so the page shows the picture (the image must carry it).
+uses our composer, so the page shows the picture (the image must carry it);
+`gpuSnapshot` names a GPU snapshot's `.json`, resumed instead of the cold
+boot when it can be.

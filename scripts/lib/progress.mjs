@@ -60,6 +60,31 @@ export const SNAP_STAGES = Object.freeze([
 ].map(Object.freeze));
 export const TYPICAL_QUICK_S = Object.freeze({ low: 30, high: 120 });
 
+/**
+ * The GPU quick start (G6, journal#516, #522): a GPU snapshot saved with
+ * Android's graphics stopped, so after the resume Android restarts them on
+ * the GPU (its boot_progress_* events again, without boot_completed). The
+ * download is small (~80 MB); most of the time is the restart.
+ */
+export const GPU_SNAP_STAGES = Object.freeze([
+	["check", 2, "Checking this browser", 2],
+	["snap-download", 5, "Downloading the saved phone", 20],
+	["snap-unpack", 20, "Unpacking the saved phone", 3],
+	["snap-restore", 24, "Resuming Android", 5],
+	["graphics", 28, "Restarting Android's graphics on your GPU", 10],
+	["boot_progress_start", 32, "Android: init and zygote", 8],
+	["boot_progress_preload_start", 36, "Android: preloading classes", 15],
+	["boot_progress_preload_end", 44, "Android: preloading done", 3],
+	["boot_progress_system_run", 48, "Android: starting system services", 10],
+	["boot_progress_pms_start", 52, "Android: scanning packages", 15],
+	["boot_progress_pms_ready", 58, "Android: starting the activity manager (the longest step)", 120],
+	["boot_progress_ams_ready", 82, "Android: starting the UI", 20],
+	["boot_progress_enable_screen", 90, "Android: turning the screen on", 15],
+	["ready", 100, "Ready", 0],
+].map(Object.freeze));
+/** Measured locally: 172 s from Start to the home screen (journal#522), under load. */
+export const TYPICAL_GPU_QUICK_S = Object.freeze({ low: 120, high: 300 });
+
 /** Things to read while it boots: why it is slow, that slow is not broken, some fun. */
 export const TIPS = Object.freeze([
 	"Your browser is running a whole phone: a Linux kernel, Android and every system service, on the CPU alone. That takes a while.",
@@ -80,6 +105,9 @@ export const TIPS = Object.freeze([
 	"Almost there is a relative term in emulation, but we are getting closer.",
 ]);
 
+/** Tips that are only true on the CPU path: not shown on a GPU start (spec journal#516 item 5). */
+const CPU_ONLY_TIPS = new Set(TIPS.filter((t) => /\bCPU\b|in software/.test(t)));
+
 /**
  * A progress tracker. `stage(key)` moves to a step (never back); between
  * steps the percentage creeps towards the next one without reaching it, as
@@ -88,7 +116,7 @@ export const TIPS = Object.freeze([
  */
 export function createProgress({ onChange, now = () => Date.now(), tipEveryS = 9 } = {}) {
 	let idx = -1, shown = 0, base = 0, t0 = null, tStage = 0, tipAt = Math.floor(Math.random() * TIPS.length), tipT = 0;
-	let path = "cold", STAGES = COLD, typical = TYPICAL_START_S, byteFrac = null;
+	let path = "cold", STAGES = COLD, typical = TYPICAL_START_S, byteFrac = null, tips = TIPS;
 	const listeners = new Set(onChange ? [onChange] : []);
 	const p = {
 		/**
@@ -98,11 +126,17 @@ export function createProgress({ onChange, now = () => Date.now(), tipEveryS = 9
 		 */
 		usePath(which) {
 			if (which === path) return;
-			path = which === "snapshot" ? "snapshot" : "cold";
-			STAGES = path === "snapshot" ? SNAP_STAGES : COLD;
-			typical = path === "snapshot" ? TYPICAL_QUICK_S : TYPICAL_START_S;
+			path = which === "snapshot" || which === "gpu-snapshot" ? which : "cold";
+			STAGES = path === "snapshot" ? SNAP_STAGES : path === "gpu-snapshot" ? GPU_SNAP_STAGES : COLD;
+			typical = path === "snapshot" ? TYPICAL_QUICK_S : path === "gpu-snapshot" ? TYPICAL_GPU_QUICK_S : TYPICAL_START_S;
 			idx = -1;
 			byteFrac = null;
+			emit();
+		},
+		/** A GPU start: leave out the tips that say everything is drawn on the CPU. */
+		setGpu(on) {
+			tips = on ? TIPS.filter((t) => !CPU_ONLY_TIPS.has(t)) : TIPS;
+			tipAt %= tips.length;
 			emit();
 		},
 		/** The download's share of its step, from bytes received (the quick start). */
@@ -139,16 +173,16 @@ export function createProgress({ onChange, now = () => Date.now(), tipEveryS = 9
 				shown = Math.max(shown, base + (next[1] - 0.5 - base) * f);
 			}
 			const el = (now() - t0) / 1000;
-			if (el - tipT >= tipEveryS) { tipT = el; tipAt = (tipAt + 1) % TIPS.length; }
+			if (el - tipT >= tipEveryS) { tipT = el; tipAt = (tipAt + 1) % tips.length; }
 			emit(); // every tick: the elapsed time moves even when the percentage does not
 		},
-		/** { key, step, percent, elapsedS, typical: {low, high} seconds, path ("cold"|"snapshot"), tip, note (the step's pinned note, or null), done } */
+		/** { key, step, percent, elapsedS, typical: {low, high} seconds, path ("cold"|"snapshot"|"gpu-snapshot"), tip, note (the step's pinned note, or null), done } */
 		snapshot() {
 			const s = STAGES[idx];
 			return {
 				key: s?.[0] ?? null, step: s?.[2] ?? "Not started", percent: Math.floor(shown),
 				elapsedS: t0 === null ? 0 : Math.round((now() - t0) / 1000), typical: { ...typical }, path,
-				tip: TIPS[tipAt], note: s?.[4] ?? null, done: s?.[0] === "ready",
+				tip: tips[tipAt % tips.length], note: s?.[4] ?? null, done: s?.[0] === "ready",
 			};
 		},
 		/** Listen for changes; returns an unsubscribe function. */

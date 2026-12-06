@@ -17,6 +17,9 @@ const emu = mountAndroid(document.getElementById("device"), {
 	// which carries our composer (hwcomposer.kwdrm, the picture on the page).
 	gpuChoice: q.get("gpu") !== "off",
 	gpuImage: q.get("gpuImage") ?? "/image/android-gpu-12d459ab.ext4",
+	// G6 (journal#516): a GPU start resumes this snapshot (saved with Android's graphics
+	// stopped; they restart on the visitor's GPU); ?gpuSnapshot=none boots the GPU cold.
+	gpuSnapshot: q.get("gpuSnapshot") === "none" ? undefined : (q.get("gpuSnapshot") ?? "/image/android-gpu-home.kwsnap.json"),
 	gpuHwc: "kwdrm",
 });
 document.getElementById("go").addEventListener("click", () => {

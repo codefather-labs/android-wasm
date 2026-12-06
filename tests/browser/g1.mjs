@@ -117,6 +117,8 @@ try {
 		if (s.step && s.step !== last) { last = s.step; await report(`${Math.round((Date.now() - t0) / 1000)} s: ${s.step}`); }
 	}
 	await step("Android boots to ready", s.stage === "ready", `${s.stage}${s.error ? `, ${s.error}` : ""} after ${Math.round((Date.now() - t0) / 1000)} s`);
+	// G6: which way it started (a GPU snapshot or a cold boot) and why, if it fell back.
+	await report(`start path: ${JSON.stringify(await ev("({ path: androidPage.path ?? null, readyBy: androidPage.readyBy ?? null, restoreError: androidPage.restoreError ?? null, snapshotBytes: androidPage.snapshotBytes ?? null })").catch(() => null))}`);
 	if (s.stage === "ready") {
 		await sleep(15000); // let the launcher's checks finish: their output must not mix in
 		const stack = await sh0("echo egl=$(getprop ro.hardware.egl) gralloc=$(getprop ro.hardware.gralloc) mode=$(getprop ro.boot.redroid_gpu_mode) size=$(getprop ro.boot.redroid_width)x$(getprop ro.boot.redroid_height); wm size; dumpsys SurfaceFlinger 2>/dev/null | grep -m4 -E '^GLES|^EGL|GL_VERSION|OpenGL ES'", 600);

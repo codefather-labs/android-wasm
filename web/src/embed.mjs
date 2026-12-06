@@ -81,6 +81,11 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .aw-start, .aw-bar > i, .aw-tip { transition: none; } .aw-bar > i::after { animation: none; display: none; } }
 `;
 
+// Android's graphics services in GPU mode (the image's init .rc files), stopped
+// before a way-D GPU snapshot and started again after its restore (G6).
+export const GRAPHICS_STOP = "stop zygote; stop surfaceflinger; stop vendor.hwcomposer-2-1; stop vendor.gralloc-2-0";
+export const GRAPHICS_START = "start vendor.gralloc-2-0; start vendor.hwcomposer-2-1; start surfaceflinger; start zygote";
+
 /** Mount the emulator into `el`. Returns { start() } ; window.androidEmu appears once the kernel runs. */
 export function mountAndroid(el, opts = {}) {
 	const o = { image: "/image/android.ext4", preset: null, snapshot: null, autostart: false, apps: [], width: 1440, height: 3120, gpu: null, ...opts };
@@ -99,7 +104,10 @@ export function mountAndroid(el, opts = {}) {
 	if (gpuInfo?.real && !o.gpu && !fellBack && localStorage.getItem("aw-gpu") === "gpu") o.gpu = "virgl";
 	const applyGpu = (on) => {
 		o.gpu = on ? "virgl" : null;
-		Object.assign(o, on ? { image: o.gpuImage ?? "/image/android.ext4", snapshot: null, preset: cpuSetup.preset } : cpuSetup);
+		// A GPU start resumes `gpuSnapshot` when given (G6, spec journal#516); its restore
+		// uses the snapshot's own disk (meta.image), and a failed restore falls back to a
+		// cold boot of the clean gpuImage (a post-boot disk may not boot cold, journal#407).
+		Object.assign(o, on ? { image: o.gpuImage ?? "/image/android.ext4", snapshot: o.gpuSnapshot ?? null, preset: cpuSetup.preset } : cpuSetup);
 		o.preset = (on ? null : cpuSetup.preset) ?? `${o.image}.preset.json`;
 	};
 	applyGpu(!!o.gpu);
@@ -165,6 +173,8 @@ export function mountAndroid(el, opts = {}) {
 			? "Taking longer than usual: slower CPUs and busy machines need more time. It is still working."
 			: s.path === "snapshot"
 				? `Usually ready in under ${Math.ceil(s.typical.high / 60)} min: a saved phone is downloaded, then resumed.`
+				: s.path === "gpu-snapshot"
+				? `Usually ready in ${s.typical.low / 60}–${s.typical.high / 60} min: a saved phone is resumed, then Android restarts its graphics on your GPU.`
 				: `Usually ready in ${s.typical.low / 60}–${s.typical.high / 60} min. Slow is normal here; it is not stuck.`;
 		// The step's pinned note (the longest step says that slow is normal).
 		pinEl.hidden = !s.note;
@@ -182,7 +192,9 @@ export function mountAndroid(el, opts = {}) {
 		page.gpu = o.gpu ?? "cpu";
 		runEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String((b.dataset.run === "gpu") === !!o.gpu)));
 		noteEl.textContent = o.gpu
-			? `GPU (${gpuInfo?.name ?? "WebGL2"}): Android draws on your graphics card. A full start, a few minutes; then apps open several times faster. Experimental.`
+			? o.snapshot
+				? `GPU (${gpuInfo?.name ?? "WebGL2"}): a saved phone is resumed (a small download), then Android restarts its graphics on your graphics card, usually in 2–5 minutes. Experimental.`
+				: `GPU (${gpuInfo?.name ?? "WebGL2"}): Android draws on your graphics card. A full start, a few minutes; then apps open several times faster. Experimental.`
 			: o.snapshot
 				? "Quick start: downloads a saved phone (about 360 MB) and resumes it, usually in under a minute or two. Needs desktop Chrome or Edge."
 				: "Usually ready in 10–15 minutes on a desktop. Downloads about 1.3 GB, all in this tab. Needs desktop Chrome or Edge.";
@@ -241,10 +253,11 @@ export function mountAndroid(el, opts = {}) {
 
 	async function boot() {
 		page.stage = "loading";
+		progress.setGpu(!!o.gpu); // a GPU start shows no tips that say it all runs on the CPU
 		say("Checking this browser…");
 		// The SDK (about 0.4 MB of JS, then the 15 MB kernel) loads only now:
 		// the page before Start stays light (S3's budget, journal#342).
-		const { checkSupport, createKernel, decodeSnapshot } = await import("unkernel");
+		const { checkSupport, createKernel, decodeSnapshot, encodeSnapshot } = await import("unkernel");
 		const support = typeof checkSupport === "function" ? await checkSupport() : null;
 		if (support && support.ok === false) throw new Error(`this browser cannot run it: ${JSON.stringify(support)}`);
 		// The preset the image was built with (build-android-image.sh --preset).
@@ -262,7 +275,9 @@ export function mountAndroid(el, opts = {}) {
 			// A build names the renderer's own copy (web/vite.config.mjs, journal#501).
 			...(o.gpu ? { gl: typeof __AW_GL_MODULE__ === "string" ? { module: new URL(__AW_GL_MODULE__, location.href) } : true, gpu: true } : {}),
 			vsock: true, display: { width, height },
-			disks: [{ kind: "http", url: new URL(o.image, location.href).href }],
+			// diskPersist (G6a, journal#517): the overlay in IndexedDB under that name, so a
+			// snapshot of this machine is possible (an in-memory overlay with writes is not).
+			disks: [{ kind: "http", url: new URL(o.image, location.href).href, ...(o.diskPersist ? { persist: o.diskPersist } : {}) }],
 			onOutput: con.feed,
 		};
 		// The quick start (journal#360, #361): a home-screen snapshot saved in
@@ -354,7 +369,19 @@ export function mountAndroid(el, opts = {}) {
 		async ({ x, y, down, slot = 0 }) => { d.touch(slot, x, y, down); });
 		globalThis.androidEmu = { describe: () => router.describe(), call: (name, params) => router.call(name, params), register: (name, spec, handler) => { router.register(name, spec, handler); return true; } };
 		page.router = router;
-		if (page.path === "snapshot") {
+		if (o.testHooks) Object.assign(page, { vm, sdk: { encodeSnapshot } }); // G6a's save script only
+		if (page.path === "snapshot" && page.snapshotMeta?.graphics === "stopped") {
+			// Way D (journal#515, #517): the GPU snapshot was saved with Android's
+			// graphics stopped (no 3D state can be saved). Start them again; the
+			// launcher's Displayed event then makes the page ready (onEvent above).
+			d.sh("su 0 dmesg -n 1", 120).catch(() => {});
+			say("Restarting Android's graphics on your GPU…");
+			progress.stage("graphics");
+			d.sh("echo restored", 300)
+				.then(() => d.sh0(GRAPHICS_START, 120))
+				.then(() => { page.graphicsStartedAt = Date.now(); })
+				.catch((e) => console.warn(`[page] after restore: ${e}`));
+		} else if (page.path === "snapshot") {
 			// The snapshot is the home screen already: ready once the
 			// console answers (the restored shell is the saved one).
 			d.sh("su 0 dmesg -n 1", 120).catch(() => {});
@@ -389,7 +416,11 @@ export function mountAndroid(el, opts = {}) {
 	async function restoreSnapshot(metaUrl, { createKernel, decodeSnapshot, kopts }) {
 		progress.usePath("snapshot");
 		progress.stage("check");
-		const meta = await (await fetch(metaUrl, { cache: "no-cache" })).json();
+		const mres = await fetch(metaUrl, { cache: "no-cache" });
+		if (!mres.ok) throw new Error(`${metaUrl}: HTTP ${mres.status}`);
+		const meta = await mres.json();
+		// A GPU snapshot saved with the graphics stopped has its own steps (G6, journal#528).
+		if (meta.graphics === "stopped") { progress.usePath("gpu-snapshot"); progress.stage("check"); }
 		progress.stage("snap-download");
 		const gzUrl = new URL(meta.snapshot, metaUrl).href;
 		const res = await fetch(gzUrl);
@@ -417,11 +448,15 @@ export function mountAndroid(el, opts = {}) {
 		progress.stage("snap-unpack");
 		say("Unpacking the saved phone…");
 		const snap = decodeSnapshot(raw);
+		page.snapshotMeta = { ...meta };
 		progress.stage("snap-restore");
 		say("Resuming Android…");
 		return createKernel({
 			worker: true, restore: snap, transferRestore: true, cpus: snap.cpus,
 			vsock: kopts.vsock, display: kopts.display, onOutput: kopts.onOutput,
+			// A GPU snapshot (G6, journal#516) was saved with virtio-gpu and the GL renderer: the
+			// restore must offer the same devices (snapshotDeviceMismatch).
+			...(kopts.gpu ? { gl: kopts.gl, gpu: true } : {}),
 			disks: [{ kind: "http", url: meta.image }],
 		});
 	}

@@ -64,6 +64,18 @@ try {
 	for (let i = 0; i < 120 && !fb; i++) { await sleep(1000); s = await b.state().catch(() => null); if (s && /GPU start failed/.test(s.status)) fb = s; }
 	step("a GPU renderer that cannot load falls back to the CPU, saying why", !!fb && fb.gpu === "false" && /renderer/.test(fb.status), JSON.stringify(fb ?? s));
 	await b.send("Network.setBlockedURLs", { urls: [] });
+	// G6 (spec journal#516 item 2, todo journal#531): a GPU snapshot that cannot be used
+	// (here its meta is missing) falls back to the GPU cold boot from the clean
+	// gpuImage, saying why, and that boot goes on.
+	await b.open("gpu=virgl&gpuSnapshot=/image/missing-gpu.kwsnap.json");
+	await b.ev(`document.querySelector('[data-start]').click()`);
+	let g = null;
+	for (let i = 0; i < 120 && !g; i++) {
+		await sleep(1000);
+		const x = await b.ev("(async () => { const st = globalThis.androidEmu ? await androidEmu.call('status') : null; return JSON.stringify({ stage: androidPage.stage, path: androidPage.path ?? null, restoreError: androidPage.restoreError ?? null, gpu: st?.gpu ?? st?.result?.gpu ?? null }); })()").then(JSON.parse).catch(() => null);
+		if (x && ["booting", "booted", "ready"].includes(x.stage)) g = x;
+	}
+	step("a GPU snapshot that cannot be used falls back to the GPU cold boot, saying why", !!g && g.path === "cold" && !!g.restoreError && g.gpu === "virgl", JSON.stringify(g));
 	b.close();
 	const sw = await browser(["--use-angle=swiftshader", "--enable-unsafe-swiftshader"], "sw");
 	await sw.open("gpu=choice");

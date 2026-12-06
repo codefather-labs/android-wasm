@@ -15,7 +15,7 @@
 // The page needs cross-origin isolation (SharedArrayBuffer for the kernel's
 // worker CPUs), so every response carries COOP/COEP.
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { closeSync, createReadStream, existsSync, openSync, readFileSync, statSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -103,6 +103,24 @@ export default {
 			server.middlewares.use((req, res, next) => {
 				for (const [k, v] of Object.entries(isolation)) res.setHeader(k, v);
 				const url = (req.url ?? "").split("?")[0];
+				// Dev server only (G6a, journal#517): the page hands a GPU snapshot and its disk's
+				// written blocks to the host. POST /__upload/NAME?offset=N writes the body at N into
+				// NAME beside the image (plain names only); offset 0 truncates.
+				const up = /^\/__upload\/([\w.-]+)$/.exec(url);
+				if (up && req.method === "POST") {
+					const offset = Number(new URL(req.url, "http://x").searchParams.get("offset") ?? 0);
+					const chunks = [];
+					req.on("data", (c) => chunks.push(c));
+					req.on("end", () => {
+						const body = Buffer.concat(chunks);
+						const fd = openSync(path.join(path.dirname(image), up[1]), offset === 0 ? "w" : "r+");
+						writeSync(fd, body, 0, body.length, offset);
+						closeSync(fd);
+						res.setHeader("Content-Type", "application/json");
+						res.end(JSON.stringify({ wrote: body.length, offset }));
+					});
+					return;
+				}
 				if (url.startsWith("/image/") && url !== "/image/stats") served.any++;
 				if (url === "/image/android.ext4") return serveFile(image, req, res, "application/octet-stream");
 				if (url === "/image/stats") { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(served)); return; }

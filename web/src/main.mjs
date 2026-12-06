@@ -16,6 +16,9 @@ mountAndroid(document.getElementById("device"), {
 	gpu: q.get("gpu") === "virgl" ? "virgl" : undefined,
 	gpuChoice: q.get("gpu") === "choice",
 	gpuImage: q.get("gpuImage") ?? undefined,
+	gpuSnapshot: q.get("gpuSnapshot") ?? undefined, // G6: a GPU snapshot's meta JSON
 	gpuHwc: q.get("gpuHwc") ?? undefined, // "kwdrm": our composer (an image with hal/kwdrm), journal#464
 	autostart: q.get("autostart") === "1",
+	diskPersist: q.get("diskPersist") ?? undefined, // G6a: the disk overlay in IndexedDB under this name
+	testHooks: q.get("testHooks") === "1", // G6a: page.vm and page.sdk for the save script
 });

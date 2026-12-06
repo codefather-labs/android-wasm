@@ -7,7 +7,7 @@
 // back, a creep that never reaches the next step, tips that rotate, the log
 // line, and the device moving it from Android's boot events.
 //   node tests/control/progress.mjs
-import { createProgress, progressLine, STAGES, TIPS } from "../../scripts/lib/progress.mjs";
+import { createProgress, GPU_SNAP_STAGES, progressLine, STAGES, TIPS } from "../../scripts/lib/progress.mjs";
 
 const results = [];
 const step = (name, ok, detail = "") => {
@@ -81,6 +81,37 @@ handler?.({ readable: stream });
 await new Promise((r) => setTimeout(r, 200));
 const ds = d.progress.snapshot();
 step("Android's boot events move it (bridge → device → progress)", ds.key === "boot_completed" && ds.percent === 90, JSON.stringify({ key: ds.key, percent: ds.percent }));
+// The GPU quick start's path (G6, journal#528): a small download, then Android restarts its graphics.
+{
+	let t = 5_000_000;
+	const g = createProgress({ now: () => t });
+	g.setGpu(true);
+	g.usePath("gpu-snapshot");
+	g.stage("check");
+	g.stage("snap-download");
+	g.bytes(40, 80);
+	const half = g.snapshot().percent;
+	step("GPU snapshot: the download follows the bytes", half > 5 && half < 20, `${half}% at half the bytes`);
+	g.stage("snap-unpack");
+	g.stage("snap-restore");
+	g.stage("graphics");
+	step("GPU snapshot: the graphics restart is its own step, well below 90%", g.snapshot().key === "graphics" && g.snapshot().percent === 28 && /graphics on your GPU/.test(g.snapshot().step), JSON.stringify(g.snapshot()));
+	g.stage("boot_progress_start");
+	g.stage("boot_progress_pms_ready");
+	step("GPU snapshot: Android's restart events move the bar", g.snapshot().percent === 58 && g.snapshot().path === "gpu-snapshot", JSON.stringify(g.snapshot()));
+	step("GPU snapshot: a step already passed is ignored", g.stage("boot_progress_preload_start") === false && g.snapshot().percent === 58);
+	g.stage("boot_progress_enable_screen");
+	g.stage("ready");
+	step("GPU snapshot: ready is 100% and done", g.snapshot().percent === 100 && g.snapshot().done);
+	step("GPU snapshot: typical time is the measured 2–5 min", g.snapshot().typical.low === 120 && g.snapshot().typical.high === 300);
+	step("GPU snapshot: steps in order of their percent", GPU_SNAP_STAGES.every((s, i) => i === 0 || s[1] > GPU_SNAP_STAGES[i - 1][1]));
+	const gtips = new Set();
+	const h = createProgress({ now: () => t, tipEveryS: 1 });
+	h.setGpu(true);
+	h.stage("check");
+	for (let i = 0; i < 60; i++) { t += 1000; h.tick(); gtips.add(h.snapshot().tip); }
+	step("a GPU start never shows a tip that says it all runs on the CPU", [...gtips].every((x) => !/\bCPU\b|in software/.test(x)) && gtips.size >= 5, `${gtips.size} tips`);
+}
 const bad = results.filter((r) => !r).length;
 console.log(`[progress] ${bad ? "FAIL" : "ok"} (${results.length - bad}/${results.length})`);
 process.exit(bad ? 1 : 0);

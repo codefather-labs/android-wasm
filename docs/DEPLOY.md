@@ -50,6 +50,12 @@ the preset's UI overlays (`ANDROID_SDK`, default `~/Android/Sdk`). It writes
 `out/android.ext4` and `out/android.ext4.preset.json`. A preset is one TOML in
 `devices/`; see `devices/README.md` to describe another phone.
 
+For the GPU mode, add `--kwdrm` (it builds the composer with the Android NDK;
+see [GPU.md](GPU.md)). The quick starts are optional snapshots made from a
+booted image: the CPU one with `tests/android/snapshot-save.mjs` and
+`scripts/snapshot-rebind.mjs`, the GPU one in a browser as GPU.md, "Making
+one", describes.
+
 ## 3. The page
 
 ```sh

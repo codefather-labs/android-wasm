@@ -91,7 +91,7 @@ const ev = async (expression, limitMs = 120000) => {
 	return r.result?.result?.value;
 };
 const sh0 = (cmd, t = 300) => ev(`androidPage.device.sh0(${JSON.stringify(cmd)}, ${t})`, (t + 120) * 1000);
-const luma = () => ev(`(() => { const c = document.querySelector(".aw-screen canvas"), x = c.getContext("2d"), w = c.width, h = c.height; let s = 0, n = 0; const seen = new Set();
+const luma = () => ev(`(() => { const c = document.querySelector(".aw-screen canvas"), x = (() => { const o = new OffscreenCanvas(c.width, c.height), y = o.getContext("2d"); y.drawImage(c, 0, 0); return y; })(), w = c.width, h = c.height; let s = 0, n = 0; const seen = new Set();
 	for (let y = h * 0.1; y < h * 0.9; y += h / 40) { const d = x.getImageData(0, Math.floor(y), w, 1).data; for (let i = 0; i < d.length; i += 4 * 37) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; seen.add(d[i] >> 3 << 10 | d[i + 1] >> 3 << 5 | d[i + 2] >> 3); } } return { luma: Math.round(s / n), colours: seen.size }; })()`);
 
 // A stop (SIGTERM/SIGINT) still closes Chrome and the dev server.
@@ -118,7 +118,7 @@ try {
 	}
 	await step("Android boots to ready", s.stage === "ready", `${s.stage}${s.error ? `, ${s.error}` : ""} after ${Math.round((Date.now() - t0) / 1000)} s`);
 	// G6: which way it started (a GPU snapshot or a cold boot) and why, if it fell back.
-	await report(`start path: ${JSON.stringify(await ev("({ path: androidPage.path ?? null, readyBy: androidPage.readyBy ?? null, restoreError: androidPage.restoreError ?? null, snapshotBytes: androidPage.snapshotBytes ?? null })").catch(() => null))}`);
+	await report(`start path: ${JSON.stringify(await ev("({ path: androidPage.path ?? null, drawPath: androidPage.drawPath ?? null, readyBy: androidPage.readyBy ?? null, restoreError: androidPage.restoreError ?? null, snapshotBytes: androidPage.snapshotBytes ?? null })").catch(() => null))}`);
 	if (s.stage === "ready") {
 		await sleep(15000); // let the launcher's checks finish: their output must not mix in
 		const stack = await sh0("echo egl=$(getprop ro.hardware.egl) gralloc=$(getprop ro.hardware.gralloc) mode=$(getprop ro.boot.redroid_gpu_mode) size=$(getprop ro.boot.redroid_width)x$(getprop ro.boot.redroid_height); wm size; dumpsys SurfaceFlinger 2>/dev/null | grep -m4 -E '^GLES|^EGL|GL_VERSION|OpenGL ES'", 600);
@@ -177,7 +177,7 @@ try {
 			const raw = await sh0(`screencap > /data/local/tmp/g5.raw; sz=$(stat -c %s /data/local/tmp/g5.raw); echo SZ=$sz; echo B64; ( W=$(dd if=/data/local/tmp/g5.raw bs=4 count=1 2>/dev/null | od -An -tu4 | tr -d ' '); H=$(dd if=/data/local/tmp/g5.raw bs=4 skip=1 count=1 2>/dev/null | od -An -tu4 | tr -d ' '); F=$(dd if=/data/local/tmp/g5.raw bs=4 skip=2 count=1 2>/dev/null | od -An -tu4 | tr -d ' '); HDR=$((sz - W*H*4)); echo W=$W H=$H F=$F HDR=$HDR; for k in $(seq 0 ${ROWS - 1}); do y=$(( (H * (2*k+1)) / (2*${ROWS}) )); tail -c +$((HDR + y*W*4 + 1)) /data/local/tmp/g5.raw | head -c $((W*4)); done | base64 -w0 ); echo; echo END; rm -f /data/local/tmp/g5.raw`, 900);
 			const meta = Object.fromEntries([...raw.matchAll(/\b(W|H|F|HDR)=(\d+)/g)].map((m) => [m[1], Number(m[2])]));
 			const b64 = (raw.split("B64")[1] ?? "").replace(/W=\d+ H=\d+ F=\d+ HDR=\d+/, "").split("END")[0].replace(/\s+/g, "");
-			const rows = await ev(`(() => { const c = document.querySelector(".aw-screen canvas"), x = c.getContext("2d"), H = c.height, out = []; for (let k = 0; k < ${ROWS}; k++) { const y = Math.floor((H * (2 * k + 1)) / (2 * ${ROWS})); out.push(Array.from(x.getImageData(0, y, c.width, 1).data)); } return out; })()`);
+			const rows = await ev(`(() => { const c = document.querySelector(".aw-screen canvas"), x = (() => { const o = new OffscreenCanvas(c.width, c.height), y = o.getContext("2d"); y.drawImage(c, 0, 0); return y; })(), H = c.height, out = []; for (let k = 0; k < ${ROWS}; k++) { const y = Math.floor((H * (2 * k + 1)) / (2 * ${ROWS})); out.push(Array.from(x.getImageData(0, y, c.width, 1).data)); } return out; })()`);
 			const a = Buffer.from(b64, "base64");
 			let same = 0, n = 0;
 			const bgr = meta.F === 5; // HAL_PIXEL_FORMAT_BGRA_8888; 1 is RGBA_8888

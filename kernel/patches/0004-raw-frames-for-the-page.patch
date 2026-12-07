@@ -1,0 +1,132 @@
+From: Vladislav Benkovskiy <vladyslav@codefather.dev>
+Subject: [PATCH] display: raw XRGB frames for a page that converts on the GPU
+
+WorkerKernel.readRawFrame() (FrameClient.readRaw(), SharedFrames.raw())
+returns a fresh frame's XRGB8888 bytes as they are, with no per-pixel
+conversion: android-wasm's page uploads them to a WebGL2 texture and
+swizzles in a shader (G4, android-wasm journal#550). readFrame() and
+frame() are unchanged. Part of android-wasm, applied by
+scripts/apply-unkernel.sh.
+---
+--- a/js/core/worker-shared.ts
++++ b/js/core/worker-shared.ts
+@@ -80,6 +80,13 @@
+ // next clock read when the kernel runs; at once on a "kick" if it is idle.
+ 
+ import { xrgbToRgba, type DisplayFrame, type DisplayMode } from "./display.ts";
++
++/** A frame's packed XRGB8888 rows as the guest wrote them (little endian 0xXXRRGGBB: bytes B, G, R, X). */
++export interface RawDisplayFrame {
++	width: number;
++	height: number;
++	data: Uint8Array;
++}
+ import type { InputHost } from "./input.ts";
+ import type { Kernel } from "./kernel.ts";
+ import { EVDEV_OP, type FromWorker, type ToWorker } from "./worker-protocol.ts";
+@@ -369,6 +376,22 @@
+ 		return this.#i32 ? Atomics.load(this.#i32, F_SLOT + this.#front * 4 + 2) : 0;
+ 	}
+ 
++	/**
++	 * The front frame's XRGB8888 bytes as they are (a view of the shared
++	 * buffer, no conversion), or null before the first: for a host that
++	 * converts on its own (a GPU texture). Use it in this task; the worker
++	 * never writes the front slot, which changes only at the next acquire.
++	 */
++	raw(): RawDisplayFrame | null {
++		this.#acquire();
++		const h = this.#i32;
++		if (!h) return null;
++		const s = F_SLOT + this.#front * 4;
++		const width = h[s]!, height = h[s + 1]!;
++		if (!width || !height) return null;
++		return { width, height, data: new Uint8Array(this.#buf!, FRAME_DATA + this.#front * this.#cap, width * height * 4) };
++	}
++
+ 	/** The front frame as RGBA, or null before the first. */
+ 	frame(out?: Uint8ClampedArray): DisplayFrame | null {
+ 		this.#acquire();
+--- a/js/core/worker-devices.ts
++++ b/js/core/worker-devices.ts
+@@ -43,7 +43,7 @@
+ import type { SoundChunk, SoundEvent, SoundFormat, SoundSink, SoundState } from "./sound.ts";
+ import { SoundRingReader } from "./sound-ring.ts";
+ import { EVDEV_OP, type ToWorker } from "./worker-protocol.ts";
+-import type { SharedOwner } from "./worker-shared.ts";
++import type { RawDisplayFrame, SharedOwner } from "./worker-shared.ts";
+ 
+ /** How long a batch of nothing but pointer motion and wheel clicks waits for more before it is sent. */
+ const MOTION_BATCH_MS = 8;
+@@ -269,6 +269,31 @@
+ 		});
+ 	}
+ 
++	/**
++	 * As read(), but the frame's XRGB8888 bytes as they are, with no
++	 * conversion (a view to use in the task the promise resolves in): for a
++	 * host that converts on the GPU.
++	 */
++	readRaw(): Promise<RawDisplayFrame | null> {
++		const raw = (): RawDisplayFrame | null => {
++			if (!this.mode) return null;
++			if (this.#viaShared) return this.#shared!.frames.raw();
++			const f = this.#latest;
++			return f ? { width: f.mode.width, height: f.mode.height, data: f.data } : null;
++		};
++		if (this.#closed) return Promise.resolve(raw());
++		if (this.#viaShared) {
++			const id = this.#nextId++;
++			return new Promise((resolve) => {
++				this.#waiters.set(id, () => resolve(this.#viaShared ? raw() : null));
++				this.#shared!.wantFrameNow(id);
++			});
++		}
++		return new Promise((resolve) => {
++			this.#waiters.set(this.#want(true), () => resolve(raw()));
++		});
++	}
++
+ 	/** @internal A "frame-buffer" message: the shared buffer for the next mode (null: frames by messages). */
+ 	adoptBuffer(buffer: SharedArrayBuffer | null, cap: number): void {
+ 		this.#shared?.frames.adopt(buffer, cap);
+--- a/js/core/worker-host.ts
++++ b/js/core/worker-host.ts
+@@ -29,7 +29,7 @@
+ import type { VaHost } from "./va.ts";
+ import type { GpuRenderer } from "./gl-gpu.ts";
+ import { FrameClient, RemoteEvdev, SoundBridge } from "./worker-devices.ts";
+-import { SharedOwner, newSharedControl, sharedMemoryAvailable, type KernelTransport } from "./worker-shared.ts";
++import { SharedOwner, newSharedControl, sharedMemoryAvailable, type KernelTransport, type RawDisplayFrame } from "./worker-shared.ts";
+ import type { CreateKernelOptions, InstanceStats, KernelHandle, Platform, BootProgress, VsockOption } from "./instance.ts";
+ import type { ExitResult } from "./kernel.ts";
+ import type { ProfileReport } from "./profile.ts";
+@@ -702,6 +702,17 @@
+ 		return this.#frames?.seq ?? 0;
+ 	}
+ 
++	/**
++	 * A fresh frame as its XRGB8888 bytes, with no conversion (readFrame()
++	 * converts to RGBA): for a page that converts on the GPU. Use the view in
++	 * the task the promise resolves in. Null with a 3D resource on the
++	 * scanout (gl.gpu draws that) or with no display.
++	 */
++	readRawFrame(): Promise<RawDisplayFrame | null> {
++		if (this.#gpu?.scanout) return Promise.resolve(null);
++		return this.#frames?.readRaw() ?? Promise.resolve(null);
++	}
++
+ 	/** A fresh frame: a round trip to the worker (with messages at most about 20 ms while the guest is busy; shared, about a millisecond). */
+ 	readFrame(out?: Uint8ClampedArray): Promise<DisplayFrame | null> {
+ 		const gpu = this.#gpu, s = gpu?.scanout;
+--- a/js/core/index.ts
++++ b/js/core/index.ts
+@@ -63,7 +63,7 @@
+ export { WorkerKernel } from "./worker-host.ts";
+ export type { WorkerKernelOptions } from "./worker-host.ts";
+ export { sharedMemoryAvailable } from "./worker-shared.ts";
+-export type { KernelTransport } from "./worker-shared.ts";
++export type { KernelTransport, RawDisplayFrame } from "./worker-shared.ts";
+ export { WASI_EXEC_PORT } from "./wasi-exec.ts";
+ export type { WasiExecOptions, WasiExecServer, WasiExecStats } from "./wasi-exec.ts";
+ export { DistroDisk, probeDistro } from "./distro.ts";

@@ -26,6 +26,17 @@ presses Start.
 The element's height sets the phone's size; the phone keeps the preset's
 aspect ratio. `site/` is a complete example that builds with Vite.
 
+## How the screen is drawn
+
+In the CPU mode the page draws each new frame with WebGL2, at most once per
+display refresh: the emulator's raw pixels go into a texture and a small
+shader puts the colours in order, so the page does no per-pixel work in
+JavaScript (measured: 2.8 ms of main-thread time per frame instead of 22.9,
+journal#564). Where WebGL2 is
+missing or its context is lost for good, it draws the old way (convert, then
+`putImageData`); `?draw=2d` forces that for tests. In the GPU mode the page
+draws the frame Android's composer presented, as an image (docs/GPU.md).
+
 ## What the frame shows
 
 - before Start: a cover with **Start Android** and what starting costs;

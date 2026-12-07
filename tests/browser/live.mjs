@@ -48,7 +48,7 @@ try {
 	let luma = 0;
 	for (let i = 0; i < 10 && luma < 20; i++) {
 		await sleep(500);
-		luma = await ev(`(() => { const c = document.querySelector(".aw-screen canvas"), x = c.getContext("2d"), w = c.width, h = c.height; let s = 0, n = 0;
+		luma = await ev(`(() => { const c = document.querySelector(".aw-screen canvas"), x = (() => { const o = new OffscreenCanvas(c.width, c.height), y = o.getContext("2d"); y.drawImage(c, 0, 0); return y; })(), w = c.width, h = c.height; let s = 0, n = 0;
 			for (let y = h * 0.1; y < h * 0.9; y += h / 40) { const d = x.getImageData(0, Math.floor(y), w, 1).data; for (let i = 0; i < d.length; i += 4 * 37) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; } } return Math.round(s / n); })()`);
 	}
 	step("right after ready the screen shows the phone, not black", luma >= 20, `mean luma ${luma}`);

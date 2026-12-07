@@ -404,8 +404,9 @@ export function mountAndroid(el, opts = {}) {
 		}
 		page.stage = "booting";
 		say("Booting Android…");
-		draw(vm, canvas, page);
-		wireTouch(canvas, width, height, { el, d, isReady: () => page.stage === "ready" });
+		const touch = (c) => wireTouch(c, width, height, { el, d, isReady: () => page.stage === "ready" });
+		draw(vm, canvas, page, { gpu: !!o.gpu, force2d: o.draw === "2d", onCanvas: touch });
+		touch(canvas);
 	}
 
 	/**
@@ -501,11 +502,43 @@ function detectGpu() {
  * journal#466), the presented frame is drawn as the renderer's ImageBitmap,
  * once per animation frame: no 18 MB readback per frame (journal#473).
  */
-async function draw(vm, canvas, page) {
-	const ctx = canvas.getContext("2d");
+async function draw(vm, canvas, page, { gpu: gpuMode = false, force2d = false, onCanvas = () => {} } = {}) {
+	// CPU mode (G4, spec journal#550): the raw XRGB frame goes into a WebGL2
+	// texture and a shader orders the colours, so the page does no per-pixel
+	// work; the 2D path (RGBA from readFrame, putImageData) is the fallback.
+	let gld = !gpuMode && !force2d && typeof vm.readRawFrame === "function" ? glDrawer(canvas) : null;
+	let ctx = gld ? null : canvas.getContext("2d");
+	page.drawPath = gld ? "webgl2" : "2d";
 	let scanoutWait = null; // one pending nextFrame(), shared by the reads until it comes
 	for (;;) {
 		try {
+			if (gld) {
+				if (gld.lostMs() > 5000) {
+					// Lost for good: a canvas cannot change its context, so a fresh 2D one
+					// takes its place (touch wired again); never a blank screen.
+					console.warn("[page] WebGL2 context lost; drawing in 2D");
+					const c2 = canvas.cloneNode(false);
+					canvas.replaceWith(c2);
+					canvas = c2;
+					onCanvas(c2);
+					gld = null;
+					ctx = c2.getContext("2d");
+					page.drawPath = "2d (WebGL2 lost)";
+					continue;
+				}
+				if (gld.lostMs() > 0) { await new Promise((r) => setTimeout(r, 100)); continue; }
+				// At most one frame per display refresh: wait for it first, then take the
+				// freshest frame and draw it in the task it arrives in (the raw view is
+				// valid only until the next frame is taken).
+				await new Promise((r) => requestAnimationFrame(r));
+				const f = await vm.readRawFrame();
+				if (f) {
+					gld.draw(f);
+					page.frames = (page.frames ?? 0) + 1;
+					if (gld.copied && page.drawPath === "webgl2") page.drawPath = "webgl2 (copied)";
+				} else await new Promise((r) => setTimeout(r, 100));
+				continue;
+			}
 			const gpu = vm.gl?.gpu;
 			if (gpu) page.gpuStats = gpu.stats; // presents, reads, errors… (read-only, for tests)
 			if (gpu?.scanout) {
@@ -526,6 +559,60 @@ async function draw(vm, canvas, page) {
 			await new Promise((r) => setTimeout(r, 500));
 		}
 	}
+}
+
+/**
+ * Draws raw XRGB8888 frames (bytes B, G, R, X) on a WebGL2 canvas: one
+ * texture of the frame's size, filled with texSubImage2D, and a full-screen
+ * triangle whose shader fetches each pixel exactly (texelFetch, the canvas is
+ * the frame's size) and swaps red and blue. Null without WebGL2. A shared
+ * buffer view that the browser refuses to upload is copied first
+ * (journal#549: Chromium takes it as [AllowShared]; Safari has had trouble).
+ */
+function glDrawer(canvas) {
+	const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: false });
+	if (!gl) return null;
+	let lostAt = 0, prog = null, tex = null, tw = 0, th = 0, copy = null;
+	const self = { copied: false };
+	const build = () => {
+		const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x) ?? "shader"); return x; };
+		prog = gl.createProgram();
+		gl.attachShader(prog, sh(gl.VERTEX_SHADER, "#version 300 es\nvoid main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }"));
+		gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, "#version 300 es\nprecision highp float; precision highp sampler2D; uniform sampler2D t; out vec4 o;\nvoid main() { ivec2 s = textureSize(t, 0); ivec2 c = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(t, ivec2(c.x, s.y - 1 - c.y), 0).bgr, 1.0); }"));
+		gl.linkProgram(prog);
+		if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) ?? "link");
+		gl.useProgram(prog);
+		gl.bindVertexArray(gl.createVertexArray());
+		tex = null; tw = th = 0;
+	};
+	canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lostAt = performance.now(); });
+	canvas.addEventListener("webglcontextrestored", () => { lostAt = 0; build(); });
+	build();
+	self.lostMs = () => (lostAt ? performance.now() - lostAt || 1 : 0);
+	self.draw = ({ width: w, height: h, data }) => {
+		if (w !== tw || h !== th) {
+			if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+			if (tex) gl.deleteTexture(tex);
+			tex = gl.createTexture();
+			gl.bindTexture(gl.TEXTURE_2D, tex);
+			gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+			gl.viewport(0, 0, w, h);
+			tw = w; th = h;
+		}
+		let src = data.subarray(0, w * h * 4);
+		if (self.copied) { if (copy?.length !== src.length) copy = new Uint8Array(src.length); copy.set(src); src = copy; }
+		try {
+			gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, src);
+		} catch (e) {
+			if (self.copied || !(e instanceof TypeError)) throw e;
+			self.copied = true; // a shared view refused: copy from now on
+			return self.draw({ width: w, height: h, data });
+		}
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+	};
+	return self;
 }
 
 /** Pointer on the canvas → the evdev touchscreen, one finger, in device pixels; through the API (spec journal#8). */

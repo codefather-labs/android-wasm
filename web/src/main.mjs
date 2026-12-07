@@ -21,4 +21,5 @@ mountAndroid(document.getElementById("device"), {
 	autostart: q.get("autostart") === "1",
 	diskPersist: q.get("diskPersist") ?? undefined, // G6a: the disk overlay in IndexedDB under this name
 	testHooks: q.get("testHooks") === "1", // G6a: page.vm and page.sdk for the save script
+	draw: q.get("draw") ?? undefined, // G4: "2d" forces the 2D frame path (tests, comparison)
 });

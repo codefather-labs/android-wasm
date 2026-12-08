@@ -86,7 +86,7 @@ export function png(frame) {
  * kernel command line is device.mjs's androidCmdline().
  */
 export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
-	consoleLog, persist = false, restore, events = true, cmdlineExtra = "", log = (s) => console.log(s) } = {}) {
+	consoleLog, persist = false, restore, events = true, cmdlineExtra = "", devices = {}, log = (s) => console.log(s) } = {}) {
 	// The device preset the image was built with (IMAGE.preset.json, written
 	// by build-android-image.sh --preset; spec journal#218): the screen,
 	// density, CPUs and memory come from it. Arguments given here still win.
@@ -117,6 +117,10 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		// devices it was saved with, so keep this the same for both.
 		vsock: events,
 		disks: [{ kind: "file", path: path.resolve(image), snapshot: !persist }],
+		// unkernel's device options (sound, soundIn, camera, bluetooth, serial,
+		// usb: js/core/instance.ts), passed as given; none by default, so boots
+		// and snapshots stay as they were (virtual hardware, journal#614).
+		...devices,
 		display: { width, height },
 		onOutput: con.feed,
 	});

@@ -165,6 +165,49 @@ export function registerDeviceMethods(router, d, env = {}) {
 		return { value: (await d.sh0(`settings get ${namespace} ${key}`)).trim() };
 	});
 
+	// hardware: the battery and charger (HW-3b, journal#615; docs/HARDWARE.md). The
+	// kernel's test power supply (CONFIG_TEST_POWER) is set through its module
+	// parameters; Android's health HAL reads it and BatteryService follows.
+	const TP = "/sys/module/test_power/parameters";
+	const PLUG = ["none", "ac", "usb"], STATUS = ["charging", "discharging", "not-charging", "full"], HEALTH = ["good", "overheat", "dead", "overvoltage", "failure"];
+	const batteryState = async () => {
+		const out = await d.sh0(`[ -d ${TP} ] || { echo NO_BATTERY; exit 0; }; dumpsys battery`);
+		if (/NO_BATTERY/.test(out)) throw fail("unsupported", "this kernel has no virtual battery (CONFIG_TEST_POWER)");
+		const v = (k) => out.match(new RegExp(`^\\s*${k}: (.*)$`, "m"))?.[1]?.trim();
+		const plugged = v("AC powered") === "true" ? "ac" : v("USB powered") === "true" ? "usb" : "none";
+		const st = Number(v("status")), he = Number(v("health"));
+		return {
+			present: v("present") === "true", level: Number(v("level")), plugged,
+			// BatteryManager constants: status 2 charging, 3 discharging, 4 not charging, 5 full; health 2 good, 3 overheat, 4 dead, 5 overvoltage, 6 failure.
+			status: { 2: "charging", 3: "discharging", 4: "not-charging", 5: "full" }[st] ?? "unknown",
+			health: { 2: "good", 3: "overheat", 4: "dead", 5: "overvoltage", 6: "failure" }[he] ?? "unknown",
+			voltageMv: Number(v("voltage")), temperatureC: Number(v("temperature")) / 10,
+		};
+	};
+	const batteryResult = obj({ present: { type: "boolean" }, level: int("percent 0-100"), plugged: str("none|ac|usb"), status: str("charging|discharging|not-charging|full"),
+		health: str("good|overheat|dead|overvoltage|failure"), voltageMv: int("millivolts"), temperatureC: { type: "number" } });
+	router.register("battery.get", { group: "hardware", description: "The virtual battery as Android reports it (dumpsys battery): level, charger, status, health.",
+		params: obj({}), result: batteryResult }, batteryState);
+	router.register("battery.set", { group: "hardware", description: "Set the virtual battery: level 0-100, the charger plugged in (none, ac, usb), and optionally the status and health. Android sees the change within seconds.",
+		params: obj({ level: int("percent", { minimum: 0, maximum: 100 }), plugged: str("none|ac|usb", { enum: PLUG }), status: str("charging|discharging|not-charging|full; default from `plugged`", { enum: STATUS }),
+			health: str("good|overheat|dead|overvoltage|failure", { enum: HEALTH }) }), result: batteryResult },
+	async ({ level, plugged, status, health } = {}) => {
+		const w = [];
+		if (level !== undefined) w.push(`echo ${Number(level)} > ${TP}/battery_capacity`);
+		if (plugged !== undefined) {
+			w.push(`echo ${plugged === "ac" ? "on" : "off"} > ${TP}/ac_online`, `echo ${plugged === "usb" ? "on" : "off"} > ${TP}/usb_online`);
+			status ??= plugged === "none" ? "discharging" : "charging";
+		}
+		if (status !== undefined) w.push(`echo ${status} > ${TP}/battery_status`);
+		if (health !== undefined) w.push(`echo ${health} > ${TP}/battery_health`);
+		if (w.length) {
+			const out = await d.sh0(`[ -d ${TP} ] || { echo NO_BATTERY; exit 0; }; ${w.join("; ")}`);
+			if (/NO_BATTERY/.test(out)) throw fail("unsupported", "this kernel has no virtual battery (CONFIG_TEST_POWER)");
+			await sleep(1500); // the health HAL polls and BatteryService broadcasts
+		}
+		return batteryState();
+	});
+
 	// device
 	router.register("device", { group: "device", description: "The device preset: identity, display, hardware, locale and UI defaults.",
 		params: obj({}), result: { type: "object" } },

@@ -130,7 +130,10 @@ export function androidCmdline(dpi, extra = "", gpuMode = "guest", gpuHwc = "red
 	// gpuMode: redroid's gpu_config.sh mode, "guest" (ANGLE on SwiftShader)
 	// or "host" (Mesa on a DRM render node: virtio-gpu + virgl, journal#441).
 	// Once only: ro.boot.* properties take their first value.
-	return "console=hvc0 root=/dev/wda rw init=/init devtmpfs.mount=0 -- " +
+	// The virtual battery (CONFIG_TEST_POWER, HW-3b journal#615) starts as a phone in
+	// hand: 80 %, no charger. A kernel without the driver ignores these.
+	return "console=hvc0 root=/dev/wda rw init=/init devtmpfs.mount=0 " +
+		"test_power.battery_capacity=80 test_power.battery_voltage=3850000 test_power.ac_online=off test_power.usb_online=off -- " +
 		`androidboot.redroid_gpu_mode=${gpuMode === "host" ? "host" : "guest"} ` +
 		// Host mode needs the render node named: without debugfs, redroid's
 		// gpu_config.sh exits at `cd /sys/kernel/debug/dri` before choosing

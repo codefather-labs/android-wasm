@@ -43,9 +43,29 @@ JIT (`kernel/patches/linux/0005`) reading `kw_host_jit_compile`'s result as
 the contract says: below 0 is a failure, above 0 is installed with a cost
 hint. Without that last one, netd aborted and Android restarted forever.
 
-## Next
+## The JIT's threshold (journal#605)
 
-Measured the same way: pre-decoded floating-point and SIMD in the
-interpreter, and the JIT's threshold for Android's cold start-up.
+kwemu compiles a block after 2^17 retired instructions
+(`-Dkwemu-jit-threshold`); its host may double that when compiles are slow.
+Two runs each, in rotating order:
+
+| threshold | boot | launcher | Settings | Gallery | modules compiled |
+|---|---|---|---|---|---|
+| 2^16 | 694 s | 866 s | 31.4 s | 26.4 s | ~66,000 |
+| 2^17 (shipped) | 664 s | 859 s | 24.1 s | 20.3 s | ~23,600 |
+| 2^18 | 508 s | 676 s | 24.3 s | 20.0 s | ~11,400 |
+
+Compiling sooner costs more than it saves. 2^18 halves compiling and speeds
+a cold boot up, but leaves app opens as they are; visitors start from
+snapshots, so it was not adopted.
+
+## Where the interpreter's time goes (journal#608)
+
+kwemu's statistics build, over a cold boot and the app opens: 74% of the
+instructions run as compiled code; of the 26% interpreted, almost all are
+in blocks still counting towards the threshold. The `generic` operations,
+re-decoded on every run (floating point and SIMD among them), are 0.9% of
+all instructions, so pre-decoding them could save about 5% at most. It was
+not done.
 
 Numbers here are only ever measured ones, with the host load noted.

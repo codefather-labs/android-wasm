@@ -68,6 +68,16 @@ try {
 		await report(`${pkg}: ${times.join(" / ")} ms (median ${median(times)})`);
 	}
 	res.crashes = Number((await a.sh0("logcat -b crash -d 2>/dev/null | grep -cE 'FATAL|Abort'", 120)).trim());
+	// The JIT's own counters (unkernel JitStats, all CPUs): how much was compiled and
+	// what it cost, so a threshold's effect on compiling is measured (journal#602).
+	// kwemu: the tier counters, only in a -Dkwemu-stats build (journal#603).
+	try {
+		const st = await a.vm.stats();
+		const j = st?.jit ?? {};
+		res.jit = Object.fromEntries(["compiled", "freed", "failed", "refused", "bytes", "compileMs", "maxCompileMs", "maxLive"].map((k) => [k, j[k]]));
+		if (st?.kwemu) res.kwemu = st.kwemu;
+		if (st?.kwemuCpus) res.kwemuCpus = st.kwemuCpus;
+	} catch (e) { res.jit = { error: String(e).slice(0, 200) }; }
 	ok = Object.values(res.apps).every((x) => x.median_ms > 0) && res.crashes === 0;
 } catch (e) {
 	res.error = String(e?.stack ?? e).slice(0, 600);

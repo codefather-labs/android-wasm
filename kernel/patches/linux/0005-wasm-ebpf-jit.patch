@@ -59,7 +59,7 @@ new file mode 100644
 index 000000000..925fc82e7
 --- /dev/null
 +++ b/arch/wasm/net/bpf_jit_comp.c
-@@ -0,0 +1,958 @@
+@@ -0,0 +1,962 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * eBPF JIT for WebAssembly.
@@ -188,7 +188,7 @@ index 000000000..925fc82e7
 +	if (likely(!(r >> 32)))
 +		return r;
 +	/* Not on this CPU yet (or a stale module): install, call again. */
-+	if (kw_host_jit_compile(jd->image, jd->len, (u32)(unsigned long)bw_slots[jd->slot], 0) == 0) {
++	if (kw_host_jit_compile(jd->image, jd->len, (u32)(unsigned long)bw_slots[jd->slot], 0) >= 0) {
 +		r = bw_slots[jd->slot]((u64)(unsigned long)ctx, (u64)(unsigned long)fp,
 +				       (u64)(unsigned long)prog);
 +		if (likely(!(r >> 32)))
@@ -984,8 +984,12 @@ index 000000000..925fc82e7
 +	jd->len = e.pos;
 +	jd->slot = slot;
 +	jd->interp = prog->bpf_func;
-+	/* Compile it now on this CPU: a module the host refuses is caught here. */
-+	if (kw_host_jit_compile(jd->image, jd->len, (u32)(unsigned long)bw_slots[slot], 0)) {
++	/*
++	 * Compile it now on this CPU: a module the host refuses is caught here.
++	 * < 0 is a failure; > 0 also means installed (a cost hint for kwemu's
++	 * own JIT threshold, src/emu/jitcore.zig), which does not apply here.
++	 */
++	if (kw_host_jit_compile(jd->image, jd->len, (u32)(unsigned long)bw_slots[slot], 0) < 0) {
 +		pr_warn_ratelimited("bpf_jit: the host refused %s's module; interpreting\n",
 +				    prog->aux->name);
 +		goto out;

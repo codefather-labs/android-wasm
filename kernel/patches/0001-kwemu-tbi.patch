@@ -27,10 +27,10 @@ index a717da2..d5b461d 100644
  
  inline fn close(s: c.St) void {
 diff --git a/src/emu/jitcore.zig b/src/emu/jitcore.zig
-index 057e18a..c479e6d 100644
+index 38cefbd..066148d 100644
 --- a/src/emu/jitcore.zig
 +++ b/src/emu/jitcore.zig
-@@ -1129,6 +1129,14 @@ pub fn Jit(comptime I: type) type {
+@@ -1312,6 +1312,14 @@ pub fn Jit(comptime I: type) type {
              /// (same test as Cpu.load/storeChk: tag == vpn of the last byte).
              /// `tlb_off`: tlb_r_off or tlb_w_off.
              pub fn tlbCheck(e: *Emit, k: usize, pc: u64, tlb_off: u64, size: u64) void {
@@ -46,7 +46,7 @@ index 057e18a..c479e6d 100644
                  e.get(I.l_va);
                  e.k64(8);
 diff --git a/src/emu/kwemu.zig b/src/emu/kwemu.zig
-index 5b361d5..216c276 100644
+index 52ec469..8576037 100644
 --- a/src/emu/kwemu.zig
 +++ b/src/emu/kwemu.zig
 @@ -35,6 +35,13 @@ pub const Event = extern struct {
@@ -63,7 +63,26 @@ index 5b361d5..216c276 100644
  /// Exec TLB sets.
  const tlb_bits = 8;
  const tlb_n = 1 << tlb_bits;
-@@ -758,7 +765,8 @@ pub const Cpu = extern struct {
+@@ -518,14 +525,16 @@ pub const Cpu = extern struct {
+ 
+     /// Host address of `va` if the read TLB maps all `len` bytes from it
+     /// within one page (else null: take the per-access path).
+-    pub inline fn readFast(self: *Cpu, va: u64, comptime len: u64) ?u64 {
++    pub inline fn readFast(self: *Cpu, va0: u64, comptime len: u64) ?u64 {
++        const va = va0 & tbi_mask; // TBI: ignore the tag byte on data access
+         const e = &self.priv.tlb_r[@intCast((va >> page_shift) & (dtlb_n - 1))];
+         return if (e.tag == (va +% (len - 1)) >> page_shift) va +% e.add else null;
+     }
+     /// Host address of `va` if the write TLB maps all `len` bytes from it
+     /// within one page and the page holds no decoded code (else null: take
+     /// the per-access path, which tracks stores into code).
+-    pub inline fn writeFast(self: *Cpu, va: u64, comptime len: u64) ?u64 {
++    pub inline fn writeFast(self: *Cpu, va0: u64, comptime len: u64) ?u64 {
++        const va = va0 & tbi_mask; // TBI: ignore the tag byte on data access
+         const e = &self.priv.tlb_w[@intCast((va >> page_shift) & (dtlb_n - 1))];
+         return if (e.tag == (va +% (len - 1)) >> page_shift) va +% e.add else null;
+     }
+@@ -1021,7 +1030,8 @@ pub const Cpu = extern struct {
  
      // ---- memory interface used by the ISA's instructions ----------------------
  
@@ -73,7 +92,7 @@ index 5b361d5..216c276 100644
          const e = &self.priv.tlb_r[@intCast((va >> page_shift) & (dtlb_n - 1))];
          if (e.tag == (va +% (@sizeOf(T) - 1)) >> page_shift) return hostLoad(T, va +% e.add);
          return self.loadSlow(T, va);
-@@ -776,7 +784,8 @@ pub const Cpu = extern struct {
+@@ -1039,7 +1049,8 @@ pub const Cpu = extern struct {
      }
  
      /// Returns true if the store hit decoded code (the block must end).
@@ -83,7 +102,7 @@ index 5b361d5..216c276 100644
          const e = &self.priv.tlb_w[@intCast((va >> page_shift) & (dtlb_n - 1))];
          if (e.tag == (va +% (@sizeOf(T) - 1)) >> page_shift) {
              hostStore(T, va +% e.add, v);
-@@ -813,12 +822,14 @@ pub const Cpu = extern struct {
+@@ -1076,12 +1087,14 @@ pub const Cpu = extern struct {
  
      /// For an atomic load (a load-exclusive when CPUs share the memory):
      /// read permission, in-page.
@@ -100,7 +119,7 @@ index 5b361d5..216c276 100644
          return @ptrFromInt(@as(usize, @intCast(try self.writeHost(va, @sizeOf(T)))));
      }
  
-@@ -827,11 +838,13 @@ pub const Cpu = extern struct {
+@@ -1090,11 +1103,13 @@ pub const Cpu = extern struct {
      /// store into decoded code). Instructions with several accesses (A64
      /// pairs, structures) probe every page before their first store.
      pub fn probe(self: *Cpu, va: u64, access: core.Access) core.Error!void {

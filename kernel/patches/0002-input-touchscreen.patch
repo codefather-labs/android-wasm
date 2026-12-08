@@ -8,19 +8,19 @@ its open bit, release on close, snapshot state and the worker protocol
 {tap=X,Y}. For Android guests (android-wasm journal#135).
 
 diff --git a/js/cli.ts b/js/cli.ts
-index fdf944b..bbe4a06 100644
+index 5c40cbd..727dd2c 100644
 --- a/js/cli.ts
 +++ b/js/cli.ts
-@@ -588,7 +588,7 @@ try {
+@@ -679,7 +679,7 @@ try {
  		display: displaySize ?? (flag("display") || flag("gpu")),
  		gpu: flag("gpu"),
  		onDisplay: (m: DisplayMode | null) => log(m ? `[host] display: ${m.width}x${m.height}, stride ${m.stride}` : "[host] display: closed"),
 -		onInput: (s: InputState) => log(`[host] evdev: keyboard ${s.keyboard ? "open" : "closed"}, mouse ${s.mouse ? "open" : "closed"}, tablet ${s.tablet ? "open" : "closed"}`),
 +		onInput: (s: InputState) => log(`[host] evdev: keyboard ${s.keyboard ? "open" : "closed"}, mouse ${s.mouse ? "open" : "closed"}, tablet ${s.tablet ? "open" : "closed"}, touchscreen ${s.touch ? "open" : "closed"}`),
  		sound: sound.option,
- 		vsock: !flag("no-vsock"),
- 		shm: flag("shm"),
-@@ -629,15 +629,16 @@ if (interactive) {
+ 		soundIn: soundIn.option,
+ 		camera: camera.option,
+@@ -726,15 +726,16 @@ if (interactive) {
  	// "\n" = Enter, "^C" = Ctrl-C, "{N}" = wait N seconds before the rest,
  	// "{sync}" = request a sync, "{fb=FILE}" = save the display's frame,
  	// "{save=FILE}", "{suspend=FILE}" = save a snapshot (and stop),
@@ -40,7 +40,7 @@ index fdf944b..bbe4a06 100644
  		else if (i % 2) at += Number(p) * 1000;
  		else if (p) setTimeout(() => vm.write(p), at);
  	});
-@@ -679,7 +680,9 @@ function requestSync(): void {
+@@ -776,7 +777,9 @@ function requestSync(): void {
  }
  
  // An evdev token from --input: key=K[:1|0], rel=DX,DY, btn=B:1|0, wheel=N,
@@ -51,7 +51,7 @@ index fdf944b..bbe4a06 100644
  function injectInput(token: string): void {
  	const ev = vm.evdev;
  	const [what, arg = ""] = token.split("=", 2) as [string, string];
-@@ -703,6 +706,20 @@ function injectInput(token: string): void {
+@@ -800,6 +803,20 @@ function injectInput(token: string): void {
  		const [x, y] = arg.split(",").map((v, i) => v.endsWith("%") ? Number(v.slice(0, -1)) / 100
  			: (Number(v) + 0.5) / ((i ? m?.height : m?.width) ?? 1)) as [number, number];
  		note(`tablet to ${arg} (${x.toFixed(5)}, ${y.toFixed(5)})`, ev.moveTo(x, y));
@@ -242,19 +242,19 @@ index 9289fc8..e62c437 100644
  			},
  		};
 diff --git a/js/core/worker-devices.ts b/js/core/worker-devices.ts
-index 8249a26..7bf9f72 100644
+index 5d64c65..4740909 100644
 --- a/js/core/worker-devices.ts
 +++ b/js/core/worker-devices.ts
-@@ -39,7 +39,7 @@
- //   (worker-serve.ts).
+@@ -59,7 +59,7 @@
+ //   source's keyFrame() and onControls().
  
  import { xrgbToRgba, type DisplayFrame, type DisplayMode } from "./display.ts";
 -import { INPUT_KEYBOARD, INPUT_MOUSE, INPUT_TABLET, type Evdev, type InputState } from "./input.ts";
 +import { INPUT_KEYBOARD, INPUT_MOUSE, INPUT_TABLET, INPUT_TOUCH, type Evdev, type InputState } from "./input.ts";
  import type { SoundChunk, SoundEvent, SoundFormat, SoundSink, SoundState } from "./sound.ts";
  import { SoundRingReader } from "./sound-ring.ts";
- import { EVDEV_OP, type ToWorker } from "./worker-protocol.ts";
-@@ -66,6 +66,7 @@ export class RemoteEvdev implements Evdev {
+ import { SoundInRingWriter } from "./sound-in-ring.ts";
+@@ -95,6 +95,7 @@ export class RemoteEvdev implements Evdev {
  	#keys = new Set<number>();
  	#buttons = new Set<number>();
  	#tabletButtons = new Set<number>();
@@ -262,7 +262,7 @@ index 8249a26..7bf9f72 100644
  	#shared: SharedOwner | undefined;
  
  	constructor(post: (msg: ToWorker) => void, shared?: SharedOwner) {
-@@ -76,8 +77,9 @@ export class RemoteEvdev implements Evdev {
+@@ -105,8 +106,9 @@ export class RemoteEvdev implements Evdev {
  	get keyboardOpen(): boolean { return !!(this.mask & (1 << INPUT_KEYBOARD)); }
  	get mouseOpen(): boolean { return !!(this.mask & (1 << INPUT_MOUSE)); }
  	get tabletOpen(): boolean { return !!(this.mask & (1 << INPUT_TABLET)); }
@@ -273,7 +273,7 @@ index 8249a26..7bf9f72 100644
  	}
  
  	/** @internal The worker reported the open mask: keys on a device that closed were released there. */
-@@ -87,6 +89,7 @@ export class RemoteEvdev implements Evdev {
+@@ -116,6 +118,7 @@ export class RemoteEvdev implements Evdev {
  		if (closed & (1 << INPUT_KEYBOARD)) this.#keys.clear();
  		if (closed & (1 << INPUT_MOUSE)) this.#buttons.clear();
  		if (closed & (1 << INPUT_TABLET)) this.#tabletButtons.clear();
@@ -281,7 +281,7 @@ index 8249a26..7bf9f72 100644
  	}
  
  	#held(set: Set<number>, open: boolean, op: number, code: number, down: boolean): boolean {
-@@ -139,10 +142,26 @@ export class RemoteEvdev implements Evdev {
+@@ -168,10 +171,26 @@ export class RemoteEvdev implements Evdev {
  		return true;
  	}
  
@@ -309,10 +309,10 @@ index 8249a26..7bf9f72 100644
  
  	#queue(op: number, a: number, b: number, motion = false): void {
 diff --git a/js/core/worker-protocol.ts b/js/core/worker-protocol.ts
-index 44abd25..b4683d3 100644
+index 30f0d1e..302fed4 100644
 --- a/js/core/worker-protocol.ts
 +++ b/js/core/worker-protocol.ts
-@@ -103,7 +103,7 @@ export interface WorkerBootSpec {
+@@ -146,7 +146,7 @@ export interface WorkerBootSpec {
   * Evdev calls in an "evdev" message: flat triples (op, a, b), applied in
   * order to the worker's InputHost. Booleans are 1 or 0.
   */
@@ -322,18 +322,18 @@ index 44abd25..b4683d3 100644
  /** An ExitResult with `error` reduced to something structured clone accepts. */
  export interface WorkerExit {
 diff --git a/js/core/worker-serve.ts b/js/core/worker-serve.ts
-index 7dbdad9..a988800 100644
+index 7949d03..a39373a 100644
 --- a/js/core/worker-serve.ts
 +++ b/js/core/worker-serve.ts
-@@ -324,7 +324,7 @@ export function serveKernel(port: WorkerPort, options: ServeKernelOptions = {}):
+@@ -466,7 +466,7 @@ export function serveKernel(port: WorkerPort, options: ServeKernelOptions = {}):
  					shared?.onMode(mode); // a new frame buffer goes first
  					post({ t: "display", mode });
  				} : undefined,
 -				onInput: spec.display ? (s) => post({ t: "input-state", mask: (s.keyboard ? 1 : 0) | (s.mouse ? 2 : 0) | (s.tablet ? 4 : 0) }) : undefined,
 +				onInput: spec.display ? (s) => post({ t: "input-state", mask: (s.keyboard ? 1 : 0) | (s.mouse ? 2 : 0) | (s.tablet ? 4 : 0) | (s.touch ? 8 : 0) }) : undefined,
  				sound: sound ?? false,
- 				// The protocol (VsockHost) runs on the owner; this side passes the packets.
- 				vsock: spec.vsock ? { raw: { onPacket: onVsockPacket, onInit: (guestCid, rxMax) => post({ t: "vsock-ready", guestCid, rxMax }), keep: spec.vsockKeep } } : false,
+ 				soundIn: soundIn ?? false,
+ 				camera: camera ?? false,
 diff --git a/js/core/worker-shared.ts b/js/core/worker-shared.ts
 index 802464b..ba31d26 100644
 --- a/js/core/worker-shared.ts

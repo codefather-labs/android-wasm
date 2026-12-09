@@ -1,0 +1,128 @@
+From: Vladislav Benkovskiy <vladyslav@codefather.dev>
+Subject: [PATCH] bluetooth: a controller Android 16's stack accepts
+
+The emulated controller (VirtualLeController) reports itself dual mode with
+Secure Simple Pairing: Android's stack aborts on a controller without it
+(system/stack/btm/btm_sec.cc btm_sec_dev_reset), and real phone controllers are
+dual mode. It answers the host-side commands Android's stack and Linux's
+controller init send at start-up: Read and Write Local Name (Android asserts on
+a Read Local Name complete without the name), Read Local Extended Features,
+BR/EDR reads with a phone's values, and BR/EDR settings (accepted; no BR/EDR
+link is ever made: inquiry and paging stay unimplemented). Part of
+android-wasm (HW-BT, journal#629, #643, #644), applied by
+scripts/apply-unkernel.sh.
+---
+diff --git a/js/core/bluetooth-le.ts b/js/core/bluetooth-le.ts
+index bc11620..9a6b369 100644
+--- a/js/core/bluetooth-le.ts
++++ b/js/core/bluetooth-le.ts
+@@ -115,6 +115,16 @@ const U_GAP = canonicalUuid(0x1800);
+ const U_GATT = canonicalUuid(0x1801);
+ 
+ /** The supported-commands bitmap: [octet, bit] of every command answered. */
++/**
++ * LMP features page 0, reported as a dual-mode controller: Android's stack accepts
++ * only controllers with Secure Simple Pairing (system/stack/btm/btm_sec.cc
++ * btm_sec_dev_reset aborts otherwise; android-wasm HW-BT, journal#629). Byte 4:
++ * BR/EDR supported (bit 37 clear), LE supported (controller, bit 38); byte 6:
++ * Secure Simple Pairing (bit 51), LE and BR/EDR simultaneous (controller, bit 49).
++ * No BR/EDR link is ever made: inquiry and paging are not implemented.
++ */
++const LMP_FEATURES = [0, 0, 0, 0, 0x40, 0, 0x0a, 0];
++
+ const COMMANDS: Array<[number, number]> = [
+ 	[0, 5], // Disconnect
+ 	[2, 7], // Read Remote Version Information
+@@ -245,6 +255,8 @@ export class VirtualLeController implements BluetoothController {
+ 	#unsub: Array<() => void> = [];
+ 	#unknownLogged = new Set<number>();
+ 	#eventMask = Uint8Array.of(0xff, 0xff, 0xfb, 0xff, 0x07, 0xf8, 0xbf, 0x3d);
++	/** Write Local Name's value (Read Local Name answers it). */
++	#localName: Uint8Array = new TextEncoder().encode("Bluetooth");
+ 	#leMask = Uint8Array.of(0x1f, 0, 0, 0, 0, 0, 0, 0);
+ 	#scanParams = { active: false, filter: 0 };
+ 	#scanning = false;
+@@ -389,6 +401,61 @@ export class VirtualLeController implements BluetoothController {
+ 			if (p.length >= 8) this.#eventMask = p.slice(0, 8);
+ 			this.#complete(op, [0]);
+ 			break;
++		// Host-side commands Android's stack sends at start-up (android-wasm HW-BT,
++		// journal#629): it aborts on a Read Local Name complete without the name
++		// (system/gd/hci/controller.cc read_local_name_complete_handler).
++		case 0x0c13: // Write Local Name: up to 248 bytes, NUL-padded
++			this.#localName = p.slice(0, 248);
++			this.#complete(op, [0]);
++			break;
++		case 0x0c14: { // Read Local Name
++			const name = new Uint8Array(248);
++			name.set(this.#localName.subarray(0, 248));
++			this.#complete(op, [0, ...name]);
++			break;
++		}
++		case 0x0c63: // Set Event Mask Page 2 (events this controller never sends)
++		case 0x0c6d: // Write LE Host Support (the host's own record; this controller is LE only)
++		// BR/EDR reads of Linux's controller init (net/bluetooth/hci_sync.c) and Android's, with a
++		// phone's values: an error here fails hci0's init (android-wasm HW-BT, journal#629).
++		case 0x0c23: // Read Class of Device: phone, smartphone; networking, audio, telephony
++			this.#complete(op, [0, 0x0c, 0x02, 0x5a]);
++			break;
++		case 0x0c25: // Read Voice Setting: CVSD, 16-bit linear PCM
++			this.#complete(op, [0, ...le16(0x0060)]);
++			break;
++		case 0x0c38: // Read Number of Supported IAC
++			this.#complete(op, [0, 1]);
++			break;
++		case 0x0c39: // Read Current IAC LAP: the general one (GIAC 0x9e8b33)
++			this.#complete(op, [0, 1, 0x33, 0x8b, 0x9e]);
++			break;
++		case 0x0c1b: // Read Page Scan Activity: interval 1.28 s, window 11.25 ms
++			this.#complete(op, [0, ...le16(0x0800), ...le16(0x0012)]);
++			break;
++		case 0x0c46: // Read Page Scan Type: standard
++			this.#complete(op, [0, 0]);
++			break;
++		case 0x0c58: // Read Inquiry Response Transmit Power Level: 0 dBm
++			this.#complete(op, [0, 0]);
++			break;
++		case 0x0c56: // Write Simple Pairing Mode (BR/EDR settings below: accepted; no BR/EDR link is ever made)
++		case 0x080f: // Write Default Link Policy Settings
++		case 0x0c05: // Set Event Filter
++		case 0x0c16: // Write Connection Accept Timeout
++		case 0x0c18: // Write Page Timeout
++		case 0x0c1a: // Write Scan Enable
++		case 0x0c1c: // Write Page Scan Activity
++		case 0x0c1e: // Write Inquiry Scan Activity
++		case 0x0c24: // Write Class of Device
++		case 0x0c33: // Host Buffer Size
++		case 0x0c43: // Write Inquiry Scan Type
++		case 0x0c45: // Write Inquiry Mode
++		case 0x0c47: // Write Page Scan Type
++		case 0x0c52: // Write Extended Inquiry Response
++		case 0x0c7a: // Write Secure Connections Host Support
++			this.#complete(op, [0]);
++			break;
+ 		case 0x1001: // Read Local Version Information
+ 			this.#complete(op, [0, HCI_VERSION, 0, 0, HCI_VERSION, ...le16(MANUFACTURER), 0, 0]);
+ 			break;
+@@ -398,11 +465,17 @@ export class VirtualLeController implements BluetoothController {
+ 			this.#complete(op, [0, ...bits]);
+ 			break;
+ 		}
+-		case 0x1003: // Read Local Supported Features: LE supported (controller), BR/EDR not supported
+-			this.#complete(op, [0, 0, 0, 0, 0, 0x60, 0, 0, 0]);
++		case 0x1003: // Read Local Supported Features
++			this.#complete(op, [0, ...LMP_FEATURES]);
+ 			break;
+-		case 0x1005: // Read Buffer Size: no BR/EDR buffers
+-			this.#complete(op, [0, 0, 0, 0, 0, 0, 0, 0]);
++		case 0x1004: { // Read Local Extended Features: page 0 is Read Local Supported Features' (LE only), the last page is 0.
++			// Android's stack asserts on a complete without them (android-wasm HW-BT, journal#629).
++			const page = p.length >= 1 ? p[0]! : 0;
++			this.#complete(op, [0, page, 0, ...(page === 0 ? LMP_FEATURES : [0, 0, 0, 0, 0, 0, 0, 0])]);
++			break;
++		}
++		case 0x1005: // Read Buffer Size: ACL 1021 bytes x 8, no SCO (dual-mode, journal#629; no BR/EDR link is ever made)
++			this.#complete(op, [0, ...le16(1021), 0, ...le16(8), ...le16(0)]);
+ 			break;
+ 		case 0x1009: // Read BD_ADDR
+ 			this.#complete(op, [0, ...this.address]);

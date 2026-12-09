@@ -23,6 +23,7 @@ import { androidCmdline, consoleSink, makeDevice } from "../../scripts/lib/devic
 import { createRouter } from "../../scripts/lib/router.mjs";
 import { LICENSE, registerDeviceMethods } from "../../scripts/lib/methods.mjs";
 import { createProgress } from "../../scripts/lib/progress.mjs";
+import { mockBluetooth } from "../../scripts/lib/bt-mock.mjs";
 
 const CSS = `
 .aw { --aw-accent: #3ddc84; display: flex; flex-direction: column; align-items: center; gap: 10px; height: 100%; min-height: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #c9d1d9; }
@@ -299,6 +300,16 @@ export function mountAndroid(el, opts = {}) {
 			};
 			Object.assign(kopts, { sound: page.audio.out, soundIn: page.audio.mic });
 		}
+		// Bluetooth (HW-BT, journal#629, spec journal#627): unkernel's emulated controller with
+		// mock BLE devices nearby (scripts/lib/bt-mock.mjs); Android's HAL (hal/kwbt) drives it.
+		// In every boot and restore, so snapshots match.
+		if (o.bluetooth !== false && typeof createKernel === "function") {
+			const sdk = await import("unkernel");
+			if (sdk.VirtualLeController && sdk.FakeGattCentral) {
+				page.bluetooth = mockBluetooth(sdk, { log: (s) => console.log(s) });
+				kopts.bluetooth = page.bluetooth.option;
+			}
+		}
 		// The quick start (journal#360, #361): a home-screen snapshot saved in
 		// node and rebound to the image it was saved with (published as
 		// meta.image). Anything that does not fit falls back to the cold boot.
@@ -380,6 +391,7 @@ export function mountAndroid(el, opts = {}) {
 			preset,
 			status: () => ({ stage: page.stage, gpu: o.gpu ?? "cpu", memoryMiB: page.memoryMiB, memoryFallback: page.memoryFallback, readyBy: page.readyBy ?? null, error: page.error ?? null }),
 			encodePng,
+			bluetooth: page.bluetooth,
 			fetchBytes: async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()),
 		});
 		router.register("touch", { group: "input", description: "One raw touch point in display pixels: down/move with down true, lift with down false (the page's canvas uses it).",
@@ -481,6 +493,7 @@ export function mountAndroid(el, opts = {}) {
 			...(kopts.gpu ? { gl: kopts.gl, gpu: true } : {}),
 			// The sound card, as at boot (a snapshot saved without it does not restore: cold boot).
 			...(kopts.sound ? { sound: kopts.sound, soundIn: kopts.soundIn } : {}),
+			...(kopts.bluetooth ? { bluetooth: kopts.bluetooth } : {}),
 			disks: [{ kind: "http", url: meta.image }],
 		});
 	}

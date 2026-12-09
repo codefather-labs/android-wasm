@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
+# android-wasm: the Bluetooth HAL over hci0 (hal/kwbt, HW-BT journal#629, docs/HARDWARE.md);
+# capabilities as AOSP's default AIDL HAL (an HCI user channel needs NET_ADMIN).
+service vendor.bluetooth-kwbt /vendor/bin/hw/android.hardware.bluetooth-service.kwbt
+    class hal
+    capabilities BLOCK_SUSPEND NET_ADMIN SYS_NICE
+    user bluetooth
+    group bluetooth net_bt_admin net_bt

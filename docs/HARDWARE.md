@@ -12,7 +12,7 @@ touch and keys already are. This page says what exists and what is planned
 | Screen, touch, keys | kwfb / virtio-gpu, kwinput | yes | yes |
 | Sound out / in | kwsnd (ALSA): `/dev/snd/pcmC0D0p`, `pcmC0D0c` | Web Audio from Start; `audio.get`, `audio.mute`, `audio.mic` | **works** (local build): our module `hal/kwaudio`; the microphone in the browser is still to be checked (journal#636) |
 | Camera | kwcam (V4L2): `/dev/video0` | `camera` option | no camera provider: Android lists 0 cameras |
-| Bluetooth | kwbt: `hci0` | `bluetooth` option: an emulated BLE controller, or the browser's Web Bluetooth | Bluetooth turns on, but against the image's simulated in-process controller, not `hci0` (needs a HAL on `hci0`) |
+| Bluetooth | kwbt: `hci0` | an emulated dual-mode controller with mock BLE devices nearby; `bt.devices.list`, `bt.devices.add`, `bt.devices.remove` | **works** (local build): our HAL `hal/kwbt` over `hci0`; apps scan and connect over GATT |
 | Battery and charger | `TEST_POWER` | `battery.get`, `battery.set` | **works** (local build; temperature fixed at 2.6 °C) |
 | Motion sensors | - | - | no sensors HAL |
 | Location (GPS) | - | mock position; `location.get`, `location.set`, `location.route` | **works** (local build): our GNSS HAL `hal/kwgnss`, the `gps` provider with satellites |
@@ -22,7 +22,8 @@ Measured by `tests/android/hw-survey.mjs` (a boot with the sound, camera and
 Bluetooth options on, journal#616), `tests/android/battery.mjs` (9/9,
 journal#619), `tests/android/audio.mjs` (4/4, journal#633),
 `tests/browser/audio.mjs` and `tests/android/gnss.mjs` (7/7, journal#642).
-The image gets the modules with `scripts/build-android-image.sh --audio --gnss`.
+`tests/android/bluetooth.mjs` (journal#646). The image gets the modules with
+`scripts/build-android-image.sh --audio --gnss --bluetooth`.
 
 ## Rules
 

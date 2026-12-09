@@ -23,4 +23,5 @@ mountAndroid(document.getElementById("device"), {
 	testHooks: q.get("testHooks") === "1", // G6a: page.vm and page.sdk for the save script
 	draw: q.get("draw") ?? undefined, // G4: "2d" forces the 2D frame path (tests, comparison)
 	sound: q.get("sound") !== "0", // HW-A2: ?sound=0 boots without the sound card (an old snapshot without one)
+	bluetooth: q.get("bluetooth") !== "0", // HW-BT: ?bluetooth=0 boots without the Bluetooth controller
 });

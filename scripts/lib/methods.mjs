@@ -248,6 +248,24 @@ export function registerDeviceMethods(router, d, env = {}) {
 		return withRoute(d.location.get());
 	});
 
+	// hardware: Bluetooth devices nearby (HW-BT, journal#629), when the environment
+	// gives its mock (env.bluetooth: scripts/lib/bt-mock.mjs mockBluetooth()).
+	if (env.bluetooth) {
+		const bt = env.bluetooth;
+		const devResult = { type: "object", properties: { devices: { type: "array", items: { type: "object" } } } };
+		router.register("bt.devices.list", { group: "hardware", description: "The mock Bluetooth (BLE) devices around the phone: Android finds them when it scans.",
+			params: obj({}), result: devResult }, async () => ({ devices: bt.list() }));
+		router.register("bt.devices.add", { group: "hardware", description: "Bring a mock BLE device in range: a name, a signal level, and its battery level (served as the Battery service).",
+			params: obj({ id: str("a unique id"), name: str("the name it advertises"), rssi: int("dBm", { minimum: -100, maximum: -20 }), battery: int("percent", { minimum: 0, maximum: 100 }) }, ["id", "name"]), result: devResult },
+		async ({ id, name, rssi = -60, battery = 80 }) => {
+			bt.add({ id, name, rssi, services: [{ uuid: 0x180f, characteristics: [{ uuid: 0x2a19, properties: ["read", "notify"], value: Uint8Array.of(battery) }] }] });
+			return { devices: bt.list() };
+		});
+		router.register("bt.devices.remove", { group: "hardware", description: "Take a mock device out of range (it stops being found; a link to it drops).",
+			params: obj({ id: str("its id") }, ["id"]), result: devResult },
+		async ({ id }) => { if (!bt.remove(id)) throw fail("not_found", `no device ${JSON.stringify(id)}`); return { devices: bt.list() }; });
+	}
+
 	// device
 	router.register("device", { group: "device", description: "The device preset: identity, display, hardware, locale and UI defaults.",
 		params: obj({}), result: { type: "object" } },

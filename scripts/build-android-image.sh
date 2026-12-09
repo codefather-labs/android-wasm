@@ -22,14 +22,17 @@
 # selects it; Android's sound then goes to unkernel's sound card.
 # With --gnss, the GNSS HAL hal/kwgnss is built and installed: Android gets a
 # GPS receiver whose position the page sets (location.set / location.route).
+# With --bluetooth, the Bluetooth HAL hal/kwbt is built and installed: Android's
+# Bluetooth runs on the page's controller (mock BLE devices nearby, bt.devices.*).
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss]"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth]"
 preset=
 kwdrm=
 audio=
 gnss=
+bluetooth=
 set -- "$@" --end
 while [ "$1" != --end ]; do
 	case "$1" in
@@ -37,6 +40,7 @@ while [ "$1" != --end ]; do
 	--kwdrm) kwdrm=1; shift ;;
 	--audio) audio=1; shift ;;
 	--gnss) gnss=1; shift ;;
+	--bluetooth) bluetooth=1; shift ;;
 	*) set -- "$@" "$1"; shift ;;
 	esac
 done
@@ -185,6 +189,23 @@ if [ -n "$gnss" ]; then
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwgnss/$g.rc" "$root/vendor/etc/init/$g.rc"
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwgnss/$g.xml" "$root/vendor/etc/vintf/manifest/$g.xml"
 	echo "gnss: installed vendor/bin/hw/$g with its rc and VINTF fragment"
+fi
+
+# Bluetooth (--bluetooth): our Bluetooth HAL over hci0 (hal/kwbt, HW-BT journal#629,
+# docs/HARDWARE.md), an AIDL android.hardware.bluetooth V1 service; Android's stack
+# then uses the page's controller. The image's own HIDL HAL (bluetooth@1.1-service.sim,
+# an in-process controller) stays installed but unused: the AIDL one is declared.
+if [ -n "$bluetooth" ]; then
+	bash "$here/hal/kwbt/build.sh"
+	b=android.hardware.bluetooth-service.kwbt
+	if sudo test -e "$root/vendor/bin/hw/$b"; then
+		echo "bluetooth: vendor/bin/hw/$b already exists in redroid (redroid changed?)" >&2
+		exit 1
+	fi
+	sudo install -D -m 0755 -o 0 -g 2000 "$here/vendor/build/kwbt/$b" "$root/vendor/bin/hw/$b"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwbt/$b.rc" "$root/vendor/etc/init/$b.rc"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwbt/$b.xml" "$root/vendor/etc/vintf/manifest/$b.xml"
+	echo "bluetooth: installed vendor/bin/hw/$b with its rc and VINTF fragment"
 fi
 
 # The device preset: identity into build.prop, OUT.preset.json beside the image.

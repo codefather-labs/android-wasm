@@ -208,6 +208,46 @@ export function registerDeviceMethods(router, d, env = {}) {
 		return batteryState();
 	});
 
+	// hardware: GPS (HW-G, journal#628, docs/HARDWARE.md). Android's GNSS HAL (hal/kwgnss)
+	// reports this mock position as a GPS fix once a second; a route moves it.
+	const num = (description, extra = {}) => ({ type: "number", description, ...extra });
+	const locResult = obj({ lat: num("degrees"), lon: num("degrees"), alt: num("metres"), accuracy: num("metres"), speed: num("m/s"), bearing: num("degrees"),
+		connected: { type: "boolean", description: "Android's GNSS HAL is reading the position" }, route: { type: "object" } });
+	let route = null;
+	const stopRoute = () => { if (route) { clearInterval(route.timer); route = null; } };
+	const withRoute = (l) => ({ ...l, route: route ? { points: route.points.length, leg: route.leg, speed: route.speed } : null });
+	router.register("location.get", { group: "hardware", description: "The GPS position Android's receiver reports now (a mock: no real location is used).",
+		params: obj({}), result: locResult }, async () => withRoute(d.location.get()));
+	router.register("location.set", { group: "hardware", description: "Put the phone at a position: Android's GPS reports it from its next fix (within about a second). Stops a running route.",
+		params: obj({ lat: num("latitude, degrees", { minimum: -90, maximum: 90 }), lon: num("longitude, degrees", { minimum: -180, maximum: 180 }), alt: num("altitude, metres"),
+			accuracy: num("horizontal accuracy, metres", { minimum: 0 }), speed: num("m/s", { minimum: 0 }), bearing: num("degrees", { minimum: 0, maximum: 360 }) }, ["lat", "lon"]), result: locResult },
+	async (p) => { stopRoute(); return withRoute(d.location.set({ speed: 0, bearing: 0, ...p })); });
+	router.register("location.route", { group: "hardware", description: "Move the phone along points at a speed (m/s, default 1.4: walking): the position advances each second, with speed and bearing set as a receiver would report them. `loop` starts over at the end.",
+		params: obj({ points: { type: "array", minItems: 2, items: obj({ lat: num("degrees", { minimum: -90, maximum: 90 }), lon: num("degrees", { minimum: -180, maximum: 180 }) }, ["lat", "lon"]) },
+			speed: num("m/s", { minimum: 0.1, maximum: 100 }), loop: { type: "boolean" } }, ["points"]), result: locResult },
+	async ({ points, speed = 1.4, loop = false }) => {
+		stopRoute();
+		const R = 6371000, rad = Math.PI / 180;
+		const dist = (a, b) => 2 * R * Math.asin(Math.sqrt(Math.sin((b.lat - a.lat) * rad / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2));
+		const bearing = (a, b) => (Math.atan2(Math.sin((b.lon - a.lon) * rad) * Math.cos(b.lat * rad), Math.cos(a.lat * rad) * Math.sin(b.lat * rad) - Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos((b.lon - a.lon) * rad)) / rad + 360) % 360;
+		route = { points, speed, leg: 0, along: 0 };
+		const tick = () => {
+			let a = points[route.leg], b = points[route.leg + 1];
+			route.along += speed;
+			while (b && route.along >= dist(a, b)) {
+				route.along -= dist(a, b);
+				route.leg++;
+				if (route.leg >= points.length - 1) { if (!loop) { d.location.set({ ...points.at(-1), speed: 0 }); return stopRoute(); } route.leg = 0; }
+				a = points[route.leg]; b = points[route.leg + 1];
+			}
+			const f = route.along / (dist(a, b) || 1);
+			d.location.set({ lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f, speed, bearing: bearing(a, b) });
+		};
+		d.location.set({ ...points[0], speed, bearing: bearing(points[0], points[1]) });
+		route.timer = setInterval(tick, 1000);
+		return withRoute(d.location.get());
+	});
+
 	// device
 	router.register("device", { group: "device", description: "The device preset: identity, display, hardware, locale and UI defaults.",
 		params: obj({}), result: { type: "object" } },

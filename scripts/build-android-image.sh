@@ -20,19 +20,23 @@
 # With --audio, the primary audio module audio.primary.kwsnd.so (hal/kwaudio,
 # docs/HARDWARE.md) is built and installed, and ro.hardware.audio.primary
 # selects it; Android's sound then goes to unkernel's sound card.
+# With --gnss, the GNSS HAL hal/kwgnss is built and installed: Android gets a
+# GPS receiver whose position the page sets (location.set / location.route).
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio]"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss]"
 preset=
 kwdrm=
 audio=
+gnss=
 set -- "$@" --end
 while [ "$1" != --end ]; do
 	case "$1" in
 	--preset) preset="${2:?$usage}"; shift 2 ;;
 	--kwdrm) kwdrm=1; shift ;;
 	--audio) audio=1; shift ;;
+	--gnss) gnss=1; shift ;;
 	*) set -- "$@" "$1"; shift ;;
 	esac
 done
@@ -165,6 +169,22 @@ if [ -n "$audio" ]; then
 	sudo grep -q '^ro.hardware.audio.primary=' "$root/vendor/build.prop" ||
 		printf '%s\n' '# android-wasm: the primary audio module over kwsnd (HW-A1)' 'ro.hardware.audio.primary=kwsnd' | sudo tee -a "$root/vendor/build.prop" >/dev/null
 	echo "audio: installed vendor/lib64/hw/audio.primary.kwsnd.so, ro.hardware.audio.primary=kwsnd"
+fi
+
+# GPS (--gnss): our GNSS HAL (hal/kwgnss, HW-G journal#628, docs/HARDWARE.md),
+# an AIDL android.hardware.gnss V2 service whose fixes the page sets; its init
+# rc and VINTF fragment come with it. It links the image's own libbinder_ndk.
+if [ -n "$gnss" ]; then
+	bash "$here/hal/kwgnss/build.sh"
+	g=android.hardware.gnss-service.kwgnss
+	if sudo test -e "$root/vendor/bin/hw/$g"; then
+		echo "gnss: vendor/bin/hw/$g already exists in redroid (redroid changed?)" >&2
+		exit 1
+	fi
+	sudo install -D -m 0755 -o 0 -g 2000 "$here/vendor/build/kwgnss/$g" "$root/vendor/bin/hw/$g"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwgnss/$g.rc" "$root/vendor/etc/init/$g.rc"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwgnss/$g.xml" "$root/vendor/etc/vintf/manifest/$g.xml"
+	echo "gnss: installed vendor/bin/hw/$g with its rc and VINTF fragment"
 fi
 
 # The device preset: identity into build.prop, OUT.preset.json beside the image.

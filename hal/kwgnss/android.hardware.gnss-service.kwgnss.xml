@@ -1,0 +1,10 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev> -->
+<!-- android-wasm: the GNSS HAL fed by the page (hal/kwgnss, HW-G journal#628). -->
+<manifest version="9.0" type="device">
+    <hal format="aidl">
+        <name>android.hardware.gnss</name>
+        <version>2</version>
+        <fqname>IGnss/default</fqname>
+    </hal>
+</manifest>

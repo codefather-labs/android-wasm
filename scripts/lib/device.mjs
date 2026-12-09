@@ -16,6 +16,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The vsock port of the event bridge (kwevents.rc runs kwevpipe 7070). */
 export const EVENT_PORT = 7070;
+export const LOCATION_PORT = 7074; // the GNSS HAL (hal/kwgnss) reads its mock position here (HW-G)
 
 /**
  * Linux key codes (include/uapi/linux/input-event-codes.h) for typeText():
@@ -171,7 +172,24 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 			onEvent?.(e);
 		}));
 	}
+	// The mock GPS position (HW-G, journal#628, docs/HARDWARE.md): the guest's GNSS
+	// HAL (hal/kwgnss) connects to this port and reads one "lat lon alt accuracy
+	// speed bearing" line per change; it reports the last one to Android each second.
+	const loc = { lat: 44.4268, lon: 26.1025, alt: 80, accuracy: 5, speed: 0, bearing: 0 };
+	const locWriters = new Set();
+	const locLine = () => new TextEncoder().encode(`${loc.lat} ${loc.lon} ${loc.alt} ${loc.accuracy} ${loc.speed} ${loc.bearing}\n`);
+	const locSend = (w) => w.write(locLine()).catch(() => locWriters.delete(w));
+	if (vm.vsock) vm.vsock.listen(LOCATION_PORT, (conn) => { const w = conn.writable.getWriter(); locWriters.add(w); locSend(w); });
 	const d = {
+		/** The mock GPS position the guest's GNSS HAL reports: get(), set({ lat, lon, alt, accuracy, speed, bearing }). */
+		location: {
+			get: () => ({ ...loc, connected: locWriters.size > 0 }),
+			set(p) {
+				for (const k of Object.keys(loc)) if (Number.isFinite(p?.[k])) loc[k] = p[k];
+				for (const w of locWriters) locSend(w);
+				return { ...loc, connected: locWriters.size > 0 };
+			},
+		},
 		vm, width, height,
 		/** The start-up progress (progress.mjs): snapshot(), subscribe(fn). */
 		progress,

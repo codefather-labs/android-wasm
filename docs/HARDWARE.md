@@ -10,22 +10,28 @@ touch and keys already are. This page says what exists and what is planned
 | Component | Kernel (unkernel) | Page side (unkernel) | Android side (the image) |
 |---|---|---|---|
 | Screen, touch, keys | kwfb / virtio-gpu, kwinput | yes | yes |
-| Sound out / in | kwsnd (ALSA): `/dev/snd/pcmC0D0p`, `pcmC0D0c` | `sound`, `soundIn` options | the image's primary audio module is a stub: nothing reaches ALSA (needs our own module) |
+| Sound out / in | kwsnd (ALSA): `/dev/snd/pcmC0D0p`, `pcmC0D0c` | Web Audio from Start; `audio.get`, `audio.mute`, `audio.mic` | **works** (local build): our module `hal/kwaudio`; the microphone in the browser is still to be checked (journal#636) |
 | Camera | kwcam (V4L2): `/dev/video0` | `camera` option | no camera provider: Android lists 0 cameras |
 | Bluetooth | kwbt: `hci0` | `bluetooth` option: an emulated BLE controller, or the browser's Web Bluetooth | Bluetooth turns on, but against the image's simulated in-process controller, not `hci0` (needs a HAL on `hci0`) |
 | Battery and charger | `TEST_POWER` | `battery.get`, `battery.set` | **works** (local build; temperature fixed at 2.6 °C) |
 | Motion sensors | - | - | no sensors HAL |
-| Location | - | - | no GNSS HAL |
+| Location (GPS) | - | mock position; `location.get`, `location.set`, `location.route` | **works** (local build): our GNSS HAL `hal/kwgnss`, the `gps` provider with satellites |
 | Wi-Fi, mobile network | - | - | none |
 
 Measured by `tests/android/hw-survey.mjs` (a boot with the sound, camera and
-Bluetooth options on, journal#616) and `tests/android/battery.mjs` (9/9,
-journal#619).
+Bluetooth options on, journal#616), `tests/android/battery.mjs` (9/9,
+journal#619), `tests/android/audio.mjs` (4/4, journal#633),
+`tests/browser/audio.mjs` and `tests/android/gnss.mjs` (7/7, journal#642).
+The image gets the modules with `scripts/build-android-image.sh --audio --gnss`.
 
 ## Rules
 
 - Each component is real at every layer: a device in the guest, Android's
   own service seeing it, and a source in the page.
+- By default every source is a mock with plausible values: Wi-Fi connected
+  to a named network, a GPS fix, Bluetooth devices nearby, a battery level.
+  The visitor's real microphone, camera, location or Bluetooth are optional
+  extras.
 - Each has agent methods in its own namespace (`battery.*`, `audio.*`,
   `camera.*`, `bt.*`, `sensors.*`, `location.*`), listed by `describe()`.
 - Nothing that needs a permission (microphone, camera, location,
@@ -39,8 +45,14 @@ journal#619).
    what Android sees and which of its services start.
 2. The battery: the kernel's test power supply and `battery.get` /
    `battery.set`.
-3. Then, in the order chosen from the survey: sound, camera, Bluetooth,
-   sensors, location; Wi-Fi and the mobile network last.
+3. Sound: our own audio module over ALSA in the image, Web Audio in the
+   page from Start, the microphone only on request; `audio.*`.
+4. Location: a GNSS HAL fed by a mock position; `location.set`,
+   `location.route`.
+5. Bluetooth: a HAL on `hci0`, with mock devices nearby; `bt.devices.*`.
+6. Wi-Fi: a radio with mock networks, connected (researched first);
+   `wifi.*`.
+7. Then motion sensors, the mobile network and the camera.
 
 Changes to the kernel or the image go live together, once, with both quick
 starts saved again.

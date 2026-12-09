@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
+# android-wasm: the GNSS HAL fed by the page (hal/kwgnss, HW-G journal#628, docs/HARDWARE.md).
+service vendor.gnss-kwgnss /vendor/bin/hw/android.hardware.gnss-service.kwgnss
+    class hal
+    user gps
+    group system gps

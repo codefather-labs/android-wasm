@@ -17,17 +17,22 @@
 # vendor/lib64/hw/hwcomposer.kwdrm.so; it needs the NDK and sources under
 # vendor/ that build.sh names. The CPU mode does not load it (it boots with
 # no androidboot.hardware set), so the image serves both modes.
+# With --audio, the primary audio module audio.primary.kwsnd.so (hal/kwaudio,
+# docs/HARDWARE.md) is built and installed, and ro.hardware.audio.primary
+# selects it; Android's sound then goes to unkernel's sound card.
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm]"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio]"
 preset=
 kwdrm=
+audio=
 set -- "$@" --end
 while [ "$1" != --end ]; do
 	case "$1" in
 	--preset) preset="${2:?$usage}"; shift 2 ;;
 	--kwdrm) kwdrm=1; shift ;;
+	--audio) audio=1; shift ;;
 	*) set -- "$@" "$1"; shift ;;
 	esac
 done
@@ -144,6 +149,22 @@ if [ -n "$kwdrm" ]; then
 	fi
 	sudo install -D -m 0644 -o 0 -g 0 "$here/vendor/build/kwdrm/hwcomposer.kwdrm.so" "$root/vendor/lib64/hw/hwcomposer.kwdrm.so"
 	echo "kwdrm: installed vendor/lib64/hw/hwcomposer.kwdrm.so"
+fi
+
+# Sound (--audio): our primary audio module over unkernel's kwsnd card
+# (hal/kwaudio, HW-A1 journal#624, docs/HARDWARE.md), selected by
+# ro.hardware.audio.primary; the image's audio.primary.default (a stub that
+# plays nothing) stays as it is.
+if [ -n "$audio" ]; then
+	bash "$here/hal/kwaudio/build.sh"
+	if sudo test -e "$root/vendor/lib64/hw/audio.primary.kwsnd.so"; then
+		echo "audio: vendor/lib64/hw/audio.primary.kwsnd.so already exists in redroid (redroid changed?)" >&2
+		exit 1
+	fi
+	sudo install -D -m 0644 -o 0 -g 0 "$here/vendor/build/kwaudio/audio.primary.kwsnd.so" "$root/vendor/lib64/hw/audio.primary.kwsnd.so"
+	sudo grep -q '^ro.hardware.audio.primary=' "$root/vendor/build.prop" ||
+		printf '%s\n' '# android-wasm: the primary audio module over kwsnd (HW-A1)' 'ro.hardware.audio.primary=kwsnd' | sudo tee -a "$root/vendor/build.prop" >/dev/null
+	echo "audio: installed vendor/lib64/hw/audio.primary.kwsnd.so, ro.hardware.audio.primary=kwsnd"
 fi
 
 # The device preset: identity into build.prop, OUT.preset.json beside the image.

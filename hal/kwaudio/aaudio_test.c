@@ -40,7 +40,8 @@ int main(int argc, char **argv) {
 	const int chunk = rate / 50; // 20 ms
 	int16_t *buf = calloc((size_t)chunk * ch, sizeof(int16_t));
 	long total = (long)(secs * rate), done = 0;
-	double sum = 0, phase = 0;
+	double sum = 0, phase = 0, win = 0, best = 0;
+	long winN = 0, zeros = 0;
 	while (done < total) {
 		int n = chunk;
 		if (!rec) {
@@ -52,14 +53,19 @@ int main(int argc, char **argv) {
 			r = AAudioStream_write(s, buf, n, 1000000000LL);
 		} else {
 			r = AAudioStream_read(s, buf, n, 1000000000LL);
-			if (r > 0) for (int i = 0; i < r * ch; i++) sum += (double)buf[i] * buf[i];
+			if (r > 0) for (int i = 0; i < r * ch; i++) {
+				double v = (double)buf[i] * buf[i];
+				sum += v; win += v;
+				if (!buf[i]) zeros++;
+				if (++winN == (long)rate * ch) { double w = sqrt(win / winN); if (w > best) best = w; win = 0; winN = 0; } // the loudest second
+			}
 		}
 		if (r < 0) return fail(rec ? "read" : "write", r);
 		done += r;
 	}
 	AAudioStream_requestStop(s);
 	AAudioStream_close(s);
-	if (rec) printf("recorded %ld frames, rms %.1f\n", done, sqrt(sum / (done > 0 ? done * ch : 1)));
+	if (rec) printf("recorded %ld frames, rms %.1f, loudest second rms %.1f, zero samples %.1f%%\n", done, sqrt(sum / (done > 0 ? done * ch : 1)), best, 100.0 * zeros / (done > 0 ? done * ch : 1));
 	else printf("played %ld frames at %.0f Hz\n", done, hz);
 	return 0;
 }

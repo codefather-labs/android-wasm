@@ -72,6 +72,12 @@ const CSS = `
 .aw-power { position: absolute; right: -5px; top: 22%; width: 5px; height: 9%; border: 0; padding: 0; border-radius: 0 3px 3px 0; background: #3a4048; cursor: pointer; }
 .aw-power:hover, .aw-power:focus-visible { background: var(--aw-accent); outline: none; }
 .aw-power[hidden] { display: none; }
+.aw-side { position: absolute; left: -5px; width: 5px; height: 6%; border: 0; padding: 0; border-radius: 3px 0 0 3px; background: #3a4048; cursor: pointer; }
+.aw-side:hover, .aw-side:focus-visible { background: #8b949e; outline: none; }
+.aw-side[aria-pressed="true"] { background: var(--aw-accent); }
+.aw-side[hidden] { display: none; }
+.aw-mute { top: 20%; }
+.aw-mic { top: 28%; }
 .aw-sleep { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: rgba(20,24,28,.85); border: 1px solid rgba(255,255,255,.12);
   color: #e6edf3; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
 .aw-sleep[hidden] { display: none; }
@@ -121,6 +127,8 @@ export function mountAndroid(el, opts = {}) {
 	el.innerHTML = `
 	<div class="aw-phone" style="--aw-aspect: ${o.width} / ${o.height}">
 		<button class="aw-power" type="button" title="Power button" aria-label="Power button" hidden></button>
+		<button class="aw-side aw-mute" type="button" title="Sound off" aria-label="Sound off" aria-pressed="false" hidden></button>
+		<button class="aw-side aw-mic" type="button" title="Use your microphone" aria-label="Use your microphone" aria-pressed="false" hidden></button>
 		<div class="aw-credit" data-attribution hidden>${LICENSE.attribution.text.replace("codefather.dev", "")}<a href="${LICENSE.attribution.url}" target="_blank" rel="noopener">codefather.dev</a></div>
 		<div class="aw-screen">
 			<canvas width="${o.width}" height="${o.height}" aria-label="Android screen"></canvas>
@@ -257,7 +265,7 @@ export function mountAndroid(el, opts = {}) {
 		say("Checking this browser…");
 		// The SDK (about 0.4 MB of JS, then the 15 MB kernel) loads only now:
 		// the page before Start stays light (S3's budget, journal#342).
-		const { checkSupport, createKernel, decodeSnapshot, encodeSnapshot } = await import("unkernel");
+		const { checkSupport, createKernel, decodeSnapshot, encodeSnapshot, createAudioOut, createAudioIn } = await import("unkernel");
 		const support = typeof checkSupport === "function" ? await checkSupport() : null;
 		if (support && support.ok === false) throw new Error(`this browser cannot run it: ${JSON.stringify(support)}`);
 		// The preset the image was built with (build-android-image.sh --preset).
@@ -280,6 +288,17 @@ export function mountAndroid(el, opts = {}) {
 			disks: [{ kind: "http", url: new URL(o.image, location.href).href, ...(o.diskPersist ? { persist: o.diskPersist } : {}) }],
 			onOutput: con.feed,
 		};
+		// Sound (HW-A2, journal#625, spec journal#627): the guest's sound card plays
+		// through Web Audio (the Start click is the gesture it needs), muted if the
+		// visitor muted it before; the microphone is a mock (silence) until asked
+		// for. Every boot and restore has the card, so snapshots match (journal#623).
+		if (o.sound !== false && typeof createAudioOut === "function") {
+			page.audio = {
+				out: createAudioOut({ muted: localStorage.getItem("aw-muted") === "1", holdSeconds: 2, log: (s) => console.log(`[audio] ${s}`) }),
+				mic: micSource(createAudioIn),
+			};
+			Object.assign(kopts, { sound: page.audio.out, soundIn: page.audio.mic });
+		}
 		// The quick start (journal#360, #361): a home-screen snapshot saved in
 		// node and rebound to the image it was saved with (published as
 		// meta.image). Anything that does not fit falls back to the cold boot.
@@ -367,6 +386,7 @@ export function mountAndroid(el, opts = {}) {
 			params: { type: "object", properties: { x: { type: "integer" }, y: { type: "integer" }, down: { type: "boolean" }, slot: { type: "integer", minimum: 0, maximum: 9 } }, required: ["x", "y", "down"], additionalProperties: false },
 			result: { type: "object" } },
 		async ({ x, y, down, slot = 0 }) => { d.touch(slot, x, y, down); });
+		if (page.audio) registerAudioMethods(router, page.audio);
 		globalThis.androidEmu = { describe: () => router.describe(), call: (name, params) => router.call(name, params), register: (name, spec, handler) => { router.register(name, spec, handler); return true; } };
 		page.router = router;
 		if (o.testHooks) Object.assign(page, { vm, sdk: { encodeSnapshot } }); // G6a's save script only
@@ -407,6 +427,7 @@ export function mountAndroid(el, opts = {}) {
 		const touch = (c) => wireTouch(c, width, height, { el, d, isReady: () => page.stage === "ready" });
 		draw(vm, canvas, page, { gpu: !!o.gpu, force2d: o.draw === "2d", onCanvas: touch });
 		touch(canvas);
+		if (page.audio) wireAudioButtons(el, router, page.audio);
 	}
 
 	/**
@@ -458,6 +479,8 @@ export function mountAndroid(el, opts = {}) {
 			// A GPU snapshot (G6, journal#516) was saved with virtio-gpu and the GL renderer: the
 			// restore must offer the same devices (snapshotDeviceMismatch).
 			...(kopts.gpu ? { gl: kopts.gl, gpu: true } : {}),
+			// The sound card, as at boot (a snapshot saved without it does not restore: cold boot).
+			...(kopts.sound ? { sound: kopts.sound, soundIn: kopts.soundIn } : {}),
 			disks: [{ kind: "http", url: meta.image }],
 		});
 	}
@@ -468,6 +491,79 @@ export function mountAndroid(el, opts = {}) {
 }
 
 /** A frame { width, height, data: RGBA } as base64 PNG (the API's screenshot). */
+/**
+ * The guest's microphone (HW-A2, spec journal#627): a SoundSource that is a mock
+ * (silence) until enable(true), then forwards to unkernel's createAudioIn(),
+ * which asks the browser for the microphone when the guest records. The
+ * stream's last state is handed on, so the switch works while a recording runs. Nothing is asked for at load or at boot.
+ */
+function micSource(createAudioIn) {
+	// The capture ring is the only path in worker mode (read() is not called there:
+	// journal#637). In headless Chrome under load it delivered almost nothing
+	// (journal#635); to be checked in a real browser (journal#636).
+	let ring = null, last = null, real = null;
+	return {
+		onRing(r) { ring = r; real?.onRing?.(r); },
+		onState(state, ev) { last = [state, ev]; real?.onState?.(state, ev); },
+		read(out, rate) { return real?.read ? real.read(out, rate) : 0; },
+		get on() { return !!real; },
+		get state() { return real ? real.state : "mock"; },
+		async enable(on) {
+			if (on && !real && typeof createAudioIn === "function") {
+				// Raw, as a phone's microphone: Android and its apps apply their own processing
+				// (VOICE_COMMUNICATION and the like); the browser's would apply it twice.
+				real = createAudioIn({ constraints: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+					log: (s) => console.log(`[mic] ${s}`), onChange: (st) => console.log(`[mic] state ${st}`) });
+				if (ring) real.onRing?.(ring);
+				if (last) real.onState?.(...last);
+				real.retry?.();
+			} else if (!on && real) {
+				const r = real;
+				real = null;
+				await r.close?.();
+			}
+			return !!real;
+		},
+	};
+}
+
+/** audio.get / audio.mute / audio.mic on the page's router (HW-A2, journal#625). */
+function registerAudioMethods(router, audio) {
+	const state = () => ({ playing: !!audio.out.playing, muted: !!audio.out.muted, output: audio.out.state, mic: audio.mic.on ? "microphone" : "mock", micState: audio.mic.state, stats: audio.out.stats?.() ?? null });
+	const result = { type: "object", properties: { playing: { type: "boolean" }, muted: { type: "boolean" }, output: { type: "string" }, mic: { type: "string", description: "mock (silence) or microphone" }, micState: { type: "string" }, stats: { type: "object" } } };
+	router.register("audio.get", { group: "hardware", description: "Sound: whether Android plays something now, whether the page mutes it, and the microphone's source (a mock of silence, or the visitor's microphone).",
+		params: { type: "object", properties: {}, additionalProperties: false }, result }, async () => state());
+	router.register("audio.mute", { group: "hardware", description: "Mute or unmute Android's sound in this page (remembered in this browser). Android's own volume is not changed.",
+		params: { type: "object", properties: { muted: { type: "boolean" } }, required: ["muted"], additionalProperties: false }, result },
+	async ({ muted }) => {
+		audio.out.muted = muted;
+		if (!muted) audio.out.resume?.();
+		localStorage.setItem("aw-muted", muted ? "1" : "0");
+		audio.onChange?.();
+		return state();
+	});
+	router.register("audio.mic", { group: "hardware", description: "Feed Android's microphone from the visitor's real microphone (on: the browser asks for permission when Android records) or from the mock, silence (off, the default).",
+		params: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"], additionalProperties: false }, result },
+	async ({ on }) => { await audio.mic.enable(on); audio.onChange?.(); return state(); });
+}
+
+/** The frame's side buttons for sound: mute and the microphone. */
+function wireAudioButtons(el, router, audio) {
+	const mute = el.querySelector(".aw-mute"), mic = el.querySelector(".aw-mic");
+	const show = async () => {
+		const s = await router.call("audio.get");
+		mute.setAttribute("aria-pressed", String(!!s.muted));
+		mute.title = mute.ariaLabel = s.muted ? "Sound on" : "Sound off";
+		mic.setAttribute("aria-pressed", String(s.mic === "microphone"));
+		mic.title = mic.ariaLabel = s.mic === "microphone" ? "Stop using your microphone" : "Use your microphone";
+	};
+	mute.hidden = mic.hidden = false;
+	audio.onChange = show; // the API (audio.mute / audio.mic) changes them too
+	mute.addEventListener("click", async () => { const s = await router.call("audio.get"); await router.call("audio.mute", { muted: !s.muted }); show(); });
+	mic.addEventListener("click", async () => { const s = await router.call("audio.get"); await router.call("audio.mic", { on: s.mic !== "microphone" }); show(); });
+	show();
+}
+
 async function encodePng(f) {
 	const c = new OffscreenCanvas(f.width, f.height);
 	c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(f.data), f.width, f.height), 0, 0);

@@ -13,6 +13,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bootAndroid } from "../../scripts/lib/android-vm.mjs";
+import { mockBluetooth } from "../../scripts/lib/bt-mock.mjs";
 
 const [image, out] = process.argv.slice(2);
 if (!image || !out) { console.error("usage: audio.mjs IMAGE.ext4 OUT"); process.exit(2); }
@@ -51,7 +52,11 @@ const wav = (bufs, rate, ch) => {
 	return Buffer.concat([h, data]);
 };
 
-const a = await bootAndroid({ image, devices: { sound: sink, soundIn: source }, consoleLog: path.join(out, "audio-console.txt"), log: () => {} });
+// The page's default Bluetooth controller (mock devices) is attached, as on
+// the site: an image with hal/kwbt and no controller crash-loops Android's
+// Bluetooth (journal#658), which is not what this test is about.
+const bt = mockBluetooth(await import(path.join(process.env.UNKERNEL ?? path.join(process.env.HOME, "Documents/projects/unkernel"), "js/core/index.ts")));
+const a = await bootAndroid({ image, devices: { sound: sink, soundIn: source, bluetooth: bt.option }, consoleLog: path.join(out, "audio-console.txt"), log: () => {} });
 try {
 	await a.waitBoot();
 	console.log(`[audio] boot_completed after ${a.elapsed().toFixed(0)} s`);

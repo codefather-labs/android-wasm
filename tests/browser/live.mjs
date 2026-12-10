@@ -6,6 +6,10 @@
 // headless Chrome, presses Start, logs the progress bar every 30 s, waits for
 // the home screen and checks the API there. Screenshots on the way.
 //   node tests/browser/live.mjs OUTDIR https://android-wasm.dev
+// LIVE_HW=1 also checks the virtual hardware there (journal#626): the battery,
+// Bluetooth on with the mock devices, the GPS HAL connected to the page, and a
+// tone played in Android reaching the page's Web Audio (kwaudio-test pushed in).
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -59,6 +63,25 @@ try {
 	const status = await ev(`androidEmu.call("status").then((r) => JSON.stringify(r))`).then(JSON.parse);
 	const lic = await ev(`androidEmu.call("license").then((r) => JSON.stringify(r))`).then(JSON.parse);
 	step("the API answers on the live site", status.stage === "ready" && status.model === "SM-S948B" && lic.attribution?.url === "https://codefather.dev", JSON.stringify(status));
+	if (process.env.LIVE_HW === "1") {
+		const call = (m, p = {}) => ev(`androidEmu.call(${JSON.stringify(m)}, ${JSON.stringify(p)}).then((r) => JSON.stringify(r))`).then(JSON.parse);
+		const sh = async (cmd, timeoutS = 300) => (await call("shell", { cmd, timeoutS })).output;
+		const bat = await call("battery.get");
+		step("the battery is there (battery.get)", bat.present === true && bat.level > 0, JSON.stringify(bat));
+		let bts = "";
+		for (let i = 0; i < 30 && !/state: ON/.test(bts); i++) { bts = await sh("dumpsys bluetooth_manager | grep -E '^  state:'"); if (!/state: ON/.test(bts)) await sleep(10000); }
+		const devs = await call("bt.devices.list");
+		step("Android's Bluetooth is on, with the mock devices nearby", /state: ON/.test(bts) && (devs.devices?.length ?? 0) >= 3, `${bts.trim()}; ${devs.devices?.map((d) => d.name).join(", ")}`);
+		let loc = await call("location.get");
+		for (let i = 0; i < 12 && !loc.connected; i++) { await sleep(5000); loc = await call("location.get"); }
+		step("the GPS HAL is connected to the page's position", loc.connected === true, JSON.stringify(loc));
+		const bin = readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "../../vendor/build/kwaudio/kwaudio-test")).toString("base64");
+		await ev(`(async () => { const s = atob(${JSON.stringify(bin)}); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return androidPage.device.pushBytes(b, '/data/local/tmp/kwaudio-test'); })()`);
+		await sh("chmod 755 /data/local/tmp/kwaudio-test; cmd media_session volume --stream 3 --set 15 >/dev/null 2>&1; nohup /data/local/tmp/kwaudio-test play 6 440 >/dev/null 2>&1 &", 120);
+		let au = null;
+		for (let i = 0; i < 30 && !au?.playing; i++) { await sleep(500); au = await call("audio.get"); }
+		step("a tone played in Android plays in the page (audio.get playing)", au?.playing === true, JSON.stringify({ playing: au?.playing, output: au?.output, state: au?.stats?.state }));
+	}
 } catch (e) {
 	step("scenario", false, String(e));
 	try { await page.shot("s4-live-error.png"); } catch {}

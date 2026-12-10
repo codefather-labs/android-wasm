@@ -8,6 +8,13 @@
 // the test app kwble (tests/apps/kwble) scans and reads a battery over GATT as
 // an app would; bt.devices.add brings a new device in range.
 //   node tests/android/bluetooth.mjs IMAGE.ext4 OUT
+// With RESTORE=SNAP.kwsnap it resumes that snapshot (IMAGE is its disk) instead
+// of a cold boot: the restored kernel drops its hci0 and gets the controller
+// again, and Android's Bluetooth must come back on it (journal#626). The
+// restore also gets a sound card, as snapshot-save.mjs saves with one. A
+// file disk resumes only writable, with its .kwsnap sidecar and its mtime
+// (tests/android/snapshot.mjs), so give IMAGE as a copy (cp -p) of the
+// snapshot's disk and its sidecar: the run writes to it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -27,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const sdk = await import(path.join(unk, "js/core/index.ts"));
 const bt = mockBluetooth(sdk);
-const a = await bootAndroid({ image, devices: { bluetooth: bt.option }, consoleLog: path.join(out, "bt-console.txt"), log: () => {} });
+const a = await bootAndroid({ image, restore: process.env.RESTORE || undefined, persist: !!process.env.RESTORE, devices: { bluetooth: bt.option, ...(process.env.RESTORE ? { sound: { onChunk() {} }, soundIn: { read(b) { b.fill(0); return b.length; } } } : {}) }, consoleLog: path.join(out, "bt-console.txt"), log: () => {} });
 const router = createRouter();
 registerDeviceMethods(router, a, { status: () => ({ stage: "ready" }), preset: a.preset, bluetooth: bt });
 const kwble = async (extra = "") => {
@@ -38,8 +45,11 @@ const kwble = async (extra = "") => {
 	return log;
 };
 try {
-	await a.waitBoot();
-	console.log(`[bt] boot_completed after ${a.elapsed().toFixed(0)} s`);
+	// A restored machine is already booted, and its console prints no new
+	// prompt for waitBoot() to see (scripts/lib/device.mjs).
+	if (process.env.RESTORE) await a.until("getprop sys.boot_completed", (o) => /^1\s*$/m.test(o), { timeoutS: 600, what: "the restored console" });
+	else await a.waitBoot();
+	console.log(`[bt] ${process.env.RESTORE ? "restored, console answers" : "boot_completed"} after ${a.elapsed().toFixed(0)} s`);
 	await sleep(30000);
 	// Android turns Bluetooth on after boot; on a slow guest that takes a while.
 	let state = "";

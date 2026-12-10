@@ -1,0 +1,33 @@
+From: android-wasm
+Subject: [PATCH] Bluetooth: longer HCI command timeouts on wasm
+
+On wasm the controller is in the page (kwbt): a command goes from the
+kernel's worker to the page's main thread and back. That thread can be
+busy for seconds; 1.3 to 2.7 s were measured right after a snapshot
+restore, when the restored kernel registers the page's controller as a
+new hci device and sets it up. A command whose reply comes after
+HCI_CMD_TIMEOUT (2 s) fails with -110. A failed setup leaves the device
+in HCI_SETUP for good, so Android's Bluetooth HAL can never bind it
+(EBUSY). This is android-wasm journal#651, #653.
+
+The timeouts are real-hardware values. On wasm, HCI_CMD_TIMEOUT becomes
+10 s, the same as HCI_INIT_TIMEOUT, and HCI_NCMD_TIMEOUT becomes 20 s,
+keeping the 2:1 ratio between them. This is the same idea as Android's
+hw_timeout_multiplier for an emulated device. Other architectures keep 2
+and 4 s.
+
+diff --git a/include/net/bluetooth/hci.h b/include/net/bluetooth/hci.h
+index 1641d879d..fddec1b08 100644
+--- a/include/net/bluetooth/hci.h
++++ b/include/net/bluetooth/hci.h
+@@ -480,8 +480,8 @@ enum {
+ #define HCI_DISCONN_TIMEOUT	msecs_to_jiffies(2000)	/* 2 seconds */
+ #define HCI_PAIRING_TIMEOUT	msecs_to_jiffies(60000)	/* 60 seconds */
+ #define HCI_INIT_TIMEOUT	msecs_to_jiffies(10000)	/* 10 seconds */
+-#define HCI_CMD_TIMEOUT		msecs_to_jiffies(2000)	/* 2 seconds */
+-#define HCI_NCMD_TIMEOUT	msecs_to_jiffies(4000)	/* 4 seconds */
++#define HCI_CMD_TIMEOUT		msecs_to_jiffies(IS_ENABLED(CONFIG_WASM) ? 10000 : 2000)	/* 2 seconds; 10 on wasm */
++#define HCI_NCMD_TIMEOUT	msecs_to_jiffies(IS_ENABLED(CONFIG_WASM) ? 20000 : 4000)	/* 4 seconds; 20 on wasm */
+ #define HCI_ACL_TX_TIMEOUT	msecs_to_jiffies(45000)	/* 45 seconds */
+ #define HCI_AUTO_OFF_TIMEOUT	msecs_to_jiffies(2000)	/* 2 seconds */
+ #define HCI_ACL_CONN_TIMEOUT	msecs_to_jiffies(20000)	/* 20 seconds */

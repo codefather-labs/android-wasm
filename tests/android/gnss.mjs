@@ -8,6 +8,9 @@
 // test app kwloc (tests/apps/kwloc) asks LocationManager's "gps" provider for
 // fixes as an app would.
 //   node tests/android/gnss.mjs IMAGE.ext4 OUT
+// With RESTORE=SNAP.kwsnap it resumes that snapshot instead (IMAGE: a cp -p
+// copy of its disk with the .kwsnap sidecar, as tests/android/bluetooth.mjs):
+// the HAL's vsock to the page must come back after the restore (journal#626).
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +25,11 @@ const results = [];
 const step = (name, ok, detail = "") => { results.push(ok); console.log(`[gnss] ${ok ? "PASS" : "FAIL"} ${name}${detail ? ": " + (typeof detail === "string" ? detail : JSON.stringify(detail)) : ""}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const a = await bootAndroid({ image, consoleLog: path.join(out, "gnss-console.txt"), log: () => {} });
+const restoring = !!process.env.RESTORE;
+// A snapshot saved by snapshot-save.mjs has the sound card and the controller: a restore needs them.
+const hw = restoring ? { sound: { onChunk() {} }, soundIn: { read(b) { b.fill(0); return b.length; } },
+	bluetooth: (await import("../../scripts/lib/bt-mock.mjs")).mockBluetooth(await import(path.join(process.env.UNKERNEL ?? path.join(process.env.HOME, "Documents/projects/unkernel"), "js/core/index.ts"))).option } : {};
+const a = await bootAndroid({ image, restore: process.env.RESTORE || undefined, persist: restoring, devices: hw, consoleLog: path.join(out, "gnss-console.txt"), log: () => {} });
 const router = createRouter();
 registerDeviceMethods(router, a, { status: () => ({ stage: "ready" }), preset: a.preset });
 /** Run kwloc for `fixes` fixes; its log lines. */
@@ -38,8 +45,9 @@ const kwloc = async (fixes, { during } = {}) => {
 };
 const fixes = (log) => [...log.matchAll(/fix (-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) (\w+)/g)].map((m) => ({ lat: +m[1], lon: +m[2], acc: +m[3], speed: +m[4], bearing: +m[5], provider: m[6] }));
 try {
-	await a.waitBoot();
-	console.log(`[gnss] boot_completed after ${a.elapsed().toFixed(0)} s`);
+	if (restoring) await a.until("getprop sys.boot_completed", (o) => /^1\s*$/m.test(o), { timeoutS: 600, what: "the restored console" });
+	else await a.waitBoot();
+	console.log(`[gnss] ${restoring ? "restored, console answers" : "boot_completed"} after ${a.elapsed().toFixed(0)} s`);
 	await sleep(30000);
 	const svc = await a.sh0("getprop init.svc.vendor.gnss-kwgnss; service list 2>/dev/null | grep -i 'gnss.IGnss'; pidof android.hardware.gnss-service.kwgnss");
 	step("the GNSS HAL runs and is registered as android.hardware.gnss.IGnss/default", /running/.test(svc) && /IGnss\/default/.test(svc), svc.trim().split("\n").join(" | "));

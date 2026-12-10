@@ -10,6 +10,7 @@
 // the home screen after the restore, touch on the canvas, the API, the
 // fallback for a snapshot that does not fit, and measures sizes and times.
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,20 +77,32 @@ try {
 	}
 	await page.shot("q1-restored.png");
 	step("the home screen is there after the restore", icons.length >= 3, `${icons.slice(0, 5).join(", ")} after ${((Date.now() - tIcons) / 1000).toFixed(0)} s more`);
-	// 2. Touch on the canvas: swipe up to the app list, tap Settings.
-	await ev("androidPage.device.wake()");
+	// 2. Touch on the canvas: swipe up to the app list, tap Settings. The screen
+	// is woken before each gesture: on a loaded host the list may take most of
+	// the minute after which the screen sleeps, and a tap on a sleeping screen
+	// only wakes it (journal#534). The times are recorded.
+	const tTouch = Date.now();
 	const [a, b] = await toPage(720, 2800), [c, d2] = await toPage(720, 900);
-	await mouse("mousePressed", a, b);
-	for (let i = 1; i <= 10; i++) { await sleep(40); await mouse("mouseMoved", a + ((c - a) * i) / 10, b + ((d2 - b) * i) / 10); }
-	await mouse("mouseReleased", c, d2);
-	let icon = null;
-	for (let i = 0; i < 12 && !icon; i++) {
-		const nodes = JSON.parse(await ev(`androidPage.device.uiDump().then((x) => JSON.stringify(androidPage.device.uiNodes(x)))`));
-		icon = nodes.find((n) => /^(Settings|Настройки)$/.test(n.text || n.desc) && n.w > 0 && n.y > 300);
-		if (!icon) await sleep(5000);
+	const swipe = async () => {
+		await ev("androidPage.device.wake()");
+		await mouse("mousePressed", a, b);
+		for (let i = 1; i <= 10; i++) { await sleep(40); await mouse("mouseMoved", a + ((c - a) * i) / 10, b + ((d2 - b) * i) / 10); }
+		await mouse("mouseReleased", c, d2);
+	};
+	let icon = null, swipes = 0;
+	for (; swipes < 2 && !icon; ) {
+		await swipe();
+		swipes++;
+		for (let i = 0; i < 12 && !icon; i++) {
+			const nodes = JSON.parse(await ev(`androidPage.device.uiDump().then((x) => JSON.stringify(androidPage.device.uiNodes(x)))`));
+			icon = nodes.find((n) => /^(Settings|Настройки)$/.test(n.text || n.desc) && n.w > 0 && n.y > 300);
+			if (!icon) await sleep(5000);
+		}
 	}
+	const listS = (Date.now() - tTouch) / 1000;
 	let opened = false;
 	if (icon) {
+		await ev("androidPage.device.wake()");
 		const [x, y] = await toPage(icon.x, icon.y);
 		await mouse("mousePressed", x, y);
 		await sleep(80);
@@ -100,7 +113,8 @@ try {
 		}
 	}
 	await page.shot("q1-settings.png");
-	step("touch on the canvas works after the restore (app list, then Settings)", !!icon && opened, icon ? `Settings icon at ${icon.x},${icon.y}; opened ${opened}` : "no app list");
+	const settingsS = (Date.now() - tTouch) / 1000;
+	step("touch on the canvas works after the restore (app list, then Settings)", !!icon && opened, icon ? `Settings icon at ${icon.x},${icon.y} after ${listS.toFixed(0)} s (${swipes} swipe(s)); opened ${opened} at ${settingsS.toFixed(0)} s; load ${readFileSync("/proc/loadavg", "utf8").split(" ")[0]}` : `no app list after ${swipes} swipes`);
 	// 3. The API.
 	const status = JSON.parse(await ev(`androidEmu.call("status").then((r) => JSON.stringify(r))`));
 	const gp = JSON.parse(await ev(`androidEmu.call("getprop", { name: "ro.product.model" }).then((r) => JSON.stringify(r))`));

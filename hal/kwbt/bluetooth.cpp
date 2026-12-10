@@ -3,7 +3,7 @@
 // Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
 //
 // android.hardware.bluetooth-service.kwbt: Android's Bluetooth HAL (AIDL
-// android.hardware.bluetooth V1, IBluetoothHci/default) over the kernel's hci0
+// android.hardware.bluetooth V1, IBluetoothHci/default) over the kernel's hci device
 // (unkernel's kwbt, whose controller the page provides: an emulated BLE
 // controller with mock devices, or the browser's Web Bluetooth). HW-BT,
 // journal#629, docs/HARDWARE.md.
@@ -46,6 +46,15 @@ using ndk::ScopedAStatus;
 #define BTPROTO_HCI 1
 #define HCI_CHANNEL_USER 1
 #define HCIDEVDOWN _IOW('H', 202, int)
+#define HCIGETDEVLIST _IOR('H', 210, int)
+struct hci_dev_req {
+	uint16_t dev_id;
+	uint32_t dev_opt;
+};
+struct hci_dev_list_req {
+	uint16_t dev_num;
+	hci_dev_req dev_req[16];
+};
 struct sockaddr_hci {
 	sa_family_t hci_family;
 	unsigned short hci_dev;
@@ -53,8 +62,31 @@ struct sockaddr_hci {
 };
 enum : uint8_t { H4_COMMAND = 1, H4_ACL = 2, H4_SCO = 3, H4_EVENT = 4, H4_ISO = 5 };
 
-/** hci0 bound to an HCI user channel (taken down first: a user channel needs it down). */
-static int openUserChannel(int dev) {
+/**
+ * The controller's hci index: the first the kernel lists, or -1. Usually hci0,
+ * but not after a snapshot restore: the restored kernel drops the saved
+ * controller and the page's comes back as a new device, hci1 while the old
+ * hci0 is still held (unkernel js/core/bluetooth.ts, journal#626).
+ */
+static int findController() {
+	int ctl = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
+	if (ctl < 0) return -1;
+	hci_dev_list_req l{};
+	l.dev_num = 16;
+	int dev = -1;
+	if (ioctl(ctl, HCIGETDEVLIST, &l) == 0 && l.dev_num > 0) dev = l.dev_req[0].dev_id;
+	close(ctl);
+	return dev;
+}
+
+/** The controller bound to an HCI user channel (taken down first: a user channel needs it down). */
+static int openUserChannel() {
+	int dev = -1;
+	for (int tries = 0; tries < 50 && (dev = findController()) < 0; tries++) usleep(200000);
+	if (dev < 0) {
+		LOGW("no Bluetooth controller in the kernel");
+		return -1;
+	}
 	int ctl = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
 	if (ctl >= 0) {
 		ioctl(ctl, HCIDEVDOWN, dev); // EALREADY when down: fine
@@ -76,7 +108,7 @@ static int openUserChannel(int dev) {
 		}
 		LOGW("bind hci%d user channel: %s (try %d)", dev, strerror(errno), tries + 1);
 		close(fd);
-		usleep(200000); // hci0 may come back while the page attaches a controller
+		usleep(200000); // the device may come back while the page attaches a controller
 	}
 	return -1;
 }
@@ -97,8 +129,14 @@ class BluetoothHci : public BnBluetoothHci {
 			ssize_t n = read(fd, buf.data(), buf.size());
 			if (n <= 0) {
 				if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
-				LOGW("hci read: %s", n < 0 ? strerror(errno) : "closed");
-				break;
+				if (!mRunning) break;
+				// The controller went away under us (a snapshot restore detaches
+				// it, journal#626). The HAL has no way to report that on this
+				// interface, so, as AOSP's HALs do on a lost device, it exits:
+				// init restarts it, the stack sees it die and starts again, and
+				// the next initialize() binds whatever controller is there then.
+				LOGW("hci read: %s: the controller is gone, restarting the HAL", n < 0 ? strerror(errno) : "closed");
+				_exit(1);
 			}
 			std::vector<uint8_t> pkt(buf.begin() + 1, buf.begin() + n);
 			switch (buf[0]) {
@@ -134,7 +172,7 @@ class BluetoothHci : public BnBluetoothHci {
 
 public:
 	BluetoothHci() : mDeath(AIBinder_DeathRecipient_new([](void* self) {
-		LOGW("the Bluetooth stack died: closing hci0");
+		LOGW("the Bluetooth stack died: closing the controller");
 		static_cast<BluetoothHci*>(self)->shutdown();
 	})) {}
 
@@ -147,7 +185,7 @@ public:
 				return ScopedAStatus::ok();
 			}
 		}
-		int fd = openUserChannel(0);
+		int fd = openUserChannel();
 		if (fd < 0) {
 			cb->initializationComplete(Status::UNABLE_TO_OPEN_INTERFACE);
 			return ScopedAStatus::ok();

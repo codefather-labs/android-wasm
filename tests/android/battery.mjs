@@ -11,6 +11,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { bootAndroid } from "../../scripts/lib/android-vm.mjs";
+import { mockBluetooth } from "../../scripts/lib/bt-mock.mjs";
 import { createRouter } from "../../scripts/lib/router.mjs";
 import { registerDeviceMethods } from "../../scripts/lib/methods.mjs";
 
@@ -20,7 +21,11 @@ const results = [];
 const step = (name, ok, detail = "") => { results.push(ok); console.log(`[battery] ${ok ? "PASS" : "FAIL"} ${name}${detail ? ": " + JSON.stringify(detail) : ""}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const a = await bootAndroid({ image, consoleLog: path.join(out, "battery-console.txt"), log: () => {} });
+// The page's default Bluetooth controller (mock devices) is attached, as on
+// the site: an image with hal/kwbt and no controller crash-loops Android's
+// Bluetooth (journal#658), which is not what this test is about.
+const bt = mockBluetooth(await import(path.join(process.env.UNKERNEL ?? path.join(process.env.HOME, "Documents/projects/unkernel"), "js/core/index.ts")));
+const a = await bootAndroid({ image, devices: { bluetooth: bt.option }, consoleLog: path.join(out, "battery-console.txt"), log: () => {} });
 const router = createRouter();
 registerDeviceMethods(router, a, { status: () => ({ stage: "ready" }), preset: a.preset });
 try {

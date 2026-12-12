@@ -19,6 +19,7 @@ export const EVENT_PORT = 7070;
 export const LOCATION_PORT = 7074; // the GNSS HAL (hal/kwgnss) reads its mock position here (HW-G)
 export const SENSOR_PORT = 7075; // the sensors HAL (hal/kwsensors) reads its mock values here (HW-S1)
 export const WIFI_PORT = 7076; // the Wi-Fi HAL (hal/kwwifi) reads its mock networks here (HW-W2)
+export const RADIO_PORT = 7077; // the Radio HAL (hal/kwradio) reads mock SIM/signal/SMS/call commands here (HW-R2)
 
 /**
  * Linux key codes (include/uapi/linux/input-event-codes.h) for typeText():
@@ -207,6 +208,57 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 	);
 	const wifiSend = (w, bytes = wifiBatch()) => w.write(bytes).catch(() => wifiWriters.delete(w));
 	if (vm.vsock) vm.vsock.listen(WIFI_PORT, (conn) => { const w = conn.writable.getWriter(); wifiWriters.add(w); wifiSend(w); });
+	// The mock cellular radio (HW-R2, journal#687, #689): hal/kwradio connects to
+	// port 7077, receives SIM/signal/SMS/call commands, and reports outgoing SMS
+	// back as "sent_sms <hex_pdu>" lines.
+	const radio = {
+		simPresent: true,
+		iccid: "8901260000000000001",
+		mcc: "310",
+		mnc: "260",
+		number: "+15550100",
+		operator: "Android-Wasm",
+		rsrpDbm: -85,
+		dataEnabled: true,
+	};
+	const radioSentSms = [];
+	const radioWriters = new Set();
+	const radioStateBatch = () => {
+		const simLine = radio.simPresent
+			? `sim present ${radio.iccid} ${radio.mcc} ${radio.mnc} ${radio.number} ${radio.operator}\n`
+			: "sim absent\n";
+		return new TextEncoder().encode(simLine + `signal ${radio.rsrpDbm}\n`);
+	};
+	const radioWrite = (w, bytes) => w.write(bytes).catch(() => radioWriters.delete(w));
+	const radioSendAll = (line) => {
+		const bytes = new TextEncoder().encode(line.endsWith("\n") ? line : line + "\n");
+		for (const w of radioWriters) radioWrite(w, bytes);
+	};
+	if (vm.vsock) vm.vsock.listen(RADIO_PORT, (conn) => {
+		const w = conn.writable.getWriter();
+		radioWriters.add(w);
+		radioWrite(w, radioStateBatch());
+		void (async () => {
+			const dec = new TextDecoder();
+			let buf = "";
+			try {
+				for await (const chunk of conn.readable) {
+					buf += dec.decode(chunk, { stream: true });
+					let i;
+					while ((i = buf.indexOf("\n")) >= 0) {
+						const line = buf.slice(0, i).replace(/\r$/, "");
+						buf = buf.slice(i + 1);
+						if (line.startsWith("sent_sms ")) {
+							radioSentSms.push({ pdu: line.slice(9).trim(), ts: Date.now() });
+							if (radioSentSms.length > 100) radioSentSms.shift();
+						}
+					}
+				}
+			} catch {} finally {
+				radioWriters.delete(w);
+			}
+		})();
+	});
 	const d = {
 		/** The mock GPS position the guest's GNSS HAL reports: get(), set({ lat, lon, alt, accuracy, speed, bearing }). */
 		location: {
@@ -249,6 +301,50 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 				const bytes = new TextEncoder().encode("disconnect\n");
 				for (const w of wifiWriters) wifiSend(w, bytes);
 				return d.wifi.get();
+			},
+		},
+		/** The mock cellular radio / SIM / SMS / voice calls (HW-R2, hal/kwradio). */
+		radio: {
+			get: () => ({ ...radio, connected: radioWriters.size > 0, sentSmsCount: radioSentSms.length }),
+			insertSim(p = {}) {
+				radio.simPresent = true;
+				if (typeof p.iccid === "string" && /^\d{10,22}$/.test(p.iccid)) radio.iccid = p.iccid;
+				if (typeof p.mcc === "string" && /^\d{3}$/.test(p.mcc)) radio.mcc = p.mcc;
+				if (typeof p.mnc === "string" && /^\d{2,3}$/.test(p.mnc)) radio.mnc = p.mnc;
+				if (typeof p.number === "string" && p.number.trim()) radio.number = p.number.trim().replace(/\s+/g, "");
+				if (typeof p.operator === "string" && p.operator.trim()) radio.operator = p.operator.trim().replace(/[\r\n]+/g, " ");
+				radioSendAll(`sim present ${radio.iccid} ${radio.mcc} ${radio.mnc} ${radio.number} ${radio.operator}`);
+				return d.radio.get();
+			},
+			removeSim() {
+				radio.simPresent = false;
+				radioSendAll("sim absent");
+				return d.radio.get();
+			},
+			setSignal(rsrpDbm) {
+				if (Number.isFinite(rsrpDbm)) radio.rsrpDbm = Math.max(-140, Math.min(-44, Math.round(rsrpDbm)));
+				radioSendAll(`signal ${radio.rsrpDbm}`);
+				return d.radio.get();
+			},
+			setData(enabled) {
+				radio.dataEnabled = !!enabled;
+				return d.radio.get();
+			},
+			receiveSms(from, text) {
+				const f = String(from ?? "+15550199").trim().replace(/\s+/g, "") || "+15550199";
+				const t = String(text ?? "").replace(/[\r\n]+/g, " ");
+				radioSendAll(`sms ${f} ${t}`);
+				return { ok: true, from: f, text: t, connected: radioWriters.size > 0 };
+			},
+			sentSms() { return structuredClone(radioSentSms); },
+			incomingCall(from) {
+				const f = String(from ?? "+15550199").trim().replace(/\s+/g, "") || "+15550199";
+				radioSendAll(`call ${f}`);
+				return { ok: true, from: f, connected: radioWriters.size > 0 };
+			},
+			hangup() {
+				radioSendAll("hangup");
+				return { ok: true, connected: radioWriters.size > 0 };
 			},
 		},
 		vm, width, height,

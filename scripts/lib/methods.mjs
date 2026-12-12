@@ -303,6 +303,63 @@ export function registerDeviceMethods(router, d, env = {}) {
 		async () => { d.wifi.disconnect(); return d.wifi.get(); });
 	}
 
+	// hardware: Mobile network / virtual telephony (HW-R2, journal#687, #689).
+	if (d.radio) {
+		router.register("radio.get", { group: "hardware", description: "Virtual cellular radio state: mock SIM/operator/signal config, HAL connection, and Android's current telephony.registry state.",
+			params: obj({}), result: { type: "object" } },
+		async () => {
+			const base = d.radio.get();
+			const reg = await d.sh0("getprop gsm.sim.state; dumpsys telephony.registry 2>/dev/null | grep -E 'mServiceState=|mSignalStrength=|mCallState=' | head -12", 60).catch(() => "");
+			const simState = reg.trim().split("\n")[0]?.trim() || null;
+			const voiceReg = reg.match(/mVoiceRegState=(\d+)\(([^)]+)\)/);
+			const opAlpha = reg.match(/mOperatorAlphaLong=([^,\s}]+)/)?.[1] ?? null;
+			const mccMnc = reg.match(/mMcc=(\d+)\s+mMnc=(\d+)/);
+			const opNum = reg.match(/rRplmn=(\d+)/)?.[1] ?? (mccMnc ? mccMnc[1] + mccMnc[2] : null);
+			const rsrp = reg.match(/rsrp=(-?\d+)/)?.[1];
+			const callState = reg.match(/mCallState=(\d+)/)?.[1];
+			return {
+				...base,
+				android: {
+					simState,
+					serviceState: voiceReg ? voiceReg[2] : null,
+					operatorAlpha: opAlpha,
+					operatorNumeric: opNum,
+					rsrp: rsrp != null ? Number(rsrp) : null,
+					callState: callState != null ? Number(callState) : null,
+				},
+			};
+		});
+		router.register("sim.insert", { group: "hardware", description: "Insert (or update) the virtual SIM card with operator name, MCC/MNC, ICCID and phone number.",
+			params: obj({ operator: str("operator alpha name, e.g. Android-Wasm"), mcc: str("3-digit MCC, e.g. 310", { pattern: "^\\d{3}$" }),
+				mnc: str("2- or 3-digit MNC, e.g. 260", { pattern: "^\\d{2,3}$" }), iccid: str("SIM ICCID (10-22 digits)", { pattern: "^\\d{10,22}$" }),
+				number: str("phone number, e.g. +15550100") }), result: { type: "object" } },
+		async (p) => d.radio.insertSim(p));
+		router.register("sim.remove", { group: "hardware", description: "Remove the virtual SIM card (Android transitions to SIM ABSENT / NO_SERVICE).",
+			params: obj({}), result: { type: "object" } },
+		async () => d.radio.removeSim());
+		router.register("signal.set", { group: "hardware", description: "Set virtual LTE signal strength in dBm (-140..-44).",
+			params: obj({ rsrpDbm: int("LTE RSRP in dBm (-140..-44)", { minimum: -140, maximum: -44 }) }, ["rsrpDbm"]), result: { type: "object" } },
+		async ({ rsrpDbm }) => d.radio.setSignal(rsrpDbm));
+		router.register("data.set", { group: "hardware", description: "Enable or disable mobile data on Android (svc data enable|disable).",
+			params: obj({ enabled: { type: "boolean", description: "true to enable mobile data, false to disable" } }, ["enabled"]), result: { type: "object" } },
+		async ({ enabled }) => {
+			await d.sh0(`svc data ${enabled ? "enable" : "disable"} 2>&1`, 60);
+			return d.radio.setData(enabled);
+		});
+		router.register("sms.receive", { group: "hardware", description: "Inject a real incoming SMS through IRadioMessagingIndication::newSms (stored in content://sms/inbox).",
+			params: obj({ from: str("sender phone number, e.g. +15550199"), text: str("SMS message text") }, ["from", "text"]), result: { type: "object" } },
+		async ({ from, text }) => d.radio.receiveSms(from, text));
+		router.register("sms.sent", { group: "hardware", description: "Outgoing SMS PDUs captured from Android's IRadioMessaging::sendSms.",
+			params: obj({}), result: { type: "object" } },
+		async () => ({ messages: d.radio.sentSms() }));
+		router.register("call.incoming", { group: "hardware", description: "Simulate an incoming voice call through IRadioVoiceIndication (Android Telecom rings).",
+			params: obj({ from: str("caller phone number, e.g. +15550199") }, ["from"]), result: { type: "object" } },
+		async ({ from }) => d.radio.incomingCall(from));
+		router.register("call.hangup", { group: "hardware", description: "Hang up all active/ringing virtual voice calls.",
+			params: obj({}), result: { type: "object" } },
+		async () => d.radio.hangup());
+	}
+
 	if (env.bluetooth) {
 		const bt = env.bluetooth;
 		const devResult = { type: "object", properties: { devices: { type: "array", items: { type: "object" } } } };

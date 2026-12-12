@@ -1,0 +1,407 @@
+diff --git a/drivers/net/wireless/virtual/virt_wifi.c b/drivers/net/wireless/virtual/virt_wifi.c
+index 48afc2432..987d003e5 100644
+--- a/drivers/net/wireless/virtual/virt_wifi.c
++++ b/drivers/net/wireless/virtual/virt_wifi.c
+@@ -12,8 +12,11 @@
+ #include <net/cfg80211.h>
+ #include <net/rtnetlink.h>
+ #include <linux/etherdevice.h>
++#include <linux/kobject.h>
+ #include <linux/math64.h>
+ #include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/sysfs.h>
+ 
+ static struct wiphy *common_wiphy;
+ 
+@@ -133,35 +136,205 @@ static struct ieee80211_supported_band band_5ghz = {
+ 	},
+ };
+ 
+-/* Assigned at module init. Guaranteed locally-administered and unicast. */
+-static u8 fake_router_bssid[ETH_ALEN] __ro_after_init = {};
++/* Configurable mock networks (HW-W1, android-wasm): up to 16 virtual APs
++ * written to /sys/kernel/virt_wifi/networks as lines:
++ *   <bssid> <freq_mhz> <signal_dbm> <secure:0|1> <ssid>
++ * Defaults are 3 networks (open 5 GHz, WPA2 5 GHz, open 2.4 GHz).
++ */
++#define VIRT_WIFI_MAX_NETS 16
++
++struct virt_wifi_net {
++	u8 bssid[ETH_ALEN];
++	u16 freq;
++	s8 signal;
++	u8 secure;
++	u8 ssid_len;
++	u8 ssid[IEEE80211_MAX_SSID_LEN];
++};
+ 
+-#define VIRT_WIFI_SSID "VirtWifi"
+-#define VIRT_WIFI_SSID_LEN 8
++static DEFINE_MUTEX(mock_nets_lock);
++static struct virt_wifi_net mock_nets[VIRT_WIFI_MAX_NETS];
++static unsigned int mock_nets_count;
++static struct kobject *virt_wifi_kobj;
+ 
+-static void virt_wifi_inform_bss(struct wiphy *wiphy)
++static const u32 virt_wifi_ciphers[] = {
++	WLAN_CIPHER_SUITE_CCMP,
++};
++
++/* Standard 22-byte WPA2-PSK CCMP RSN Information Element. */
++static const u8 virt_wifi_rsn_ie[] = {
++	WLAN_EID_RSN, 20,
++	0x01, 0x00,
++	0x00, 0x0f, 0xac, 0x04,
++	0x01, 0x00,
++	0x00, 0x0f, 0xac, 0x04,
++	0x01, 0x00,
++	0x00, 0x0f, 0xac, 0x02,
++	0x00, 0x00,
++};
++
++static void virt_wifi_set_defaults_locked(void)
+ {
+-	u64 tsf = div_u64(ktime_get_boottime_ns(), 1000);
+-	struct cfg80211_bss *informed_bss;
+ 	static const struct {
+-		u8 tag;
+-		u8 len;
+-		u8 ssid[8] __nonstring;
+-	} __packed ssid = {
+-		.tag = WLAN_EID_SSID,
+-		.len = VIRT_WIFI_SSID_LEN,
+-		.ssid = VIRT_WIFI_SSID,
++		u8 bssid[ETH_ALEN];
++		u16 freq;
++		s8 signal;
++		u8 secure;
++		const char *ssid;
++	} defs[] = {
++		{ {0x02, 0x42, 0xac, 0x11, 0x00, 0x01}, 5240, -48, 0, "Home-WiFi-5G" },
++		{ {0x02, 0x42, 0xac, 0x11, 0x00, 0x02}, 5240, -62, 1, "Office-5G" },
++		{ {0x02, 0x42, 0xac, 0x11, 0x00, 0x03}, 2432, -75, 0, "Cafe-Guest" },
+ 	};
++	unsigned int i;
++
++	mock_nets_count = ARRAY_SIZE(defs);
++	for (i = 0; i < mock_nets_count; i++) {
++		ether_addr_copy(mock_nets[i].bssid, defs[i].bssid);
++		mock_nets[i].freq = defs[i].freq;
++		mock_nets[i].signal = defs[i].signal;
++		mock_nets[i].secure = defs[i].secure;
++		mock_nets[i].ssid_len = strlen(defs[i].ssid);
++		memcpy(mock_nets[i].ssid, defs[i].ssid, mock_nets[i].ssid_len);
++	}
++}
+ 
+-	informed_bss = cfg80211_inform_bss(wiphy, &channel_5ghz,
++static void virt_wifi_inform_one_bss(struct wiphy *wiphy,
++				     const struct virt_wifi_net *net)
++{
++	u64 tsf = div_u64(ktime_get_boottime_ns(), 1000);
++	struct ieee80211_channel *chan = net->freq < 4000 ? &channel_2ghz : &channel_5ghz;
++	u8 ies[2 + IEEE80211_MAX_SSID_LEN + sizeof(virt_wifi_rsn_ie)];
++	size_t ie_len = 0;
++	u16 cap = WLAN_CAPABILITY_ESS | (net->secure ? WLAN_CAPABILITY_PRIVACY : 0);
++	struct cfg80211_bss *informed_bss;
++
++	ies[ie_len++] = WLAN_EID_SSID;
++	ies[ie_len++] = net->ssid_len;
++	memcpy(ies + ie_len, net->ssid, net->ssid_len);
++	ie_len += net->ssid_len;
++	if (net->secure) {
++		memcpy(ies + ie_len, virt_wifi_rsn_ie, sizeof(virt_wifi_rsn_ie));
++		ie_len += sizeof(virt_wifi_rsn_ie);
++	}
++	informed_bss = cfg80211_inform_bss(wiphy, chan,
+ 					   CFG80211_BSS_FTYPE_PRESP,
+-					   fake_router_bssid, tsf,
+-					   WLAN_CAPABILITY_ESS, 0,
+-					   (void *)&ssid, sizeof(ssid),
+-					   DBM_TO_MBM(-50), GFP_KERNEL);
+-	cfg80211_put_bss(wiphy, informed_bss);
++					   net->bssid, tsf, cap, 100,
++					   ies, ie_len,
++					   DBM_TO_MBM(net->signal), GFP_KERNEL);
++	if (informed_bss)
++		cfg80211_put_bss(wiphy, informed_bss);
++}
++
++static void virt_wifi_inform_bss(struct wiphy *wiphy)
++{
++	unsigned int i;
++
++	mutex_lock(&mock_nets_lock);
++	for (i = 0; i < mock_nets_count; i++)
++		virt_wifi_inform_one_bss(wiphy, &mock_nets[i]);
++	mutex_unlock(&mock_nets_lock);
++}
++
++static void virt_wifi_unlink_old_bss(struct wiphy *wiphy,
++				     const struct virt_wifi_net *old_nets,
++				     unsigned int old_count)
++{
++	unsigned int i;
++
++	if (!wiphy)
++		return;
++	for (i = 0; i < old_count; i++) {
++		struct ieee80211_channel *chan = old_nets[i].freq < 4000 ? &channel_2ghz : &channel_5ghz;
++		struct cfg80211_bss *bss = cfg80211_get_bss(wiphy, chan,
++							    old_nets[i].bssid,
++							    old_nets[i].ssid,
++							    old_nets[i].ssid_len,
++							    IEEE80211_BSS_TYPE_ESS,
++							    IEEE80211_PRIVACY_ANY);
++		if (bss) {
++			cfg80211_unlink_bss(wiphy, bss);
++			cfg80211_put_bss(wiphy, bss);
++		}
++	}
+ }
+ 
++static ssize_t networks_show(struct kobject *kobj, struct kobj_attribute *attr,
++			     char *buf)
++{
++	unsigned int i;
++	ssize_t len = 0;
++
++	mutex_lock(&mock_nets_lock);
++	for (i = 0; i < mock_nets_count; i++) {
++		const struct virt_wifi_net *n = &mock_nets[i];
++
++		len += sysfs_emit_at(buf, len, "%pM %u %d %u %.*s\n",
++				     n->bssid, n->freq, (int)n->signal,
++				     n->secure, (int)n->ssid_len, n->ssid);
++	}
++	mutex_unlock(&mock_nets_lock);
++	return len;
++}
++
++static ssize_t networks_store(struct kobject *kobj, struct kobj_attribute *attr,
++			      const char *buf, size_t count)
++{
++	struct virt_wifi_net next[VIRT_WIFI_MAX_NETS];
++	struct virt_wifi_net old[VIRT_WIFI_MAX_NETS];
++	unsigned int next_count = 0, old_count = 0;
++	char *copy, *cur, *line;
++
++	copy = kmemdup_nul(buf, count, GFP_KERNEL);
++	if (!copy)
++		return -ENOMEM;
++
++	cur = copy;
++	while ((line = strsep(&cur, "\n")) != NULL && next_count < VIRT_WIFI_MAX_NETS) {
++		unsigned int mac[ETH_ALEN];
++		unsigned int freq, sec;
++		int sig, n = 0;
++		const char *ssid;
++		size_t slen;
++
++		while (*line == ' ' || *line == '\t' || *line == '\r')
++			line++;
++		if (!*line || !strcmp(line, "clear"))
++			continue;
++		if (sscanf(line, "%2x:%2x:%2x:%2x:%2x:%2x %u %d %u %n",
++			   &mac[0], &mac[1], &mac[2], &mac[3], &mac[4], &mac[5],
++			   &freq, &sig, &sec, &n) < 9 || n <= 0)
++			continue;
++		ssid = line + n;
++		slen = strlen(ssid);
++		while (slen > 0 && (ssid[slen - 1] == '\r' || ssid[slen - 1] == '\n'))
++			slen--;
++		if (slen == 0 || slen > IEEE80211_MAX_SSID_LEN)
++			continue;
++		for (int j = 0; j < ETH_ALEN; j++)
++			next[next_count].bssid[j] = (u8)mac[j];
++		next[next_count].freq = freq < 4000 ? 2432 : 5240;
++		next[next_count].signal = (s8)clamp(sig, -100, -10);
++		next[next_count].secure = sec ? 1 : 0;
++		next[next_count].ssid_len = (u8)slen;
++		memcpy(next[next_count].ssid, ssid, slen);
++		next_count++;
++	}
++	kfree(copy);
++
++	mutex_lock(&mock_nets_lock);
++	old_count = mock_nets_count;
++	memcpy(old, mock_nets, sizeof(old[0]) * old_count);
++	mock_nets_count = next_count;
++	memcpy(mock_nets, next, sizeof(next[0]) * next_count);
++	mutex_unlock(&mock_nets_lock);
++
++	virt_wifi_unlink_old_bss(common_wiphy, old, old_count);
++	return count;
++}
++
++static struct kobj_attribute networks_attr = __ATTR_RW(networks);
++
+ /* Called with the rtnl lock held. */
+ static int virt_wifi_scan(struct wiphy *wiphy,
+ 			  struct cfg80211_scan_request *request)
+@@ -174,7 +347,7 @@ static int virt_wifi_scan(struct wiphy *wiphy,
+ 		return -EBUSY;
+ 
+ 	priv->scan_request = request;
+-	schedule_delayed_work(&priv->scan_result, HZ * 2);
++	schedule_delayed_work(&priv->scan_result, HZ / 5);
+ 
+ 	return 0;
+ }
+@@ -219,6 +392,9 @@ struct virt_wifi_netdev_priv {
+ 	u32 connect_requested_ssid_len;
+ 	u8 connect_requested_ssid[IEEE80211_MAX_SSID_LEN];
+ 	u8 connect_requested_bss[ETH_ALEN];
++	u8 connected_bssid[ETH_ALEN];
++	s8 connected_signal;
++	u16 connected_freq;
+ 	bool is_up;
+ 	bool is_connected;
+ 	bool being_deleted;
+@@ -240,7 +416,7 @@ static int virt_wifi_connect(struct wiphy *wiphy, struct net_device *netdev,
+ 	priv->connect_requested_ssid_len = sme->ssid_len;
+ 	memcpy(priv->connect_requested_ssid, sme->ssid, sme->ssid_len);
+ 
+-	could_schedule = schedule_delayed_work(&priv->connect, HZ * 2);
++	could_schedule = schedule_delayed_work(&priv->connect, HZ / 5);
+ 	if (!could_schedule)
+ 		return -EBUSY;
+ 
+@@ -262,26 +438,46 @@ static void virt_wifi_connect_complete(struct work_struct *work)
+ 	struct virt_wifi_netdev_priv *priv =
+ 		container_of(work, struct virt_wifi_netdev_priv, connect.work);
+ 	u8 *requested_bss = priv->connect_requested_bss;
+-	bool right_addr = ether_addr_equal(requested_bss, fake_router_bssid);
+-	bool right_ssid = priv->connect_requested_ssid_len == VIRT_WIFI_SSID_LEN &&
+-			  !memcmp(priv->connect_requested_ssid, VIRT_WIFI_SSID,
+-				  priv->connect_requested_ssid_len);
+-	u16 status = WLAN_STATUS_SUCCESS;
++	struct virt_wifi_net matched;
++	bool found = false;
++	u16 status = WLAN_STATUS_UNSPECIFIED_FAILURE;
++	unsigned int i;
+ 
+ 	if (is_zero_ether_addr(requested_bss))
+ 		requested_bss = NULL;
+ 
+-	if (!priv->is_up || (requested_bss && !right_addr) || !right_ssid)
+-		status = WLAN_STATUS_UNSPECIFIED_FAILURE;
+-	else
++	mutex_lock(&mock_nets_lock);
++	for (i = 0; i < mock_nets_count; i++) {
++		const struct virt_wifi_net *n = &mock_nets[i];
++
++		if (n->ssid_len != priv->connect_requested_ssid_len ||
++		    memcmp(n->ssid, priv->connect_requested_ssid, n->ssid_len))
++			continue;
++		if (requested_bss && !ether_addr_equal(requested_bss, n->bssid))
++			continue;
++		matched = *n;
++		found = true;
++		break;
++	}
++	mutex_unlock(&mock_nets_lock);
++
++	if (priv->is_up && found) {
+ 		priv->is_connected = true;
++		ether_addr_copy(priv->connected_bssid, matched.bssid);
++		priv->connected_signal = matched.signal;
++		priv->connected_freq = matched.freq;
++		virt_wifi_inform_one_bss(priv->upperdev->ieee80211_ptr->wiphy,
++					 &matched);
++		status = WLAN_STATUS_SUCCESS;
++	}
+ 
+ 	/* Schedules an event that acquires the rtnl lock. */
+ 	cfg80211_connect_result(priv->upperdev,
+-				priv->is_connected ? fake_router_bssid : NULL,
++				priv->is_connected ? priv->connected_bssid : NULL,
+ 				NULL, 0, NULL, 0,
+ 				status, GFP_KERNEL);
+-	netif_carrier_on(priv->upperdev);
++	if (priv->is_connected)
++		netif_carrier_on(priv->upperdev);
+ }
+ 
+ /* May acquire and release the rdev event lock. */
+@@ -329,7 +525,7 @@ static int virt_wifi_get_station(struct wiphy *wiphy,
+ 
+ 	wiphy_debug(wiphy, "get_station\n");
+ 
+-	if (!priv->is_connected || !ether_addr_equal(mac, fake_router_bssid))
++	if (!priv->is_connected || !ether_addr_equal(mac, priv->connected_bssid))
+ 		return -ENOENT;
+ 
+ 	sinfo->filled = BIT_ULL(NL80211_STA_INFO_TX_PACKETS) |
+@@ -339,9 +535,9 @@ static int virt_wifi_get_station(struct wiphy *wiphy,
+ 	sinfo->tx_packets = priv->tx_packets;
+ 	sinfo->tx_failed = priv->tx_failed;
+ 	/* For CFG80211_SIGNAL_TYPE_MBM, value is expressed in _dBm_ */
+-	sinfo->signal = -50;
++	sinfo->signal = priv->connected_signal;
+ 	sinfo->txrate = (struct rate_info) {
+-		.legacy = 10, /* units are 100kbit/s */
++		.legacy = 540, /* units are 100kbit/s (54 Mbps) */
+ 	};
+ 	return 0;
+ }
+@@ -357,8 +553,8 @@ static int virt_wifi_dump_station(struct wiphy *wiphy, struct wireless_dev *wdev
+ 	if (idx != 0 || !priv->is_connected)
+ 		return -ENOENT;
+ 
+-	ether_addr_copy(mac, fake_router_bssid);
+-	return virt_wifi_get_station(wiphy, wdev, fake_router_bssid, sinfo);
++	ether_addr_copy(mac, priv->connected_bssid);
++	return virt_wifi_get_station(wiphy, wdev, priv->connected_bssid, sinfo);
+ }
+ 
+ static const struct cfg80211_ops virt_wifi_cfg80211_ops = {
+@@ -392,6 +588,8 @@ static struct wiphy *virt_wifi_make_wiphy(void)
+ 	wiphy->bands[NL80211_BAND_60GHZ] = NULL;
+ 
+ 	wiphy->interface_modes = BIT(NL80211_IFTYPE_STATION);
++	wiphy->cipher_suites = virt_wifi_ciphers;
++	wiphy->n_cipher_suites = ARRAY_SIZE(virt_wifi_ciphers);
+ 
+ 	priv = wiphy_priv(wiphy);
+ 	priv->being_deleted = false;
+@@ -675,8 +873,9 @@ static int __init virt_wifi_init_module(void)
+ {
+ 	int err;
+ 
+-	/* Guaranteed to be locally-administered and not multicast. */
+-	eth_random_addr(fake_router_bssid);
++	mutex_lock(&mock_nets_lock);
++	virt_wifi_set_defaults_locked();
++	mutex_unlock(&mock_nets_lock);
+ 
+ 	err = register_netdevice_notifier(&virt_wifi_notifier);
+ 	if (err)
+@@ -691,6 +890,14 @@ static int __init virt_wifi_init_module(void)
+ 	if (err)
+ 		goto destroy_wiphy;
+ 
++	virt_wifi_kobj = kobject_create_and_add("virt_wifi", kernel_kobj);
++	if (virt_wifi_kobj) {
++		if (sysfs_create_file(virt_wifi_kobj, &networks_attr.attr)) {
++			kobject_put(virt_wifi_kobj);
++			virt_wifi_kobj = NULL;
++		}
++	}
++
+ 	return 0;
+ 
+ destroy_wiphy:
+@@ -703,6 +910,11 @@ static int __init virt_wifi_init_module(void)
+ /* Acquires and releases the rtnl lock. */
+ static void __exit virt_wifi_cleanup_module(void)
+ {
++	if (virt_wifi_kobj) {
++		sysfs_remove_file(virt_wifi_kobj, &networks_attr.attr);
++		kobject_put(virt_wifi_kobj);
++		virt_wifi_kobj = NULL;
++	}
+ 	/* Will delete any devices that depend on the wiphy. */
+ 	rtnl_link_unregister(&virt_wifi_link_ops);
+ 	virt_wifi_destroy_wiphy(common_wiphy);

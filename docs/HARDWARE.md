@@ -17,17 +17,18 @@ touch and keys already are. This page says what exists and what is planned
 | Motion sensors | - (vsock) | mock values; `sensors.list`, `sensors.get`, `sensors.set`, `sensors.rotate`, `sensors.source` | **works** (local build): our HAL `hal/kwsensors` (6 sensors + fused); browser `DeviceMotion`/`DeviceOrientation` on request; landscape frame rotation with inverse touch mapping |
 | Location (GPS) | - | mock position; `location.get`, `location.set`, `location.route` | **works** (local build): our GNSS HAL `hal/kwgnss`, the `gps` provider with satellites |
 | Wi-Fi | `cfg80211` + patched `virt_wifi` (`0012`) | mock networks (vsock 7076); `wifi.get`, `wifi.networks.set`, `wifi.connect`, `wifi.disconnect` | **works** (local build): our combined HAL `hal/kwwifi` (`IWifi` V3 + `ISupplicant` V4); real `WifiService`, `wificond`, DHCP/HTTP on `wlan0`, Settings → Wi-Fi & status bar icon |
-| Mobile network | - | - | none |
+| Mobile network | - (vsock) | mock SIM, signal, SMS & voice calls (vsock 7077); `radio.get`, `sim.insert`, `sim.remove`, `signal.set`, `data.set`, `sms.receive`, `sms.sent`, `call.incoming`, `call.hangup` | **works** (local build): our combined AIDL V4 HAL `hal/kwradio` (`IRadioConfig` + `Modem`/`Sim`/`Network`/`Data`/`Messaging`/`Voice`); real `TeleService`, `Telecom`, `TelephonyProvider`, SIM EF responder, 3GPP GSM 03.40 SMS-DELIVER, voice call state machine |
 
 Measured by `tests/android/hw-survey.mjs` (a boot with the sound, camera and
 Bluetooth options on, journal#616), `tests/android/battery.mjs` (9/9,
 journal#619), `tests/android/audio.mjs` (4/4, journal#633),
-`tests/browser/audio.mjs` and `tests/android/gnss.mjs` (7/7, journal#642).
+`tests/browser/audio.mjs` and `tests/android/gnss.mjs` (7/7, journal#642),
 `tests/android/bluetooth.mjs` (6/6, journal#650), `tests/android/sensors.mjs`
-(8/8, journal#673), `tests/browser/sensors.mjs` (6/6, journal#676), and
-`tests/android/wifi.mjs` (7/7 cold, 6/6 restore, journal#684). The image gets
+(8/8, journal#673), `tests/browser/sensors.mjs` (6/6, journal#676),
+`tests/android/wifi.mjs` (7/7 cold, 6/6 restore, journal#684), and
+`tests/android/radio.mjs` (7/7 cold, 5/5 restore, journal#694). The image gets
 the modules with
-`scripts/build-android-image.sh --audio --gnss --bluetooth --sensors --wifi`.
+`scripts/build-android-image.sh --audio --gnss --bluetooth --sensors --wifi --radio`.
 
 ### After a quick start (snapshot restore)
 
@@ -115,6 +116,24 @@ host network is attached) and attaches `wlan0` (`type virt_wifi`), so Android's
 real `WifiService`, `wificond`, `IpClient`/DHCP, Settings → Wi-Fi and status
 bar icon work unmodified. Router methods: `wifi.get`, `wifi.networks.set`,
 `wifi.connect`, `wifi.disconnect`.
+
+### Mobile network / Virtual Telephony (local build, journal#687–#694)
+
+Android 16's `TeleService`, `Telecom`, and `TelephonyProvider` expect the
+AIDL V4 radio HALs (`IRadioConfig/default` plus `slot1` for `IRadioModem`,
+`IRadioSim`, `IRadioNetwork`, `IRadioData`, `IRadioMessaging`, and
+`IRadioVoice`). `hal/kwradio` implements all seven services in one NDK binary
+with an in-process SIM EF responder (`EF_ICCID`, `EF_IMSI`, `EF_AD`, `EF_SPN`,
+`EF_MSISDN`), a 3GPP GSM 03.40 SMS-DELIVER PDU encoder, and a voice call state
+machine (`INCOMING` → `ACTIVE` → `DISCONNECTED`).
+
+The page drives it over vsock port 7077 (reconnecting every 2 s across
+snapshot restores). Defaults: SIM present (`Android-Wasm`, `310260`, LTE
+`-85 dBm`, `+15550100`). `scripts/build-android-image.sh --radio` removes
+`ro.radio.noril=yes` and installs `android.hardware.telephony.xml`, the HAL
+binary, `.rc`, and VINTF manifest. Router methods: `radio.get`, `sim.insert`,
+`sim.remove`, `signal.set`, `data.set`, `sms.receive`, `sms.sent`,
+`call.incoming`, `call.hangup`.
 
 Changes to the kernel or the image go live together, once, with both quick
 starts saved again.

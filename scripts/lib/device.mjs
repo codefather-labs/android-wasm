@@ -187,6 +187,8 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 	// reports the last values to Android at the rates apps ask for. The defaults
 	// are the HAL's own: upright in portrait, still, a lit room, nothing near.
 	const sens = { accel: [0, 9.80665, 0], gyro: [0, 0, 0], mag: [0, 22, -40], light: 250, prox: 5, pressure: 1013.25 };
+	let sensSource = "mock";
+	let shQ = Promise.resolve();
 	const sensWriters = new Set();
 	const sensLines = () => new TextEncoder().encode(Object.entries(sens).map(([k, v]) => `${k} ${[].concat(v).join(" ")}\n`).join(""));
 	const sensSend = (w) => w.write(sensLines()).catch(() => sensWriters.delete(w));
@@ -203,11 +205,14 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 		},
 		/** The mock sensor values the guest's sensors HAL reports: get(), set({ accel: [x,y,z], gyro, mag, light, prox, pressure }). */
 		sensors: {
-			get: () => ({ ...structuredClone(sens), connected: sensWriters.size > 0 }),
+			get: () => ({ ...structuredClone(sens), connected: sensWriters.size > 0, source: sensSource }),
+			setSource(s) { sensSource = s; return d.sensors.get(); },
+			onSet: null,
 			set(p) {
 				for (const k of ["accel", "gyro", "mag"]) if (Array.isArray(p?.[k]) && p[k].length === 3 && p[k].every(Number.isFinite)) sens[k] = [...p[k]];
 				for (const k of ["light", "prox", "pressure"]) if (Number.isFinite(p?.[k])) sens[k] = p[k];
 				for (const w of sensWriters) sensSend(w);
+				d.sensors.onSet?.(p, sens);
 				return d.sensors.get();
 			},
 		},
@@ -217,29 +222,35 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 		elapsed: () => Math.round((Date.now() - start) / 1000),
 		/**
 		 * Run a shell command on the console and return its output, waiting
-		 * for an end marker (not a fixed time). Root with sh0().
+		 * for an end marker (not a fixed time). Root with sh0(). Serialized
+		 * so concurrent callers do not interleave on the single console.
 		 */
-		async sh(cmd, timeoutS = 600) {
-			const m = `__END_${++seq}_${Date.now() % 100000}__`;
-			// Absolute positions: the console text is trimmed from the front
-			// (consoleSink), and relative ones went stale once it filled up, so
-			// every command came back empty (journal#308).
-			const from = con.end();
-			await vm.write(`${cmd}; echo ${m.slice(0, 6)}""${m.slice(6)}\n`);
-			const t0 = Date.now();
-			for (;;) {
-				const i = con.text.indexOf(m, Math.max(0, from - con.base - 64));
-				if (i >= 0) {
-					// Output longer than the kept text loses its start, and with it
-					// the echoed command line: then there is no line to drop.
-					const kept = from >= con.base;
-					const out = con.text.slice(kept ? from - con.base : 0, i);
-					// Drop the echoed command line (the console echoes input).
-					return (kept ? out.replace(/^[^\n]*\n/, "") : out).replace(/\r/g, "");
+		sh(cmd, timeoutS = 600) {
+			const run = async () => {
+				const m = `__END_${++seq}_${Date.now() % 100000}__`;
+				// Absolute positions: the console text is trimmed from the front
+				// (consoleSink), and relative ones went stale once it filled up, so
+				// every command came back empty (journal#308).
+				const from = con.end();
+				await vm.write(`${cmd}; echo ${m.slice(0, 6)}""${m.slice(6)}\n`);
+				const t0 = Date.now();
+				for (;;) {
+					const i = con.text.indexOf(m, Math.max(0, from - con.base - 64));
+					if (i >= 0) {
+						// Output longer than the kept text loses its start, and with it
+						// the echoed command line: then there is no line to drop.
+						const kept = from >= con.base;
+						const out = con.text.slice(kept ? from - con.base : 0, i);
+						// Drop the echoed command line (the console echoes input).
+						return (kept ? out.replace(/^[^\n]*\n/, "") : out).replace(/\r/g, "");
+					}
+					if ((Date.now() - t0) / 1000 > timeoutS) throw new Error(`sh timeout: ${cmd}`);
+					await sleep(500);
 				}
-				if ((Date.now() - t0) / 1000 > timeoutS) throw new Error(`sh timeout: ${cmd}`);
-				await sleep(500);
-			}
+			};
+			const p = shQ.then(run, run);
+			shQ = p.catch(() => {});
+			return p;
 		},
 		/**
 		 * Wrap a command to run like a service Android started after boot:

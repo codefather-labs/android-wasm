@@ -14,7 +14,7 @@ touch and keys already are. This page says what exists and what is planned
 | Camera | kwcam (V4L2): `/dev/video0` | `camera` option | no camera provider: Android lists 0 cameras |
 | Bluetooth | kwbt: `hci0` | an emulated dual-mode controller with mock BLE devices nearby; `bt.devices.list`, `bt.devices.add`, `bt.devices.remove` | **works** (local build): our HAL `hal/kwbt` over `hci0`; apps scan and connect over GATT |
 | Battery and charger | `TEST_POWER` | `battery.get`, `battery.set` | **works** (local build; temperature fixed at 2.6 °C) |
-| Motion sensors | - (vsock) | mock values; `sensors.list`, `sensors.get`, `sensors.set`, `sensors.rotate` (`sensors.source` planned) | **works** (local build): our HAL `hal/kwsensors`; 6 sensors + fused rotation vector, gravity, orientation; auto-rotate |
+| Motion sensors | - (vsock) | mock values; `sensors.list`, `sensors.get`, `sensors.set`, `sensors.rotate`, `sensors.source` | **works** (local build): our HAL `hal/kwsensors` (6 sensors + fused); browser `DeviceMotion`/`DeviceOrientation` on request; landscape frame rotation with inverse touch mapping |
 | Location (GPS) | - | mock position; `location.get`, `location.set`, `location.route` | **works** (local build): our GNSS HAL `hal/kwgnss`, the `gps` provider with satellites |
 | Wi-Fi, mobile network | - | - | none |
 
@@ -76,7 +76,7 @@ this (6/6 and 7/7, journal#656). The page's main thread can be busy for
 7. Motion sensors, before Wi-Fi at the user's order (see below).
 8. Then the mobile network and the camera.
 
-### Motion sensors (local build; browser source planned in journal#670)
+### Motion sensors (local build)
 
 Android 16 asks for an AIDL sensors HAL, `ISensors` V2 or V3. Ours is
 `hal/kwsensors`. It reports an accelerometer, a gyroscope, a magnetometer, a

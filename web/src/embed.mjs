@@ -29,8 +29,12 @@ const CSS = `
 .aw { --aw-accent: #3ddc84; display: flex; flex-direction: column; align-items: center; gap: 10px; height: 100%; min-height: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #c9d1d9; }
 .aw-phone { position: relative; flex: 1; min-height: 0; max-width: 100%; aspect-ratio: var(--aw-aspect, 1440 / 3120); border-radius: 34px; padding: 10px 10px 30px; box-sizing: border-box;
   background: linear-gradient(145deg, #2a2f36, #14171b); box-shadow: 0 0 0 1px #3a4048, 0 30px 80px -20px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.04); }
-.aw-screen { position: relative; width: 100%; height: 100%; border-radius: 26px; overflow: hidden; background: #000; }
+.aw-phone.aw-land { flex: 0 1 auto; width: min(100%, calc((100vh - 80px) * var(--aw-aspect-num, 2.1667))); max-height: calc(100% - 34px); margin: auto 0; }
+.aw-screen { position: relative; width: 100%; height: 100%; border-radius: 26px; overflow: hidden; background: #000; container-type: size; }
 .aw-screen canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.aw-phone[data-rotation="90"] .aw-screen canvas { position: absolute; top: 50%; left: 50%; width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(-90deg); }
+.aw-phone[data-rotation="180"] .aw-screen canvas { transform: rotate(180deg); }
+.aw-phone[data-rotation="270"] .aw-screen canvas { position: absolute; top: 50%; left: 50%; width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(90deg); }
 .aw-cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 22px; text-align: center;
   background: radial-gradient(120% 80% at 50% 0%, #17321f 0%, #0b0f0d 60%, #050706 100%); }
 .aw-cover[hidden] { display: none; }
@@ -276,7 +280,11 @@ export function mountAndroid(el, opts = {}) {
 		const dpi = p?.display.density ?? 600, cpus = p?.hardware.cpus ?? 2;
 		canvas.width = width;
 		canvas.height = height;
-		el.querySelector(".aw-phone").style.setProperty("--aw-aspect", `${width} / ${height}`);
+		page.rotation = 0;
+		const phoneEl = el.querySelector(".aw-phone");
+		phoneEl.style.setProperty("--aw-aspect", `${width} / ${height}`);
+		phoneEl.style.setProperty("--aw-aspect-num", String(height / width));
+		phoneEl.dataset.rotation = "0";
 		page.preset = preset;
 		const con = consoleSink({ onText: (t) => { page.log.push(t); if (page.log.length > 2000) page.log.splice(0, 1000); } });
 		const kopts = {
@@ -349,6 +357,7 @@ export function mountAndroid(el, opts = {}) {
 		progress.stage("kernel-up");
 		page.memoryMiB = memoryMiB;
 		page.memoryFallback = memoryMiB !== (p?.hardware.memory_mib ?? 3072);
+		let rotController = null;
 		const ready = (why) => {
 			if (page.stage === "ready") return;
 			page.stage = "ready";
@@ -359,6 +368,7 @@ export function mountAndroid(el, opts = {}) {
 			// phone's bezel does (LICENSE-ATTRIBUTION.md): always one on screen.
 			setTimeout(() => { cover.hidden = true; el.querySelector("[data-attribution]").hidden = false; }, 600);
 			installApps().catch((e) => console.warn(`[page] apps: ${e}`));
+			rotController?.check();
 			say(`${p ? `${p.build.manufacturer} ${p.build.model}` : "Android"} is ready`);
 		};
 		const d = makeDevice(vm, con, {
@@ -382,6 +392,7 @@ export function mountAndroid(el, opts = {}) {
 					d.waitHome().then((h) => ready(h.by === "displayed" ? h.event.msg : `the launcher shows ${h.icons.slice(0, 4).join(", ")}`)).catch((e) => console.warn(`[page] waitHome: ${e}`));
 				}
 				if (e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed com.android.launcher3")) ready(e.msg);
+				if (e.tag === "ActivityTaskManager" && e.msg.startsWith("Displayed ") && page.stage === "ready") rotController?.schedule();
 			},
 			log: (s) => console.log(s),
 		});
@@ -399,6 +410,8 @@ export function mountAndroid(el, opts = {}) {
 			result: { type: "object" } },
 		async ({ x, y, down, slot = 0 }) => { d.touch(slot, x, y, down); });
 		if (page.audio) registerAudioMethods(router, page.audio);
+		if (d.sensors) registerSensorSource(router, d);
+		rotController = wireRotation(phoneEl, d, page, width, height);
 		globalThis.androidEmu = { describe: () => router.describe(), call: (name, params) => router.call(name, params), register: (name, spec, handler) => { router.register(name, spec, handler); return true; } };
 		page.router = router;
 		if (o.testHooks) Object.assign(page, { vm, sdk: { encodeSnapshot } }); // G6a's save script only
@@ -436,7 +449,7 @@ export function mountAndroid(el, opts = {}) {
 		}
 		page.stage = "booting";
 		say("Booting Android…");
-		const touch = (c) => wireTouch(c, width, height, { el, d, isReady: () => page.stage === "ready" });
+		const touch = (c) => wireTouch(c, width, height, { el, d, isReady: () => page.stage === "ready", getRotation: () => page.rotation ?? 0 });
 		draw(vm, canvas, page, { gpu: !!o.gpu, force2d: o.draw === "2d", onCanvas: touch });
 		touch(canvas);
 		if (page.audio) wireAudioButtons(el, router, page.audio);
@@ -725,10 +738,19 @@ function glDrawer(canvas) {
 }
 
 /** Pointer on the canvas → the evdev touchscreen, one finger, in device pixels; through the API (spec journal#8). */
-function wireTouch(canvas, width, height, { el, d, isReady }) {
+function wireTouch(canvas, width, height, { el, d, isReady, getRotation = () => 0 }) {
 	const at = (e) => {
 		const r = canvas.getBoundingClientRect();
-		return [Math.round(((e.clientX - r.left) / r.width) * width), Math.round(((e.clientY - r.top) / r.height) * height)];
+		const u = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+		const v = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+		const rot = getRotation();
+		// Map visual pointer (u, v) through the inverse of the CSS frame rotation
+		// back into native portrait evdev coordinates (HW-S2, journal#674).
+		let nx = u, ny = v;
+		if (rot === 1) { nx = 1 - v; ny = u; }
+		else if (rot === 2) { nx = 1 - u; ny = 1 - v; }
+		else if (rot === 3) { nx = v; ny = 1 - u; }
+		return [Math.round(nx * width), Math.round(ny * height)];
 	};
 	// The preset's screen sleeps after 60 s without input, as on the phone
 	// (journal#371): a visitor has no power button, so a touch after a pause
@@ -759,4 +781,149 @@ function wireTouch(canvas, width, height, { el, d, isReady }) {
 		chain = chain.then(() => d.sh0("input keyevent KEYCODE_POWER", 120)).catch(() => {});
 	});
 	setInterval(() => { if (isReady() && Date.now() - last > SLEEP_AFTER_MS) hint.hidden = false; }, 2000);
+}
+
+/**
+ * Rotate a nominal Earth magnetic field (ENU: [0, 22, -40] µT) from Earth
+ * frame to device frame using W3C DeviceOrientation Z-X'-Y'' Euler angles
+ * (degrees). At (0, 0, 0) the phone lies flat facing North -> [0, 22, -40].
+ */
+function orientationToMag(alpha, beta, gamma) {
+	const D = Math.PI / 180;
+	const a = alpha * D, b = beta * D, g = gamma * D;
+	const ca = Math.cos(a), sa = Math.sin(a);
+	const cb = Math.cos(b), sb = Math.sin(b);
+	const cg = Math.cos(g), sg = Math.sin(g);
+	const Bn = 22, Bu = -40;
+	return [
+		(sa * cg + ca * sb * sg) * Bn + (-cb * sg) * Bu,
+		(ca * cb) * Bn + sb * Bu,
+		(sa * sg - ca * sb * cg) * Bn + (cb * cg) * Bu,
+	];
+}
+
+/**
+ * sensors.source("mock" | "device") on the page's router (HW-S2, journal#670,
+ * spec journal#627). At load and at boot the source is "mock" and no browser
+ * sensor listener or permission prompt is touched. Switching to "device" asks
+ * iOS Safari for permission inside the call's user gesture, then forwards
+ * DeviceMotionEvent (accel, gyro in rad/s) and DeviceOrientationEvent (mag) to
+ * Android's sensors HAL. Switching back to "mock" removes the listeners.
+ */
+function registerSensorSource(router, d) {
+	const RAD = Math.PI / 180;
+	// iOS Safari negates accelerationIncludingGravity relative to W3C / Android.
+	const iosSign = /iPad|iPhone|iPod/.test(navigator.userAgent) && !globalThis.MSStream ? -1 : 1;
+	let active = false, lastMotion = 0, lastOrient = 0;
+	const onMotion = (e) => {
+		const now = performance.now();
+		if (now - lastMotion < 30) return;
+		const patch = {};
+		const a = e.accelerationIncludingGravity;
+		if (a && [a.x, a.y, a.z].every(Number.isFinite)) patch.accel = [iosSign * a.x, iosSign * a.y, iosSign * a.z];
+		const r = e.rotationRate;
+		if (r && [r.alpha, r.beta, r.gamma].every(Number.isFinite)) patch.gyro = [r.beta * RAD, r.gamma * RAD, r.alpha * RAD];
+		if (patch.accel || patch.gyro) { lastMotion = now; d.sensors.set(patch); }
+	};
+	const onOrientation = (e) => {
+		const now = performance.now();
+		if (now - lastOrient < 30) return;
+		if ([e.alpha, e.beta, e.gamma].every(Number.isFinite)) {
+			lastOrient = now;
+			d.sensors.set({ mag: orientationToMag(e.alpha, e.beta, e.gamma) });
+		}
+	};
+	const stop = () => {
+		if (!active) return;
+		globalThis.removeEventListener("devicemotion", onMotion);
+		globalThis.removeEventListener("deviceorientation", onOrientation);
+		active = false;
+	};
+	router.register("sensors.source", {
+		group: "hardware",
+		description: "Switch the sensors' source between the mock (default; no browser permission asked) and this browser's motion and orientation sensors (asks for permission on iOS inside the call's user gesture).",
+		params: { type: "object", properties: { source: { type: "string", enum: ["mock", "device"], description: "mock (default) or device" } }, required: ["source"], additionalProperties: false },
+		result: { type: "object", properties: { source: { type: "string" }, permission: { type: "string" } } },
+	}, async ({ source }) => {
+		if (source === "mock") {
+			stop();
+			return { ...d.sensors.setSource("mock"), permission: "not-needed" };
+		}
+		let permission = "not-needed";
+		if (typeof globalThis.DeviceMotionEvent?.requestPermission === "function") {
+			permission = await globalThis.DeviceMotionEvent.requestPermission();
+			if (permission !== "granted") return { ...d.sensors.get(), permission };
+		}
+		if (typeof globalThis.DeviceOrientationEvent?.requestPermission === "function") {
+			const p2 = await globalThis.DeviceOrientationEvent.requestPermission();
+			if (p2 !== "granted") return { ...d.sensors.get(), permission: p2 };
+			permission = p2;
+		}
+		if (!active) {
+			active = true;
+			lastMotion = lastOrient = 0;
+			globalThis.addEventListener("devicemotion", onMotion);
+			globalThis.addEventListener("deviceorientation", onOrientation);
+		}
+		return { ...d.sensors.setSource("device"), permission };
+	});
+}
+
+/**
+ * Keep the phone frame rotated to match Android's display rotation (HW-S2,
+ * option A, journal#674). Checks dumpsys window displays when gravity tilts
+ * into a new quadrant or a new activity is displayed, never polling while idle.
+ */
+function wireRotation(phoneEl, d, page, width, height) {
+	let checking = false, timers = [], lastAxis = "y+";
+	const apply = (rot) => {
+		const r = ((rot % 4) + 4) % 4;
+		if (page.rotation === r) return false;
+		page.rotation = r;
+		const land = r === 1 || r === 3;
+		phoneEl.dataset.rotation = String(r * 90);
+		phoneEl.classList.toggle("aw-land", land);
+		phoneEl.style.setProperty("--aw-aspect", land ? `${height} / ${width}` : `${width} / ${height}`);
+		return true;
+	};
+	const parse = (out) => {
+		const m = out.match(/mRotation=(\d)/);
+		if (m) return Number(m[1]);
+		const c = out.match(/ROTATION_(0|90|180|270)/);
+		return c ? Number(c[1]) / 90 : null;
+	};
+	const check = async () => {
+		if (checking || page.stage !== "ready") return false;
+		checking = true;
+		try {
+			const out = await d.sh0("dumpsys window displays 2>/dev/null | grep -m1 -oE 'mRotation=[0-9]|mCurrentRotation=[A-Z_0-9]+'", 60);
+			const r = parse(out);
+			if (r !== null) return apply(r);
+		} catch {}
+		finally { checking = false; }
+		return false;
+	};
+	const cancel = () => { for (const t of timers) clearTimeout(t); timers = []; };
+	const schedule = () => {
+		cancel();
+		for (const ms of [1500, 4000, 8000, 14000]) {
+			timers.push(setTimeout(async () => { if (await check()) cancel(); }, ms));
+		}
+	};
+	const gravityAxis = (a) => {
+		if (!Array.isArray(a) || a.length !== 3) return lastAxis;
+		const [x, y, z] = a, ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+		if (ax >= ay && ax >= az && ax > 4) return x >= 0 ? "x+" : "x-";
+		if (ay >= ax && ay >= az && ay > 4) return y >= 0 ? "y+" : "y-";
+		if (az > 4) return z >= 0 ? "z+" : "z-";
+		return lastAxis;
+	};
+	if (d.sensors) {
+		d.sensors.onSet = (patch, all) => {
+			if (!patch?.accel) return;
+			const ax = gravityAxis(all.accel);
+			if (ax !== lastAxis) { lastAxis = ax; schedule(); }
+		};
+	}
+	return { check, schedule, apply };
 }

@@ -254,7 +254,8 @@ export function registerDeviceMethods(router, d, env = {}) {
 	if (d.sensors) {
 		const vec = (description) => ({ type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description });
 		const sensResult = obj({ accel: vec("m/s², x y z in Android's device axes"), gyro: vec("rad/s"), mag: vec("µT"), light: num("lux"), prox: num("cm"), pressure: num("hPa"),
-			connected: { type: "boolean", description: "Android's sensors HAL is reading the values" } });
+			connected: { type: "boolean", description: "Android's sensors HAL is reading the values" },
+			source: { type: "string", description: "mock (default) or device (this browser's sensors)" } });
 		const G = 9.80665;
 		const poses = { portrait: [0, G, 0], landscape: [G, 0, 0], "reverse-portrait": [0, -G, 0], "reverse-landscape": [-G, 0, 0], flat: [0, 0, G] };
 		router.register("sensors.list", { group: "hardware", description: "The sensors Android sees (from its sensors HAL), with their Android types.",

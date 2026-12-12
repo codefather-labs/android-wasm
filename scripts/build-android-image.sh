@@ -30,10 +30,14 @@
 # With --wifi, the Wi-Fi HAL hal/kwwifi (IWifi V3 + ISupplicant V4 over patched
 # virt_wifi) is built and installed (wifi.get, wifi.networks.set, wifi.connect,
 # wifi.disconnect).
+# With --radio, the Radio HAL hal/kwradio (IRadioConfig/Modem/Sim/Network/Data/
+# Messaging/Voice V4) is built and installed, ro.radio.noril is removed, and
+# telephony feature permissions are enabled (radio.get, sim.*, signal.set,
+# data.set, sms.*, call.*).
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors] [--wifi]"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors] [--wifi] [--radio]"
 preset=
 kwdrm=
 audio=
@@ -41,6 +45,7 @@ gnss=
 bluetooth=
 sensors=
 wifi=
+radio=
 set -- "$@" --end
 while [ "$1" != --end ]; do
 	case "$1" in
@@ -51,6 +56,7 @@ while [ "$1" != --end ]; do
 	--bluetooth) bluetooth=1; shift ;;
 	--sensors) sensors=1; shift ;;
 	--wifi) wifi=1; shift ;;
+	--radio) radio=1; shift ;;
 	*) set -- "$@" "$1"; shift ;;
 	esac
 done
@@ -248,6 +254,30 @@ if [ -n "$wifi" ]; then
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwwifi/$m.rc" "$root/vendor/etc/init/$m.rc"
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwwifi/$m.xml" "$root/vendor/etc/vintf/manifest/$m.xml"
 	echo "wifi: installed vendor/bin/hw/$m with its rc and VINTF fragment"
+fi
+
+# Radio (--radio): our virtual telephony HAL (hal/kwradio, HW-R1 journal#688,
+# docs/HARDWARE.md), AIDL IRadio{Config,Modem,Sim,Network,Data,Messaging,Voice}
+# V4, with telephony feature permissions and ro.radio.noril removed.
+if [ -n "$radio" ]; then
+	bash "$here/hal/kwradio/build.sh"
+	m=android.hardware.radio-service.kwradio
+	if sudo test -e "$root/vendor/bin/hw/$m"; then
+		echo "radio: vendor/bin/hw/$m already exists in redroid (redroid changed?)" >&2
+		exit 1
+	fi
+	if sudo grep -Eq '^ro\.radio\.noril=' "$root/vendor/build.prop"; then
+		sudo python3 -I -c 'import re, sys
+p = sys.argv[1]
+with open(p, "r+") as f:
+    lines = [l for l in f.readlines() if not re.match(r"^ro\.radio\.noril=", l)]
+    f.seek(0); f.writelines(lines); f.truncate()' "$root/vendor/build.prop"
+	fi
+	sudo install -D -m 0755 -o 0 -g 2000 "$here/vendor/build/kwradio/$m" "$root/vendor/bin/hw/$m"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwradio/$m.rc" "$root/vendor/etc/init/$m.rc"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwradio/$m.xml" "$root/vendor/etc/vintf/manifest/$m.xml"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwradio/android.hardware.telephony.xml" "$root/vendor/etc/permissions/android.hardware.telephony.xml"
+	echo "radio: installed vendor/bin/hw/$m with rc, VINTF fragment, and telephony permissions"
 fi
 
 # The device preset: identity into build.prop, OUT.preset.json beside the image.

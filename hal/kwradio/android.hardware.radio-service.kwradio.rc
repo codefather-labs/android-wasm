@@ -1,0 +1,11 @@
+service vendor.radio-kwradio /vendor/bin/hw/android.hardware.radio-service.kwradio
+    interface aidl android.hardware.radio.config.IRadioConfig/default
+    interface aidl android.hardware.radio.modem.IRadioModem/slot1
+    interface aidl android.hardware.radio.sim.IRadioSim/slot1
+    interface aidl android.hardware.radio.network.IRadioNetwork/slot1
+    interface aidl android.hardware.radio.data.IRadioData/slot1
+    interface aidl android.hardware.radio.messaging.IRadioMessaging/slot1
+    interface aidl android.hardware.radio.voice.IRadioVoice/slot1
+    class hal
+    user radio
+    group radio cache inet misc audio log readproc wakelock

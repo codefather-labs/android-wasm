@@ -16,14 +16,18 @@ touch and keys already are. This page says what exists and what is planned
 | Battery and charger | `TEST_POWER` | `battery.get`, `battery.set` | **works** (local build; temperature fixed at 2.6 °C) |
 | Motion sensors | - (vsock) | mock values; `sensors.list`, `sensors.get`, `sensors.set`, `sensors.rotate`, `sensors.source` | **works** (local build): our HAL `hal/kwsensors` (6 sensors + fused); browser `DeviceMotion`/`DeviceOrientation` on request; landscape frame rotation with inverse touch mapping |
 | Location (GPS) | - | mock position; `location.get`, `location.set`, `location.route` | **works** (local build): our GNSS HAL `hal/kwgnss`, the `gps` provider with satellites |
-| Wi-Fi, mobile network | - | - | none |
+| Wi-Fi | `cfg80211` + patched `virt_wifi` (`0012`) | mock networks (vsock 7076); `wifi.get`, `wifi.networks.set`, `wifi.connect`, `wifi.disconnect` | **works** (local build): our combined HAL `hal/kwwifi` (`IWifi` V3 + `ISupplicant` V4); real `WifiService`, `wificond`, DHCP/HTTP on `wlan0`, Settings → Wi-Fi & status bar icon |
+| Mobile network | - | - | none |
 
 Measured by `tests/android/hw-survey.mjs` (a boot with the sound, camera and
 Bluetooth options on, journal#616), `tests/android/battery.mjs` (9/9,
 journal#619), `tests/android/audio.mjs` (4/4, journal#633),
 `tests/browser/audio.mjs` and `tests/android/gnss.mjs` (7/7, journal#642).
-`tests/android/bluetooth.mjs` (6/6, journal#650). The image gets the modules with
-`scripts/build-android-image.sh --audio --gnss --bluetooth`.
+`tests/android/bluetooth.mjs` (6/6, journal#650), `tests/android/sensors.mjs`
+(8/8, journal#673), `tests/browser/sensors.mjs` (6/6, journal#676), and
+`tests/android/wifi.mjs` (7/7 cold, 6/6 restore, journal#684). The image gets
+the modules with
+`scripts/build-android-image.sh --audio --gnss --bluetooth --sensors --wifi`.
 
 ### After a quick start (snapshot restore)
 
@@ -92,6 +96,25 @@ near the screen. `sensors.set` changes any of them, and `sensors.rotate`
 tilts the phone, so auto-rotate turns Android's screen. With
 `sensors.source("device")`, the browser's own motion sensors drive them.
 Only then is the visitor asked for permission, never at load.
+
+### Wi-Fi (local build, journal#677–#684)
+
+Android 16 expects `android.hardware.wifi` (`IWifi` V3),
+`android.hardware.wifi.supplicant` (`ISupplicant` V4), and an `nl80211`
+wireless interface managed by `wificond`. The kernel enables `CONFIG_CFG80211`
+and `CONFIG_VIRT_WIFI` with patch `0012-virt-wifi-mock-networks.patch`,
+exposing `/sys/kernel/virt_wifi/networks` (up to 16 mock APs with BSSID,
+frequency, RSSI dBm, optional WPA2-PSK CCMP RSN IE, and SSID) over `wlan0`.
+
+`hal/kwwifi` implements both `IWifi/default` (V3) and `ISupplicant/default`
+(V4) in one NDK binary, drives raw `NETLINK_GENERIC` `NL80211_CMD_CONNECT` /
+`DISCONNECT` on `wlan0`, and syncs the mock network list from the page over
+vsock port 7076 (reconnecting every 2 s for snapshot restores). At `early-boot`
+its `.rc` moves `eth0` to `buried_eth0` (or creates a `veth` fallback when no
+host network is attached) and attaches `wlan0` (`type virt_wifi`), so Android's
+real `WifiService`, `wificond`, `IpClient`/DHCP, Settings → Wi-Fi and status
+bar icon work unmodified. Router methods: `wifi.get`, `wifi.networks.set`,
+`wifi.connect`, `wifi.disconnect`.
 
 Changes to the kernel or the image go live together, once, with both quick
 starts saved again.

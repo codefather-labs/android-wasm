@@ -27,16 +27,20 @@
 # With --sensors, the sensors HAL hal/kwsensors is built and installed: Android
 # gets an accelerometer, gyroscope, magnetometer, light, proximity and barometer
 # whose values the page sets (sensors.set, sensors.rotate).
+# With --wifi, the Wi-Fi HAL hal/kwwifi (IWifi V3 + ISupplicant V4 over patched
+# virt_wifi) is built and installed (wifi.get, wifi.networks.set, wifi.connect,
+# wifi.disconnect).
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors]"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors] [--wifi]"
 preset=
 kwdrm=
 audio=
 gnss=
 bluetooth=
 sensors=
+wifi=
 set -- "$@" --end
 while [ "$1" != --end ]; do
 	case "$1" in
@@ -46,6 +50,7 @@ while [ "$1" != --end ]; do
 	--gnss) gnss=1; shift ;;
 	--bluetooth) bluetooth=1; shift ;;
 	--sensors) sensors=1; shift ;;
+	--wifi) wifi=1; shift ;;
 	*) set -- "$@" "$1"; shift ;;
 	esac
 done
@@ -227,6 +232,22 @@ if [ -n "$sensors" ]; then
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwsensors/$m.rc" "$root/vendor/etc/init/$m.rc"
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwsensors/$m.xml" "$root/vendor/etc/vintf/manifest/$m.xml"
 	echo "sensors: installed vendor/bin/hw/$m with its rc and VINTF fragment"
+fi
+
+# Wi-Fi (--wifi): our combined Wi-Fi + Supplicant HAL (hal/kwwifi, HW-W2
+# journal#679, docs/HARDWARE.md), AIDL IWifi V3 + ISupplicant V4 over patched
+# virt_wifi, with its early-boot wlan0 setup rc and VINTF fragment.
+if [ -n "$wifi" ]; then
+	bash "$here/hal/kwwifi/build.sh"
+	m=android.hardware.wifi-service.kwwifi
+	if sudo test -e "$root/vendor/bin/hw/$m"; then
+		echo "wifi: vendor/bin/hw/$m already exists in redroid (redroid changed?)" >&2
+		exit 1
+	fi
+	sudo install -D -m 0755 -o 0 -g 2000 "$here/vendor/build/kwwifi/$m" "$root/vendor/bin/hw/$m"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwwifi/$m.rc" "$root/vendor/etc/init/$m.rc"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwwifi/$m.xml" "$root/vendor/etc/vintf/manifest/$m.xml"
+	echo "wifi: installed vendor/bin/hw/$m with its rc and VINTF fragment"
 fi
 
 # The device preset: identity into build.prop, OUT.preset.json beside the image.

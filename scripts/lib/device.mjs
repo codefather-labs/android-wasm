@@ -18,6 +18,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const EVENT_PORT = 7070;
 export const LOCATION_PORT = 7074; // the GNSS HAL (hal/kwgnss) reads its mock position here (HW-G)
 export const SENSOR_PORT = 7075; // the sensors HAL (hal/kwsensors) reads its mock values here (HW-S1)
+export const WIFI_PORT = 7076; // the Wi-Fi HAL (hal/kwwifi) reads its mock networks here (HW-W2)
 
 /**
  * Linux key codes (include/uapi/linux/input-event-codes.h) for typeText():
@@ -193,6 +194,19 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 	const sensLines = () => new TextEncoder().encode(Object.entries(sens).map(([k, v]) => `${k} ${[].concat(v).join(" ")}\n`).join(""));
 	const sensSend = (w) => w.write(sensLines()).catch(() => sensWriters.delete(w));
 	if (vm.vsock) vm.vsock.listen(SENSOR_PORT, (conn) => { const w = conn.writable.getWriter(); sensWriters.add(w); sensSend(w); });
+	// The mock Wi-Fi networks (HW-W2, journal#677, #679): hal/kwwifi connects to
+	// port 7076 and mirrors the list into /sys/kernel/virt_wifi/networks.
+	let wifiNets = [
+		{ bssid: "02:42:ac:11:00:01", freq: 5240, signal: -48, secure: false, ssid: "Home-WiFi-5G" },
+		{ bssid: "02:42:ac:11:00:02", freq: 5240, signal: -62, secure: true, ssid: "Office-5G" },
+		{ bssid: "02:42:ac:11:00:03", freq: 2432, signal: -75, secure: false, ssid: "Cafe-Guest" },
+	];
+	const wifiWriters = new Set();
+	const wifiBatch = () => new TextEncoder().encode(
+		"clear\n" + wifiNets.map((n) => `net ${n.bssid} ${n.freq} ${n.signal} ${n.secure ? 1 : 0} ${n.ssid}\n`).join("") + "commit\n"
+	);
+	const wifiSend = (w, bytes = wifiBatch()) => w.write(bytes).catch(() => wifiWriters.delete(w));
+	if (vm.vsock) vm.vsock.listen(WIFI_PORT, (conn) => { const w = conn.writable.getWriter(); wifiWriters.add(w); wifiSend(w); });
 	const d = {
 		/** The mock GPS position the guest's GNSS HAL reports: get(), set({ lat, lon, alt, accuracy, speed, bearing }). */
 		location: {
@@ -214,6 +228,27 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 				for (const w of sensWriters) sensSend(w);
 				d.sensors.onSet?.(p, sens);
 				return d.sensors.get();
+			},
+		},
+		/** The mock Wi-Fi networks the guest's Wi-Fi HAL advertises (HW-W2). */
+		wifi: {
+			get: () => ({ networks: structuredClone(wifiNets), connected: wifiWriters.size > 0 }),
+			setNetworks(list) {
+				wifiNets = (list ?? []).slice(0, 16).map((n, i) => ({
+					bssid: /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(n.bssid ?? "") ? n.bssid.toLowerCase() : `02:42:ac:11:00:${(i + 1).toString(16).padStart(2, "0")}`,
+					freq: Number.isFinite(n.freq) ? Math.round(n.freq) : 5240,
+					signal: Number.isFinite(n.signal) ? Math.max(-100, Math.min(-10, Math.round(n.signal))) : -50,
+					secure: !!n.secure,
+					ssid: String(n.ssid ?? "").slice(0, 32),
+				})).filter((n) => n.ssid.length > 0);
+				const bytes = wifiBatch();
+				for (const w of wifiWriters) wifiSend(w, bytes);
+				return d.wifi.get();
+			},
+			disconnect() {
+				const bytes = new TextEncoder().encode("disconnect\n");
+				for (const w of wifiWriters) wifiSend(w, bytes);
+				return d.wifi.get();
 			},
 		},
 		vm, width, height,

@@ -1,0 +1,14 @@
+# kwwifi: virtual Wi-Fi setup + combined IWifi V3 & ISupplicant V4 HAL (HW-W2, journal#679).
+# At early-boot (before netd/EthernetService claims eth0), move eth0 to buried_eth0
+# (or create a veth fallback when booted without host networking) and attach wlan0
+# (type virt_wifi) on top of it so Android's WifiService + wificond + IpClient see
+# a real wireless interface.
+on early-boot
+    exec - root root -- /system/bin/sh -c "if /system/bin/ip link show eth0 >/dev/null 2>&1; then /system/bin/ip link set eth0 down && /system/bin/ip link set eth0 name buried_eth0; else /system/bin/ip link add buried_eth0 type veth peer name buried_peer && /system/bin/ip link set buried_peer up; fi; /system/bin/ip link set buried_eth0 up; /system/bin/ip link show wlan0 >/dev/null 2>&1 || /system/bin/ip link add link buried_eth0 name wlan0 type virt_wifi; /system/bin/ip link set wlan0 up; chmod 0666 /sys/kernel/virt_wifi/networks"
+
+service vendor.wifi-kwwifi /vendor/bin/hw/android.hardware.wifi-service.kwwifi
+    interface aidl android.hardware.wifi.IWifi/default
+    interface aidl android.hardware.wifi.supplicant.ISupplicant/default
+    class hal
+    user root
+    group root wifi net_admin net_raw

@@ -273,6 +273,36 @@ export function registerDeviceMethods(router, d, env = {}) {
 
 	// hardware: Bluetooth devices nearby (HW-BT, journal#629), when the environment
 	// gives its mock (env.bluetooth: scripts/lib/bt-mock.mjs mockBluetooth()).
+	if (d.wifi) {
+		const netItem = obj({ ssid: str("network name (1-32 bytes)"), signal: num("RSSI in dBm, -100..-10"), secure: { type: "boolean", description: "WPA2-PSK when true, open when false" },
+			freq: num("frequency in MHz (2432 or 5240)"), bssid: str("optional MAC xx:xx:xx:xx:xx:xx") }, ["ssid"]);
+		router.register("wifi.get", { group: "hardware", description: "Wi-Fi state: the mocked nearby networks, HAL connection, and Android's current wlan0 link (SSID, BSSID, RSSI, IPv4).",
+			params: obj({}), result: { type: "object" } },
+		async () => {
+			const base = d.wifi.get();
+			const link = await d.sh0("iw dev wlan0 link 2>/dev/null; ip -4 -o addr show wlan0 2>/dev/null", 30).catch(() => "");
+			const ssid = link.match(/SSID:\s*(.+)/)?.[1]?.trim() ?? null;
+			const bssid = link.match(/Connected to ([0-9a-f:]{17})/i)?.[1] ?? null;
+			const rssi = link.match(/signal:\s*(-?\d+)\s*dBm/)?.[1];
+			const ip = link.match(/inet\s+(\d+\.\d+\.\d+\.\d+)/)?.[1] ?? null;
+			return { ...base, ssid, bssid, rssi: rssi != null ? Number(rssi) : null, ip };
+		});
+		router.register("wifi.networks.set", { group: "hardware", description: "Replace the mocked Wi-Fi networks Android sees in scans (up to 16).",
+			params: obj({ networks: { type: "array", items: netItem, maxItems: 16, description: "mock access points" } }, ["networks"]), result: { type: "object" } },
+		async ({ networks }) => d.wifi.setNetworks(networks));
+		router.register("wifi.connect", { group: "hardware", description: "Ask Android's WifiService to connect to a mocked network by SSID (and optional passphrase for secure networks).",
+			params: obj({ ssid: str("SSID"), passphrase: str("WPA2 passphrase (>= 8 chars) for secure networks") }, ["ssid"]), result: { type: "object" } },
+		async ({ ssid, passphrase }) => {
+			const q = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
+			const sec = passphrase ? `wpa2 ${q(passphrase)}` : "open";
+			const out = await d.sh0(`cmd wifi connect-network ${q(ssid)} ${sec} 2>&1`, 60);
+			return { output: out.trim(), ...(await router.call("wifi.get")) };
+		});
+		router.register("wifi.disconnect", { group: "hardware", description: "Disconnect wlan0 from the current mocked Wi-Fi network.",
+			params: obj({}), result: { type: "object" } },
+		async () => { d.wifi.disconnect(); return d.wifi.get(); });
+	}
+
 	if (env.bluetooth) {
 		const bt = env.bluetooth;
 		const devResult = { type: "object", properties: { devices: { type: "array", items: { type: "object" } } } };

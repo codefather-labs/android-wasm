@@ -14,7 +14,7 @@ touch and keys already are. This page says what exists and what is planned
 | Camera | kwcam (V4L2): `/dev/video0` | `camera` option | no camera provider: Android lists 0 cameras |
 | Bluetooth | kwbt: `hci0` | an emulated dual-mode controller with mock BLE devices nearby; `bt.devices.list`, `bt.devices.add`, `bt.devices.remove` | **works** (local build): our HAL `hal/kwbt` over `hci0`; apps scan and connect over GATT |
 | Battery and charger | `TEST_POWER` | `battery.get`, `battery.set` | **works** (local build; temperature fixed at 2.6 °C) |
-| Motion sensors | - | - | no sensors HAL |
+| Motion sensors | - (vsock) | mock values; `sensors.list`, `sensors.get`, `sensors.set`, `sensors.rotate` (`sensors.source` planned) | **works** (local build): our HAL `hal/kwsensors`; 6 sensors + fused rotation vector, gravity, orientation; auto-rotate |
 | Location (GPS) | - | mock position; `location.get`, `location.set`, `location.route` | **works** (local build): our GNSS HAL `hal/kwgnss`, the `gps` provider with satellites |
 | Wi-Fi, mobile network | - | - | none |
 
@@ -73,7 +73,25 @@ this (6/6 and 7/7, journal#656). The page's main thread can be busy for
 5. Bluetooth: a HAL on `hci0`, with mock devices nearby; `bt.devices.*`.
 6. Wi-Fi: a radio with mock networks, connected (researched first);
    `wifi.*`.
-7. Then motion sensors, the mobile network and the camera.
+7. Motion sensors, before Wi-Fi at the user's order (see below).
+8. Then the mobile network and the camera.
+
+### Motion sensors (local build; browser source planned in journal#670)
+
+Android 16 asks for an AIDL sensors HAL, `ISensors` V2 or V3. Ours is
+`hal/kwsensors`. It reports an accelerometer, a gyroscope, a magnetometer, a
+light sensor, a proximity sensor and a barometer, as the preset lists them.
+Android's sensor service builds the fused sensors from them by itself:
+rotation vector, gravity and orientation. Events reach Android through its
+fast message queue, which the HAL writes directly. It does not use the
+platform's `libfmq` C++ API, whose ABI differs from the NDK's.
+
+The values come from the page over vsock port 7075. By default they are
+mocks: the phone upright in portrait, still, in a lit room, with nothing
+near the screen. `sensors.set` changes any of them, and `sensors.rotate`
+tilts the phone, so auto-rotate turns Android's screen. With
+`sensors.source("device")`, the browser's own motion sensors drive them.
+Only then is the visitor asked for permission, never at load.
 
 Changes to the kernel or the image go live together, once, with both quick
 starts saved again.

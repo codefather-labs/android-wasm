@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
+# android-wasm: the sensors HAL fed by the page (hal/kwsensors, HW-S1 journal#669, docs/HARDWARE.md);
+# user and groups as AOSP's default AIDL sensors HAL.
+service vendor.sensors-kwsensors /vendor/bin/hw/android.hardware.sensors-service.kwsensors
+    class hal
+    user system
+    group system input

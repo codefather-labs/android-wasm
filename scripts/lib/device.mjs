@@ -17,6 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The vsock port of the event bridge (kwevents.rc runs kwevpipe 7070). */
 export const EVENT_PORT = 7070;
 export const LOCATION_PORT = 7074; // the GNSS HAL (hal/kwgnss) reads its mock position here (HW-G)
+export const SENSOR_PORT = 7075; // the sensors HAL (hal/kwsensors) reads its mock values here (HW-S1)
 
 /**
  * Linux key codes (include/uapi/linux/input-event-codes.h) for typeText():
@@ -180,6 +181,16 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 	const locLine = () => new TextEncoder().encode(`${loc.lat} ${loc.lon} ${loc.alt} ${loc.accuracy} ${loc.speed} ${loc.bearing}\n`);
 	const locSend = (w) => w.write(locLine()).catch(() => locWriters.delete(w));
 	if (vm.vsock) vm.vsock.listen(LOCATION_PORT, (conn) => { const w = conn.writable.getWriter(); locWriters.add(w); locSend(w); });
+	// The mock sensor values (HW-S1, journal#668, docs/HARDWARE.md): the guest's
+	// sensors HAL (hal/kwsensors) connects to this port and reads "accel x y z",
+	// "gyro x y z", "mag x y z", "light v", "prox v" and "pressure v" lines; it
+	// reports the last values to Android at the rates apps ask for. The defaults
+	// are the HAL's own: upright in portrait, still, a lit room, nothing near.
+	const sens = { accel: [0, 9.80665, 0], gyro: [0, 0, 0], mag: [0, 22, -40], light: 250, prox: 5, pressure: 1013.25 };
+	const sensWriters = new Set();
+	const sensLines = () => new TextEncoder().encode(Object.entries(sens).map(([k, v]) => `${k} ${[].concat(v).join(" ")}\n`).join(""));
+	const sensSend = (w) => w.write(sensLines()).catch(() => sensWriters.delete(w));
+	if (vm.vsock) vm.vsock.listen(SENSOR_PORT, (conn) => { const w = conn.writable.getWriter(); sensWriters.add(w); sensSend(w); });
 	const d = {
 		/** The mock GPS position the guest's GNSS HAL reports: get(), set({ lat, lon, alt, accuracy, speed, bearing }). */
 		location: {
@@ -188,6 +199,16 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 				for (const k of Object.keys(loc)) if (Number.isFinite(p?.[k])) loc[k] = p[k];
 				for (const w of locWriters) locSend(w);
 				return { ...loc, connected: locWriters.size > 0 };
+			},
+		},
+		/** The mock sensor values the guest's sensors HAL reports: get(), set({ accel: [x,y,z], gyro, mag, light, prox, pressure }). */
+		sensors: {
+			get: () => ({ ...structuredClone(sens), connected: sensWriters.size > 0 }),
+			set(p) {
+				for (const k of ["accel", "gyro", "mag"]) if (Array.isArray(p?.[k]) && p[k].length === 3 && p[k].every(Number.isFinite)) sens[k] = [...p[k]];
+				for (const k of ["light", "prox", "pressure"]) if (Number.isFinite(p?.[k])) sens[k] = p[k];
+				for (const w of sensWriters) sensSend(w);
+				return d.sensors.get();
 			},
 		},
 		vm, width, height,

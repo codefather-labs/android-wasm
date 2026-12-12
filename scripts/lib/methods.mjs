@@ -248,6 +248,28 @@ export function registerDeviceMethods(router, d, env = {}) {
 		return withRoute(d.location.get());
 	});
 
+	// hardware: motion and environment sensors (HW-S1, journal#668). The guest's
+	// sensors HAL (hal/kwsensors) reports these mock values to Android; apps and
+	// auto-rotate see them as the phone's own sensors.
+	if (d.sensors) {
+		const vec = (description) => ({ type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description });
+		const sensResult = obj({ accel: vec("m/s², x y z in Android's device axes"), gyro: vec("rad/s"), mag: vec("µT"), light: num("lux"), prox: num("cm"), pressure: num("hPa"),
+			connected: { type: "boolean", description: "Android's sensors HAL is reading the values" } });
+		const G = 9.80665;
+		const poses = { portrait: [0, G, 0], landscape: [G, 0, 0], "reverse-portrait": [0, -G, 0], "reverse-landscape": [-G, 0, 0], flat: [0, 0, G] };
+		router.register("sensors.list", { group: "hardware", description: "The sensors Android sees (from its sensors HAL), with their Android types.",
+			params: obj({}), result: { type: "object", properties: { sensors: { type: "array", items: { type: "object" } } } } },
+		async () => ({ sensors: [["accelerometer", 1], ["gyroscope", 4], ["magnetometer", 2], ["light", 5], ["proximity", 8], ["pressure", 6]].map(([name, type]) => ({ name, type })) }));
+		router.register("sensors.get", { group: "hardware", description: "The values the phone's sensors report now (mocks: no real sensor is used).",
+			params: obj({}), result: sensResult }, async () => d.sensors.get());
+		router.register("sensors.set", { group: "hardware", description: "Set sensor values; the others keep theirs. Apps see them at their next sample (within a sampling period); light and proximity send an event on change.",
+			params: obj({ accel: vec("m/s²"), gyro: vec("rad/s"), mag: vec("µT"), light: num("lux", { minimum: 0 }), prox: num("cm: 0 near, 5 far", { minimum: 0, maximum: 5 }), pressure: num("hPa", { minimum: 300, maximum: 1260 }) }),
+			result: sensResult }, async (p) => d.sensors.set(p));
+		router.register("sensors.rotate", { group: "hardware", description: "Hold the phone in a pose: gravity on the accelerometer as in that pose, the phone still. With auto-rotate on, Android turns its screen.",
+			params: obj({ pose: str("the pose", { enum: Object.keys(poses) }) }, ["pose"]), result: sensResult },
+		async ({ pose }) => d.sensors.set({ accel: poses[pose], gyro: [0, 0, 0] }));
+	}
+
 	// hardware: Bluetooth devices nearby (HW-BT, journal#629), when the environment
 	// gives its mock (env.bluetooth: scripts/lib/bt-mock.mjs mockBluetooth()).
 	if (env.bluetooth) {

@@ -11,7 +11,7 @@ touch and keys already are. This page says what exists and what is planned
 |---|---|---|---|
 | Screen, touch, keys | kwfb / virtio-gpu, kwinput | yes | yes |
 | Sound out / in | kwsnd (ALSA): `/dev/snd/pcmC0D0p`, `pcmC0D0c` | Web Audio from Start; `audio.get`, `audio.mute`, `audio.mic` | **works**: our module `hal/kwaudio`; the browser microphone arrives mostly as zeros (journal#636) |
-| Camera | kwcam (V4L2): `/dev/video0` | `camera` option | no camera provider: Android lists 0 cameras |
+| Camera | kwcam (V4L2): `/dev/video0` | mock SMPTE pattern / solid color / custom image (zero permissions at load), optional webcam (`createCamera()`); `camera.get`, `camera.set`, `camera.source` | **works** (local build): our AIDL V3 HAL `hal/kwcam` (`ICameraProvider/external/0`, back + front cameras, V4L2 `/dev/video0` reader, JPEG encoder) + `gralloc.kw.so` (`BLOB`/`YCbCr_420_888` wrapper); live Camera2 preview & still JPEG capture |
 | Bluetooth | kwbt: `hci0` | an emulated dual-mode controller with mock BLE devices nearby; `bt.devices.list`, `bt.devices.add`, `bt.devices.remove` | **works** (local build): our HAL `hal/kwbt` over `hci0`; apps scan and connect over GATT |
 | Battery and charger | `TEST_POWER` | `battery.get`, `battery.set` | **works** (local build; temperature fixed at 2.6 °C) |
 | Motion sensors | - (vsock) | mock values; `sensors.list`, `sensors.get`, `sensors.set`, `sensors.rotate`, `sensors.source` | **works** (local build): our HAL `hal/kwsensors` (6 sensors + fused); browser `DeviceMotion`/`DeviceOrientation` on request; landscape frame rotation with inverse touch mapping |
@@ -25,10 +25,11 @@ journal#619), `tests/android/audio.mjs` (4/4, journal#633),
 `tests/browser/audio.mjs` and `tests/android/gnss.mjs` (7/7, journal#642),
 `tests/android/bluetooth.mjs` (6/6, journal#650), `tests/android/sensors.mjs`
 (8/8, journal#673), `tests/browser/sensors.mjs` (6/6, journal#676),
-`tests/android/wifi.mjs` (7/7 cold, 6/6 restore, journal#684), and
-`tests/android/radio.mjs` (7/7 cold, 5/5 restore, journal#694). The image gets
-the modules with
-`scripts/build-android-image.sh --audio --gnss --bluetooth --sensors --wifi --radio`.
+`tests/android/wifi.mjs` (7/7 cold, 6/6 restore, journal#684),
+`tests/android/radio.mjs` (7/7 cold, 5/5 restore, journal#694),
+`tests/android/camera.mjs` (6/6 cold, 6/6 restore, journal#704), and
+`tests/browser/camera.mjs` (5/5, journal#704). The image gets the modules with
+`scripts/build-android-image.sh --audio --gnss --bluetooth --sensors --wifi --radio --camera`.
 
 ### After a quick start (snapshot restore)
 
@@ -134,6 +135,27 @@ snapshot restores). Defaults: SIM present (`Android-Wasm`, `310260`, LTE
 binary, `.rc`, and VINTF manifest. Router methods: `radio.get`, `sim.insert`,
 `sim.remove`, `signal.set`, `data.set`, `sms.receive`, `sms.sent`,
 `call.incoming`, `call.hangup`.
+
+### Virtual Camera (local build, journal#697–#704)
+
+The kernel already enables `CONFIG_VIDEO_KWCAM=y`, exposing V4L2 `/dev/video0`
+(`NV12`, `YUV420`, `YUYV` up to 1280×720) fed by unkernel's `CameraHost`.
+`hal/kwcam` (`android.hardware.camera.provider-service.kwcam`) implements AIDL
+V3 `ICameraProvider/external/0` in a single NDK binary, exposing two cameras
+(`device@1.1/external/0` BACK and `device@1.1/external/1` FRONT), reading live
+NV12 frames from `/dev/video0` (paced to 10 fps, with an in-HAL color-bar
+fallback if `/dev/video0` is absent), and encoding baseline JPEG stills with a
+`CameraBlob` trailer. In CPU mode, `gralloc.kw.so` wraps `gralloc.redroid.so`
+to add `HAL_PIXEL_FORMAT_BLOB` and `HAL_PIXEL_FORMAT_YCbCr_420_888` +
+`lock_ycbcr` support so Camera2 still capture and `ImageReader` work unmodified.
+
+On the page, `scripts/lib/camera-mock.mjs` (`mockCamera`) feeds animated SMPTE
+color bars by default with zero permission prompts (`?camera=0` disables it).
+`scripts/build-android-image.sh --camera` installs `hal/kwcam`, `gralloc.kw.so`,
+`media_profiles_V1_0.xml`, camera feature XMLs, and `/dev/video0` ueventd
+permissions. Router methods: `camera.get`, `camera.set` (`scene`: `pattern`,
+`solid`, `image`; `color`; `image`), and `camera.source` (`"mock"` or `"webcam"`,
+which calls `getUserMedia` via unkernel's `createCamera()` only when selected).
 
 Changes to the kernel or the image go live together, once, with both quick
 starts saved again.

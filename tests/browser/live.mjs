@@ -10,7 +10,8 @@
 // battery, Bluetooth (on + mock devices), GPS HAL, Web Audio playback, motion
 // sensors (sensors.list/get), Wi-Fi (wifi.get), mobile network (radio.get),
 // camera (camera.get + 2 cameras in dumpsys media.camera), and 0 crashes.
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -95,8 +96,48 @@ try {
 		const cam = await call("camera.get");
 		const camDump = await sh("dumpsys media.camera 2>/dev/null | grep -E 'Number of camera devices:' | head -1", 120);
 		step("virtual camera defaults to mock pattern and Android sees 2 cameras (camera.get)", cam.source === "mock" && cam.scene === "pattern" && /Number of camera devices:\s*2/.test(camDump), `${JSON.stringify({ source: cam.source, scene: cam.scene })}; ${camDump.trim()}`);
-		const crashes = Number((await sh("logcat -b crash -d 2>/dev/null | grep -cE 'FATAL|Abort'", 120)).match(/^\s*(\d+)\s*$/m)?.[1] ?? NaN);
-		step("no crashes on the live site", crashes === 0, JSON.stringify({ crashes }));
+		const ng = await call("net.get");
+		step("Wisp relay and wlan0 DHCP IPv4 are active on the live site (net.get)",
+			(ng.wisp?.length ?? 0) >= 1 && ng.wisp[0].includes("/wisp/") && ng.iface === "wlan0" && !!ng.ip, JSON.stringify(ng));
+		const pkgs = await sh("pm list packages 2>/dev/null | grep -E 'chromium|browser2' || true", 60);
+		const resolved = (await sh("cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://example.com/ 2>/dev/null || true", 60)).trim();
+		step("open-source Chromium (org.chromium.chrome) is installed and default browser",
+			/package:org\.chromium\.chrome\b/.test(pkgs) && !/browser2/i.test(pkgs) && /org\.chromium\.chrome/.test(resolved),
+			`pkgs=${pkgs.trim().replace(/\n/g, ", ")}; resolved=${resolved.replace(/\n/g, " | ")}`);
+		const httpsSrc = `/tmp/live-https-check-${process.pid}.go`;
+		const httpsBin = `/tmp/live-https-check-${process.pid}`;
+		writeFileSync(httpsSrc, `package main
+import ("context";"fmt";"io";"net";"net/http";"os";"strings";"time")
+func main() {
+	r := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "udp", "10.0.2.3:53")
+	}}
+	d := &net.Dialer{Timeout: 15 * time.Second, Resolver: r}
+	c := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{DialContext: d.DialContext}}
+	resp, err := c.Get(os.Args[1])
+	if err != nil { fmt.Println("ERR:", err); os.Exit(1) }
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 16384))
+	fmt.Printf("STATUS=%d BYTES=%d HAS_EXAMPLE=%v\\n", resp.StatusCode, len(b), strings.Contains(string(b), "Example Domain"))
+}
+`);
+		execFileSync("go", ["build", "-o", httpsBin, httpsSrc], { env: { ...process.env, CGO_ENABLED: "0", GOOS: "linux", GOARCH: "arm64" }, stdio: "inherit" });
+		const httpsB64 = readFileSync(httpsBin).toString("base64");
+		await ev(`(async () => { const s = atob(${JSON.stringify(httpsB64)}); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return androidPage.device.pushBytes(b, '/data/local/tmp/live-https-check'); })()`);
+		const httpsOut = (await sh("chmod 755 /data/local/tmp/live-https-check && SSL_CERT_DIR=/system/etc/security/cacerts /data/local/tmp/live-https-check https://example.com/ 2>&1 || true", 90)).trim();
+		step("guest loads real external HTTPS page (https://example.com/) over live Wisp relay",
+			/STATUS=200\b/.test(httpsOut) && /HAS_EXAMPLE=true\b/.test(httpsOut), httpsOut);
+		const rawCrash = await sh("logcat -b crash -d 2>/dev/null", 120);
+		// On snapshot restore, hal/kwbt intentionally exits and restarts on hci1 (docs/HARDWARE.md,
+		// journal#656), which logs one expected com.android.bluetooth "The Bluetooth HAL died." abort.
+		// Count every other crash/abort/FATAL record as a real failure.
+		const crashBlocks = rawCrash.split(/(?=Fatal signal |FATAL EXCEPTION)/).filter((b) => /Fatal signal |FATAL EXCEPTION|Abort message:/.test(b));
+		const unexpected = crashBlocks.filter((b) => !(how.path === "snapshot" && /droid\.bluetooth|com\.android\.bluetooth/.test(b) && (/The Bluetooth HAL died/.test(b) || !/Abort message:/.test(b))));
+		if (unexpected.length > 0) {
+			writeFileSync(path.join(outDir, "live-crash.log"), rawCrash);
+			console.log(`[live] unexpected crash log:\n${unexpected.join("\n---\n").slice(0, 1500)}`);
+		}
+		step("no crashes on the live site", unexpected.length === 0, JSON.stringify({ unexpected: unexpected.length, ignoredBtRestore: crashBlocks.length - unexpected.length }));
 	}
 } catch (e) {
 	step("scenario", false, String(e));

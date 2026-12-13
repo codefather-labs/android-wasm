@@ -10,22 +10,22 @@ const emu = mountAndroid(document.getElementById("device"), {
 	// The quick start (journal#360): a saved home screen and the disk it was
 	// saved with (named by its meta); a cold boot (?snapshot=none, or the
 	// fallback) starts from the image with all virtual hardware modules
-	// (sound, GPS, Bluetooth, sensors, Wi-Fi, mobile network, camera).
-	image: q.get("image") ?? "/image/android-hw2-d3f1338e.ext4",
+	// (sound, GPS, Bluetooth, sensors, Wi-Fi, mobile network, camera) and
+	// open-source Chromium arm64 (journal#727).
+	image: q.get("image") ?? "/image/android-chr-59f185d5.ext4",
 	snapshot: q.get("snapshot") === "none" ? null : (q.get("snapshot") ?? "/image/android-home.kwsnap.json"),
 	autostart: q.get("autostart") === "1",
 	// G5d (journal#467, #496): CPU / GPU on the start screen when the browser
 	// has a real GPU; a GPU start boots cold from its own versioned image,
 	// which carries our composer (hwcomposer.kwdrm, the picture on the page).
 	gpuChoice: q.get("gpu") !== "off",
-	gpuImage: q.get("gpuImage") ?? "/image/android-hw2-d3f1338e.ext4",
+	gpuImage: q.get("gpuImage") ?? "/image/android-chr-59f185d5.ext4",
 	// G6 (journal#516): a GPU start resumes this snapshot (saved with Android's graphics
 	// stopped; they restart on the visitor's GPU); ?gpuSnapshot=none boots the GPU cold.
 	gpuSnapshot: q.get("gpuSnapshot") === "none" ? undefined : (q.get("gpuSnapshot") ?? "/image/android-gpu-home.kwsnap.json"),
 	gpuHwc: "kwdrm",
-	// T6 (journal#18, #717): ?wisp=/wisp/ enables outbound networking on demand;
-	// omitted by default until CPU/GPU snapshots are rebuilt together with Chromium.
-	wisp: q.get("net") === "0" ? undefined : (q.get("wisp") ?? undefined),
+	// T6 + CHR-2 (journal#18, #717, #729): Wisp v1 relay enabled by default; ?net=0 disables it.
+	wisp: q.get("net") === "0" ? undefined : (q.get("wisp") ?? "/wisp/"),
 });
 document.getElementById("go").addEventListener("click", () => {
 	document.querySelector(".device").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });

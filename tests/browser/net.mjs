@@ -183,10 +183,21 @@ func main() {
 	step("guest loads real HTTPS page (https://android-wasm.dev/) with TLS verification over Wisp",
 		/STATUS=200\b/.test(httpsOut) && /HAS_TITLE=true\b/.test(httpsOut), httpsOut);
 
+	// 2b. When EXPECT_CHROMIUM=1 (CHR-1, journal#728): verify open-source Chromium is installed & default browser (Browser2 removed).
+	const expectChromium = process.env.EXPECT_CHROMIUM === "1";
+	if (expectChromium) {
+		const pkgs = await sh0("pm list packages 2>/dev/null | grep -E 'chromium|browser2' || true", 60);
+		const resolved = (await sh0("cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://android-wasm.dev/ 2>/dev/null || true", 60)).trim();
+		const chrOk = /package:org\.chromium\.chrome\b/.test(pkgs) && !/browser2/i.test(pkgs) && /org\.chromium\.chrome/.test(resolved);
+		step("open-source Chromium (org.chromium.chrome) is installed and default HTTPS browser (Browser2 removed)",
+			chrOk, `pkgs=${pkgs.trim().replace(/\n/g, ", ")}; resolved=${resolved.replace(/\n/g, " | ")}`);
+	}
+
 	// 3. net.proxy.set routes guest HTTP traffic through our local test proxy.
-	// Warm up Browser2 first, set global http_proxy, wait for ConnectivityService PROXY_CHANGE broadcast, then navigate.
-	await sh0("am start -W -a android.intent.action.VIEW -d about:blank >/dev/null 2>&1", 180);
-	await sleep(5000);
+	// Warm up the default browser (Chromium or Browser2) first, set global http_proxy,
+	// wait for ConnectivityService PROXY_CHANGE broadcast, then navigate.
+	await sh0("am start -W -a android.intent.action.VIEW -d about:blank >/dev/null 2>&1", 240);
+	await sleep(expectChromium ? 10000 : 5000);
 	const proxyAddr = `127.0.0.1.nip.io:${proxyPort}`;
 	const pSet = await call("net.proxy.set", { proxy: proxyAddr });
 	const pGet = await call("net.proxy.get");
@@ -194,15 +205,15 @@ func main() {
 		pSet.proxy === proxyAddr && pGet.proxy === proxyAddr, { pSet, pGet });
 
 	await sleep(3000);
-	// Open an HTTP URL in Browser2: traffic must hit proxySrv (logged in proxyLog).
-	await sh0("am start -W -a android.intent.action.VIEW -d http://proxy-check.example/t6-ping >/dev/null 2>&1", 180);
-	for (let i = 0; i < 30 && !proxyLog.some((r) => String(r.url).includes("t6-ping")); i++) {
+	// Open an HTTP URL in the default browser: traffic must hit proxySrv (logged in proxyLog).
+	await sh0("am start -W -a android.intent.action.VIEW -d http://proxy-check.example/t6-ping >/dev/null 2>&1", 240);
+	for (let i = 0; i < (expectChromium ? 45 : 30) && !proxyLog.some((r) => String(r.url).includes("t6-ping")); i++) {
 		await sleep(3000);
-		if (i === 12) await sh0("am start -W -a android.intent.action.VIEW -d http://proxy-check.example/t6-ping?r=2 >/dev/null 2>&1", 120).catch(() => {});
+		if (i === 15) await sh0("am start -W -a android.intent.action.VIEW -d http://proxy-check.example/t6-ping?r=2 >/dev/null 2>&1", 120).catch(() => {});
 	}
 	const hit = proxyLog.find((r) => String(r.url).includes("t6-ping")) ?? null;
 	if (!hit) {
-		const pdiag = await sh0("dumpsys connectivity 2>/dev/null | grep -i proxy | head -10", 60).catch(() => "");
+		const pdiag = await sh0("dumpsys connectivity 2>/dev/null | grep -i proxy | head -10; dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -4; ls -la /data/user/0/org.chromium.chrome/shared_prefs 2>&1 || true", 60).catch(() => "");
 		console.log(`[net-page] proxy diag:\n${pdiag}`);
 	}
 	step("traffic with net.proxy.set arrives in test proxy log", !!hit, { hit, totalProxyHits: proxyLog.length });
@@ -215,6 +226,11 @@ func main() {
 
 	// 5. 0 crashes.
 	const crashes = Number((await sh0("logcat -b crash -d 2>/dev/null | grep -cE 'FATAL|Abort'", 120)).match(/^\s*(\d+)\s*$/m)?.[1] ?? NaN);
+	if (crashes !== 0) {
+		const crashLog = await sh0("logcat -b crash -d 2>/dev/null | tail -120", 120).catch(() => "");
+		writeFileSync(path.join(outDir, "crash.log"), crashLog);
+		console.log(`[net-page] crash.log (tail):\n${crashLog.slice(0, 1500)}`);
+	}
 	step("no crashes", crashes === 0, { crashes });
 } catch (e) {
 	step("run", false, String(e?.stack ?? e).slice(0, 600));

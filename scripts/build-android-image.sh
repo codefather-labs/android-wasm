@@ -37,10 +37,13 @@
 # With --camera, the Camera HAL hal/kwcam (AIDL V3 ICameraProvider/external/0,
 # back + front cameras over V4L2 /dev/video0 + JPEG encoder) is built and
 # installed with ueventd /dev/video0 permissions and camera feature XMLs.
+# With --chromium [APK_PATH], upstream open-source Chromium arm64
+# (ChromePublic.apk, org.chromium.chrome) is installed in
+# /system/product/app/Chromium/ replacing AOSP Browser2, with First Run disabled.
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors] [--wifi] [--radio] [--camera]"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors] [--wifi] [--radio] [--camera] [--chromium [APK]]"
 preset=
 kwdrm=
 audio=
@@ -50,6 +53,8 @@ sensors=
 wifi=
 radio=
 camera=
+chromium=
+chromium_apk=
 set -- "$@" --end
 while [ "$1" != --end ]; do
 	case "$1" in
@@ -62,6 +67,13 @@ while [ "$1" != --end ]; do
 	--wifi) wifi=1; shift ;;
 	--radio) radio=1; shift ;;
 	--camera) camera=1; shift ;;
+	--chromium)
+		chromium=1
+		if [ "${2:-}" != --end ] && [ -n "${2:-}" ] && [ "${2#-}" = "$2" ] && [ -f "$2" ]; then
+			chromium_apk="$2"; shift 2
+		else
+			shift
+		fi ;;
 	*) set -- "$@" "$1"; shift ;;
 	esac
 done
@@ -313,6 +325,56 @@ with open(p, "r+") as f:
 	sudo grep -q '^media\.settings\.xml=' "$root/vendor/build.prop" ||
 		printf '%s\n' 'media.settings.xml=/vendor/etc/media_profiles_V1_0.xml' | sudo tee -a "$root/vendor/build.prop" >/dev/null
 	echo "camera: installed vendor/bin/hw/$m with rc, VINTF fragment, ueventd /dev/video0, media_profiles, and camera permissions"
+fi
+
+# Open-source Chromium arm64 (--chromium [APK], CHR-1 journal#716, #727, #728):
+# replaces AOSP Browser2 with upstream ChromePublic.apk (org.chromium.chrome)
+# and disables First Run Experience via /data/local/tmp/chrome-command-line.
+if [ -n "$chromium" ]; then
+	if [ -z "$chromium_apk" ]; then
+		sh "$here/scripts/fetch-chromium.sh"
+		chromium_apk="$here/vendor/build/chromium/ChromePublic.apk"
+	fi
+	if [ ! -s "$chromium_apk" ]; then
+		echo "chromium: APK not found: $chromium_apk" >&2
+		exit 1
+	fi
+	sudo rm -rf "$root/system/product/app/Browser2"
+	sudo install -d -m 0755 -o 0 -g 0 "$root/system/product/app/Chromium"
+	sudo install -m 0644 -o 0 -g 0 "$chromium_apk" "$root/system/product/app/Chromium/Chromium.apk"
+	sudo tee "$root/system/bin/kwchromium-init.sh" >/dev/null << 'EOF'
+#!/system/bin/sh
+# kwchromium-init.sh: seed Chromium SharedPreferences once after boot_completed
+# so First Run Experience (FRE) is skipped on user builds (CHR-1, journal#728).
+d=/data/user/0/org.chromium.chrome
+[ -d "$d" ] || d=/data/data/org.chromium.chrome
+f="$d/shared_prefs/org.chromium.chrome_preferences.xml"
+if [ -d "$d" ] && [ ! -f "$f" ]; then
+	ug=$(stat -c %u:%g "$d")
+	mkdir -p "$d/shared_prefs"
+	cat > "$f" << 'XML'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="first_run_flow" value="true" />
+    <boolean name="lightweight_first_run_flow" value="true" />
+    <boolean name="Chrome.FirstRun.SkippedByPolicy" value="true" />
+</map>
+XML
+	chown -R "$ug" "$d/shared_prefs"
+	chmod 0771 "$d/shared_prefs"
+	chmod 0660 "$f"
+fi
+EOF
+	sudo chmod 0755 "$root/system/bin/kwchromium-init.sh"
+	sudo chown 0:2000 "$root/system/bin/kwchromium-init.sh"
+	sudo tee "$root/system/etc/init/kwchromium.rc" >/dev/null << 'EOF'
+# kwchromium: skip First Run Experience on open-source Chromium (CHR-1, journal#728).
+on property:sys.boot_completed=1
+    exec - root root -- /system/bin/sh /system/bin/kwchromium-init.sh
+EOF
+	sudo chmod 0644 "$root/system/etc/init/kwchromium.rc"
+	sudo chown 0:0 "$root/system/etc/init/kwchromium.rc"
+	echo "chromium: installed system/product/app/Chromium/Chromium.apk (removed Browser2, added kwchromium.rc + kwchromium-init.sh)"
 fi
 
 # The device preset: identity into build.prop, OUT.preset.json beside the image.

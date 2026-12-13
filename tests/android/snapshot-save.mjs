@@ -41,6 +41,21 @@ const devices = process.env.NO_HW === "1" ? {} : {
 const a = await bootAndroid({ image: disk, persist: true, devices, log: (s) => console.log(s) });
 try {
 	await a.waitBoot();
+	if (process.env.WITH_NET === "1") {
+		await a.sh0("cmd wifi set-wifi-enabled enabled 2>/dev/null || svc wifi enable 2>/dev/null", 60);
+		for (let i = 0; i < 12; i++) {
+			await a.sh0("cmd wifi start-scan 2>/dev/null || true", 60);
+			await sleep(2500);
+			const scan = await a.sh0("cmd wifi list-scan-results 2>/dev/null", 60);
+			if (scan.includes("Home-WiFi-5G")) break;
+		}
+		await a.sh0("cmd wifi connect-network Home-WiFi-5G open 2>&1 || true", 60);
+		for (let i = 0; i < 20; i++) {
+			await sleep(2000);
+			const ip = await a.sh0("ip -4 -o addr show wlan0 2>/dev/null", 30);
+			if (/\binet\s+\d+\.\d+\.\d+\.\d+/.test(ip)) { out.wlan0 = ip.trim(); break; }
+		}
+	}
 	await a.sh("input keyevent KEYCODE_HOME");
 	out.home = (await a.waitHome()).by;
 	await sleep(20000); // let the launcher settle after its first draw

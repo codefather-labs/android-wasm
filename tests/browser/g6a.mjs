@@ -30,6 +30,7 @@ const work = path.dirname(image);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CB = process.env.HARNESS_CALLBACK;
 const DROP = process.env.G6A_DROP_CACHES === "1";
+const WISP_Q = process.env.G6A_WISP ? `&wisp=${encodeURIComponent(process.env.G6A_WISP)}` : "";
 const results = [];
 const report = async (text) => {
 	console.log(`[g6a] ${text}`);
@@ -108,7 +109,7 @@ try {
 	if (!REUSE) {
 	// --- 1. Save ----------------------------------------------------------------
 	const a = await browser("save");
-	await a.send("Page.navigate", { url: `${base}/?gpu=virgl&gpuHwc=kwdrm&diskPersist=g6a&testHooks=1` });
+	await a.send("Page.navigate", { url: `${base}/?gpu=virgl&gpuHwc=kwdrm&diskPersist=g6a&testHooks=1${WISP_Q}` });
 	cold = await startAndWait(a, "cold");
 	await step("the GPU cold boot reaches ready", cold.state.stage === "ready", `${cold.seconds.toFixed(0)} s, ${JSON.stringify(cold.state).slice(0, 200)}`);
 	if (cold.state.stage !== "ready") throw new Error("no ready machine to save");
@@ -175,7 +176,7 @@ try {
 
 	// --- 3. Restore ----------------------------------------------------------------
 	const r = await browser("restore");
-	await r.send("Page.navigate", { url: `${base}/?gpu=virgl&gpuHwc=kwdrm&gpuSnapshot=/image/${names.rebound}.json` });
+	await r.send("Page.navigate", { url: `${base}/?gpu=virgl&gpuHwc=kwdrm&gpuSnapshot=/image/${names.rebound}.json${WISP_Q}` });
 	const res = await startAndWait(r, "restore", 1800);
 	await step("the GPU snapshot restores and Android is ready again", res.state.stage === "ready" && res.state.path === "snapshot", `${res.seconds.toFixed(0)} s (cold boot ${cold.seconds.toFixed(0)} s); ${JSON.stringify(res.state).slice(0, 300)}`);
 	if (res.state.stage === "ready") {

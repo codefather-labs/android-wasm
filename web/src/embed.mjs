@@ -529,6 +529,7 @@ export function mountAndroid(el, opts = {}) {
 			...(kopts.sound ? { sound: kopts.sound, soundIn: kopts.soundIn } : {}),
 			...(kopts.bluetooth ? { bluetooth: kopts.bluetooth } : {}),
 			...(kopts.camera ? { camera: kopts.camera } : {}),
+			...(kopts.net ? { net: kopts.net } : {}),
 			disks: [{ kind: "http", url: meta.image }],
 		});
 	}

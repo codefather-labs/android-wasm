@@ -55,11 +55,15 @@ see [GPU.md](GPU.md)). For the virtual hardware (sound, GPS, Bluetooth, motion
 sensors, Wi-Fi, mobile network, and camera fed by the page), add
 `--audio --gnss --bluetooth --sensors --wifi --radio --camera`; they also need
 the NDK and the sources that `hal/*/build.sh` name (see
-[HARDWARE.md](HARDWARE.md)). The image android-wasm.dev serves is built with
-`--kwdrm` and all seven hardware flags. The quick starts are optional snapshots
-made from a booted image: the CPU one with `tests/android/snapshot-save.mjs`
-and `scripts/snapshot-rebind.mjs`, the GPU one in a browser as GPU.md, "Making
-one", describes.
+[HARDWARE.md](HARDWARE.md)). Add `--chromium` (or `--chromium /path/to/custom.apk`)
+to replace AOSP `Browser2` with upstream open-source Chromium arm64
+(`ChromePublic.apk`, `org.chromium.chrome`, fetched by `scripts/fetch-chromium.sh`).
+The image android-wasm.dev serves is built with `--kwdrm`, all seven hardware
+flags, and `--chromium`, with the Wisp v1 relay (`/wisp/`) enabled by default.
+The quick starts are optional snapshots made from a booted image: the CPU one
+with `WITH_NET=1 tests/android/snapshot-save.mjs` and `scripts/snapshot-rebind.mjs`,
+the GPU one in a browser (`G6A_WISP=... tests/browser/g6a.mjs`) as GPU.md,
+"Making one", describes.
 
 ## 3. The page
 

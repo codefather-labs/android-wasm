@@ -1,0 +1,29 @@
+{
+  "device": "Samsung Galaxy S26 Ultra (SM-S948B)",
+  "expected": {
+    "ua_contains": ["Android", "Mobile", "Chrome/"],
+    "ua_forbidden": ["HeadlessChrome", "WebView", "wv)", "Emulator", "sdk_gphone", "redroid"],
+    "sec_ch_ua_mobile": "?1",
+    "sec_ch_ua_platform": "\"Android\"",
+    "sec_ch_ua_model": "SM-S948B",
+    "navigator_platform": "Linux armv81",
+    "navigator_platform_alt": ["Linux aarch64", "Linux armv8l"],
+    "max_touch_points_min": 5,
+    "hardware_concurrency_real": 8,
+    "device_memory_real_gb": 8,
+    "screen_physical": { "width": 1440, "height": 3120, "density_dpi": 600 },
+    "dpr_expected": 3.75,
+    "screen_css": { "width": 384, "height": 832 },
+    "pointer_coarse": true,
+    "hover_none": true,
+    "webdriver": false,
+    "webgl_renderer_forbidden": ["SwiftShader", "llvmpipe", "Software", "virgl", "Mesa", "Radeon", "GeForce", "Intel"],
+    "webgl_vendor_real": "Qualcomm",
+    "webgl_renderer_real": "Adreno",
+    "audio_sample_rate": [44100, 48000],
+    "battery_level_range": [0.05, 1.0],
+    "media_devices_min_video": 1,
+    "media_devices_min_audio_in": 1,
+    "pointer_type": "touch"
+  }
+}

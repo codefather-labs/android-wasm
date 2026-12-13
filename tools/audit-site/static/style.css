@@ -1,0 +1,89 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0f1419;
+  --card: #19212a;
+  --border: #2a3441;
+  --text: #e7edf4;
+  --muted: #8b9bb0;
+  --accent: #3ddc84;
+  --warn: #f5b942;
+  --diff: #ff6b6b;
+}
+body {
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  padding: 14px;
+  min-height: 100vh;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+header h1 { font-size: 17px; font-weight: 700; }
+.badge {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(61, 220, 132, 0.14);
+  color: var(--accent);
+  font-weight: 600;
+}
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.tabs button {
+  flex: 1;
+  padding: 10px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+.tabs button.active {
+  background: var(--accent);
+  color: #06140c;
+  border-color: var(--accent);
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.card h2 { font-size: 15px; margin-bottom: 8px; }
+.meta { font-size: 12px; color: var(--muted); }
+.action-btn {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #06140c;
+  font-size: 16px;
+  font-weight: 700;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  font-size: 13px;
+}
+.row:last-child { border-bottom: 0; }
+.st-PASS { color: var(--accent); font-weight: 700; }
+.st-WARN { color: var(--warn); font-weight: 700; }
+.st-DIFF { color: var(--diff); font-weight: 700; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }

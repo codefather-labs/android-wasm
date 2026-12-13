@@ -18,6 +18,7 @@ import { copyFileSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { bootAndroid } from "../../scripts/lib/android-vm.mjs";
 import { mockBluetooth } from "../../scripts/lib/bt-mock.mjs";
+import { mockCamera } from "../../scripts/lib/camera-mock.mjs";
 
 const [image, work] = process.argv.slice(2);
 if (!image || !work) { console.error("usage: snapshot-save.mjs IMAGE.ext4 WORKDIR"); process.exit(2); }
@@ -34,6 +35,7 @@ const devices = process.env.NO_HW === "1" ? {} : {
 	sound: { onChunk() {} },
 	soundIn: { read(buf) { buf.fill(0); return buf.length; } },
 	bluetooth: mockBluetooth(sdk).option,
+	camera: mockCamera().option,
 };
 const a = await bootAndroid({ image: disk, persist: true, devices, log: (s) => console.log(s) });
 try {

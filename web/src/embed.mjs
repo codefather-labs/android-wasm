@@ -24,6 +24,7 @@ import { createRouter } from "../../scripts/lib/router.mjs";
 import { LICENSE, registerDeviceMethods } from "../../scripts/lib/methods.mjs";
 import { createProgress } from "../../scripts/lib/progress.mjs";
 import { mockBluetooth } from "../../scripts/lib/bt-mock.mjs";
+import { mockCamera } from "../../scripts/lib/camera-mock.mjs";
 
 const CSS = `
 .aw { --aw-accent: #3ddc84; display: flex; flex-direction: column; align-items: center; gap: 10px; height: 100%; min-height: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #c9d1d9; }
@@ -270,7 +271,7 @@ export function mountAndroid(el, opts = {}) {
 		say("Checking this browser…");
 		// The SDK (about 0.4 MB of JS, then the 15 MB kernel) loads only now:
 		// the page before Start stays light (S3's budget, journal#342).
-		const { checkSupport, createKernel, decodeSnapshot, encodeSnapshot, createAudioOut, createAudioIn } = await import("unkernel");
+		const { checkSupport, createKernel, decodeSnapshot, encodeSnapshot, createAudioOut, createAudioIn, createCamera } = await import("unkernel");
 		const support = typeof checkSupport === "function" ? await checkSupport() : null;
 		if (support && support.ok === false) throw new Error(`this browser cannot run it: ${JSON.stringify(support)}`);
 		// The preset the image was built with (build-android-image.sh --preset).
@@ -317,6 +318,12 @@ export function mountAndroid(el, opts = {}) {
 				page.bluetooth = mockBluetooth(sdk, { log: (s) => console.log(s) });
 				kopts.bluetooth = page.bluetooth.option;
 			}
+		}
+		// Camera (HW-C2, journal#697, #699, spec journal#627): mock SMPTE pattern by default
+		// (zero permissions asked at load/boot); camera.source("webcam") switches to createCamera().
+		if (o.camera !== false) {
+			page.camera = mockCamera({ createCamera, log: (s) => console.log(s) });
+			kopts.camera = page.camera.option;
 		}
 		// The quick start (journal#360, #361): a home-screen snapshot saved in
 		// node and rebound to the image it was saved with (published as
@@ -403,6 +410,7 @@ export function mountAndroid(el, opts = {}) {
 			status: () => ({ stage: page.stage, gpu: o.gpu ?? "cpu", memoryMiB: page.memoryMiB, memoryFallback: page.memoryFallback, readyBy: page.readyBy ?? null, error: page.error ?? null }),
 			encodePng,
 			bluetooth: page.bluetooth,
+			camera: page.camera,
 			fetchBytes: async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()),
 		});
 		router.register("touch", { group: "input", description: "One raw touch point in display pixels: down/move with down true, lift with down false (the page's canvas uses it).",
@@ -507,6 +515,7 @@ export function mountAndroid(el, opts = {}) {
 			// The sound card, as at boot (a snapshot saved without it does not restore: cold boot).
 			...(kopts.sound ? { sound: kopts.sound, soundIn: kopts.soundIn } : {}),
 			...(kopts.bluetooth ? { bluetooth: kopts.bluetooth } : {}),
+			...(kopts.camera ? { camera: kopts.camera } : {}),
 			disks: [{ kind: "http", url: meta.image }],
 		});
 	}

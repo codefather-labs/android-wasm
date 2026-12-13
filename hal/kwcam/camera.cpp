@@ -579,27 +579,27 @@ static void nv12ToRgba(const uint8_t* nv12, int w, int h, uint8_t* dst, int dstS
 			int bU = 516 * U + 128;
 
 			int c00 = 298 * (int(y0[x]) - 16);
-			d0[x * 4 + 0] = clamp8((c00 + rV) >> 8);
+			d0[x * 4 + 0] = clamp8((c00 + bU) >> 8);
 			d0[x * 4 + 1] = clamp8((c00 + gUV) >> 8);
-			d0[x * 4 + 2] = clamp8((c00 + bU) >> 8);
+			d0[x * 4 + 2] = clamp8((c00 + rV) >> 8);
 			d0[x * 4 + 3] = 255;
 
 			int c01 = 298 * (int(y0[x + 1]) - 16);
-			d0[x * 4 + 4] = clamp8((c01 + rV) >> 8);
+			d0[x * 4 + 4] = clamp8((c01 + bU) >> 8);
 			d0[x * 4 + 5] = clamp8((c01 + gUV) >> 8);
-			d0[x * 4 + 6] = clamp8((c01 + bU) >> 8);
+			d0[x * 4 + 6] = clamp8((c01 + rV) >> 8);
 			d0[x * 4 + 7] = 255;
 
 			int c10 = 298 * (int(y1[x]) - 16);
-			d1[x * 4 + 0] = clamp8((c10 + rV) >> 8);
+			d1[x * 4 + 0] = clamp8((c10 + bU) >> 8);
 			d1[x * 4 + 1] = clamp8((c10 + gUV) >> 8);
-			d1[x * 4 + 2] = clamp8((c10 + bU) >> 8);
+			d1[x * 4 + 2] = clamp8((c10 + rV) >> 8);
 			d1[x * 4 + 3] = 255;
 
 			int c11 = 298 * (int(y1[x + 1]) - 16);
-			d1[x * 4 + 4] = clamp8((c11 + rV) >> 8);
+			d1[x * 4 + 4] = clamp8((c11 + bU) >> 8);
 			d1[x * 4 + 5] = clamp8((c11 + gUV) >> 8);
-			d1[x * 4 + 6] = clamp8((c11 + bU) >> 8);
+			d1[x * 4 + 6] = clamp8((c11 + rV) >> 8);
 			d1[x * 4 + 7] = 255;
 		}
 	}
@@ -631,6 +631,20 @@ static bool writeStreamBuffer(int fd, int w, int h, gc::PixelFormat fmt, int blo
 		if (totalBlob >= 8) {
 			int32_t trailer[2] = { static_cast<int32_t>(cd::CameraBlobId::JPEG), static_cast<int32_t>(copyLen) };
 			std::memcpy(dst + totalBlob - 8, trailer, 8);
+		}
+	} else if (fmt == gc::PixelFormat::YV12) {
+		// Planar YV12: Y (w*h), V ((w/2)*(h/2)), U ((w/2)*(h/2)); 640 and 1280 are 16-byte aligned.
+		size_t ySize = size_t(w) * h;
+		size_t cSize = ySize / 4;
+		if (mapSize >= ySize + cSize * 2) {
+			std::memcpy(dst, nv12.data(), ySize);
+			const uint8_t* uvSrc = nv12.data() + ySize;
+			uint8_t* vDst = dst + ySize;
+			uint8_t* uDst = vDst + cSize;
+			for (size_t i = 0; i < cSize; i++) {
+				uDst[i] = uvSrc[i * 2];
+				vDst[i] = uvSrc[i * 2 + 1];
+			}
 		}
 	} else if (fmt == gc::PixelFormat::YCBCR_420_888 || fmt == gc::PixelFormat::YCRCB_420_SP) {
 		size_t ySize = size_t(w) * h;
@@ -743,6 +757,7 @@ static cd::CameraMetadata buildCharacteristics(int camIdx) {
 		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_JPEG_ORIENTATION),
 	});
 	m.addI32(cm::CameraMetadataTag::ANDROID_REQUEST_AVAILABLE_RESULT_KEYS, {
+		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_CONTROL_AE_EXPOSURE_COMPENSATION),
 		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_CONTROL_AE_MODE),
 		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_CONTROL_AE_STATE),
 		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_CONTROL_AF_MODE),
@@ -750,7 +765,13 @@ static cd::CameraMetadata buildCharacteristics(int camIdx) {
 		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_CONTROL_AWB_MODE),
 		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_CONTROL_AWB_STATE),
 		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_CONTROL_MODE),
+		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_FLASH_MODE),
 		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_FLASH_STATE),
+		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_LENS_APERTURE),
+		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_LENS_FOCAL_LENGTH),
+		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_LENS_FOCUS_DISTANCE),
+		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_SENSOR_EXPOSURE_TIME),
+		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_SENSOR_SENSITIVITY),
 		static_cast<int32_t>(cm::CameraMetadataTag::ANDROID_SENSOR_TIMESTAMP),
 	});
 	m.addAvailableCharacteristicsKeys();
@@ -791,6 +812,7 @@ static cd::CameraMetadata buildDefaultRequest(cd::RequestTemplate type) {
 
 static cd::CameraMetadata buildCaptureResultMeta(int64_t tsNs) {
 	MetaBuilder m;
+	m.addI32(cm::CameraMetadataTag::ANDROID_CONTROL_AE_EXPOSURE_COMPENSATION, {0});
 	m.addU8(cm::CameraMetadataTag::ANDROID_CONTROL_AE_MODE, {1});
 	m.addU8(cm::CameraMetadataTag::ANDROID_CONTROL_AE_STATE, {2}); // CONVERGED
 	m.addU8(cm::CameraMetadataTag::ANDROID_CONTROL_AF_MODE, {4});
@@ -798,7 +820,13 @@ static cd::CameraMetadata buildCaptureResultMeta(int64_t tsNs) {
 	m.addU8(cm::CameraMetadataTag::ANDROID_CONTROL_AWB_MODE, {1});
 	m.addU8(cm::CameraMetadataTag::ANDROID_CONTROL_AWB_STATE, {2}); // CONVERGED
 	m.addU8(cm::CameraMetadataTag::ANDROID_CONTROL_MODE, {1});
+	m.addU8(cm::CameraMetadataTag::ANDROID_FLASH_MODE, {0});
 	m.addU8(cm::CameraMetadataTag::ANDROID_FLASH_STATE, {0});
+	m.addF32(cm::CameraMetadataTag::ANDROID_LENS_APERTURE, {2.0f});
+	m.addF32(cm::CameraMetadataTag::ANDROID_LENS_FOCAL_LENGTH, {4.0f});
+	m.addF32(cm::CameraMetadataTag::ANDROID_LENS_FOCUS_DISTANCE, {0.0f});
+	m.addI64(cm::CameraMetadataTag::ANDROID_SENSOR_EXPOSURE_TIME, {16666667LL});
+	m.addI32(cm::CameraMetadataTag::ANDROID_SENSOR_SENSITIVITY, {100});
 	m.addI64(cm::CameraMetadataTag::ANDROID_SENSOR_TIMESTAMP, {tsNs});
 	return m.build();
 }

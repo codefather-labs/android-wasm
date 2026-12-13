@@ -78,3 +78,10 @@ echo "building android.hardware.camera.provider-service.kwcam"
 	-L"$out/sysroot" -lbinder_ndk -llog -lm -static-libstdc++ -Wl,--no-undefined \
 	-o "$out/android.hardware.camera.provider-service.kwcam"
 "$tc/llvm-strip" --strip-unneeded "$out/android.hardware.camera.provider-service.kwcam"
+
+echo "building gralloc.kw.so"
+"$tc/aarch64-linux-android29-clang" -O2 -fPIC -shared -Wall -Wextra -Wno-unused-parameter \
+	-I"$v/src/libhardware/include" -I"$v/src/core/libcutils/include" -I"$v/src/core/libsystem/include" \
+	"$here/gralloc_kw.c" -llog -ldl -Wl,--no-undefined -Wl,-z,defs \
+	-o "$out/gralloc.kw.so"
+"$tc/llvm-strip" --strip-unneeded "$out/gralloc.kw.so"

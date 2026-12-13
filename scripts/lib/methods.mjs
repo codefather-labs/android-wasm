@@ -376,6 +376,28 @@ export function registerDeviceMethods(router, d, env = {}) {
 		async ({ id }) => { if (!bt.remove(id)) throw fail("not_found", `no device ${JSON.stringify(id)}`); return { devices: bt.list() }; });
 	}
 
+	// hardware: Virtual Camera (HW-C2, journal#697, #699).
+	if (env.camera) {
+		const cam = env.camera;
+		router.register("camera.get", { group: "hardware", description: "Virtual camera state: source (mock or webcam), mock scene (pattern, solid, image), color, streaming format and frame count.",
+			params: obj({}), result: { type: "object" } },
+		async () => cam.get());
+		router.register("camera.set", { group: "hardware", description: "Configure the mock camera scene: animated SMPTE pattern, solid RGB color (#rrggbb), or a custom RGBA image buffer.",
+			params: obj({
+				scene: str("pattern | solid | image", { enum: ["pattern", "solid", "image"] }),
+				color: str("hex RGB color for solid scene, e.g. #ff0000"),
+				image: { type: "object", description: "custom RGBA image { width, height, rgbaBase64 }", properties: {
+					width: int("image width", { minimum: 1 }), height: int("image height", { minimum: 1 }), rgbaBase64: str("base64-encoded RGBA pixels")
+				}, required: ["width", "height", "rgbaBase64"], additionalProperties: false },
+			}), result: { type: "object" } },
+		async (p) => cam.set(p));
+		if (typeof cam.setSource === "function") {
+			router.register("camera.source", { group: "hardware", description: "Switch the virtual camera between mock (default, no permissions) and webcam (asks for getUserMedia only when selected).",
+				params: obj({ source: str("mock or webcam", { enum: ["mock", "webcam"] }) }, ["source"]), result: { type: "object" } },
+			async ({ source }) => cam.setSource(source));
+		}
+	}
+
 	// device
 	router.register("device", { group: "device", description: "The device preset: identity, display, hardware, locale and UI defaults.",
 		params: obj({}), result: { type: "object" } },

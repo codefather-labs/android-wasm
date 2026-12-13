@@ -298,6 +298,14 @@ if [ -n "$camera" ]; then
 	sudo grep -q '^/dev/video0 ' "$root/vendor/etc/ueventd.rc" ||
 		printf '%s\n' '/dev/video0               0660   system     camera' | sudo tee -a "$root/vendor/etc/ueventd.rc" >/dev/null
 	sudo install -D -m 0755 -o 0 -g 2000 "$here/vendor/build/kwcam/$m" "$root/vendor/bin/hw/$m"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/vendor/build/kwcam/gralloc.kw.so" "$root/vendor/lib64/hw/gralloc.kw.so"
+	sudo python3 -I -c 'import sys
+p = sys.argv[1]
+with open(p, "r+") as f:
+    s = f.read()
+    assert "setprop ro.hardware.gralloc redroid" in s, "gpu_config.sh changed?"
+    s = s.replace("setprop ro.hardware.gralloc redroid", "setprop ro.hardware.gralloc kw", 1)
+    f.seek(0); f.write(s); f.truncate()' "$root/vendor/bin/gpu_config.sh"
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwcam/$m.rc" "$root/vendor/etc/init/$m.rc"
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwcam/$m.xml" "$root/vendor/etc/vintf/manifest/$m.xml"
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwcam/android.hardware.camera.xml" "$root/vendor/etc/permissions/android.hardware.camera.xml"

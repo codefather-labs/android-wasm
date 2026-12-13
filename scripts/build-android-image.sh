@@ -34,10 +34,13 @@
 # Messaging/Voice V4) is built and installed, ro.radio.noril is removed, and
 # telephony feature permissions are enabled (radio.get, sim.*, signal.set,
 # data.set, sms.*, call.*).
+# With --camera, the Camera HAL hal/kwcam (AIDL V3 ICameraProvider/external/0,
+# back + front cameras over V4L2 /dev/video0 + JPEG encoder) is built and
+# installed with ueventd /dev/video0 permissions and camera feature XMLs.
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors] [--wifi] [--radio]"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors] [--wifi] [--radio] [--camera]"
 preset=
 kwdrm=
 audio=
@@ -46,6 +49,7 @@ bluetooth=
 sensors=
 wifi=
 radio=
+camera=
 set -- "$@" --end
 while [ "$1" != --end ]; do
 	case "$1" in
@@ -57,6 +61,7 @@ while [ "$1" != --end ]; do
 	--sensors) sensors=1; shift ;;
 	--wifi) wifi=1; shift ;;
 	--radio) radio=1; shift ;;
+	--camera) camera=1; shift ;;
 	*) set -- "$@" "$1"; shift ;;
 	esac
 done
@@ -278,6 +283,28 @@ with open(p, "r+") as f:
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwradio/$m.xml" "$root/vendor/etc/vintf/manifest/$m.xml"
 	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwradio/android.hardware.telephony.xml" "$root/vendor/etc/permissions/android.hardware.telephony.xml"
 	echo "radio: installed vendor/bin/hw/$m with rc, VINTF fragment, and telephony permissions"
+fi
+
+# Camera (--camera): our virtual Camera HAL (hal/kwcam, HW-C1 journal#698,
+# docs/HARDWARE.md), AIDL V3 ICameraProvider/external/0 (back + front cameras
+# over V4L2 /dev/video0), with ueventd /dev/video0 permissions and camera features.
+if [ -n "$camera" ]; then
+	bash "$here/hal/kwcam/build.sh"
+	m=android.hardware.camera.provider-service.kwcam
+	if sudo test -e "$root/vendor/bin/hw/$m"; then
+		echo "camera: vendor/bin/hw/$m already exists in redroid (redroid changed?)" >&2
+		exit 1
+	fi
+	sudo grep -q '^/dev/video0 ' "$root/vendor/etc/ueventd.rc" ||
+		printf '%s\n' '/dev/video0               0660   system     camera' | sudo tee -a "$root/vendor/etc/ueventd.rc" >/dev/null
+	sudo install -D -m 0755 -o 0 -g 2000 "$here/vendor/build/kwcam/$m" "$root/vendor/bin/hw/$m"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwcam/$m.rc" "$root/vendor/etc/init/$m.rc"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwcam/$m.xml" "$root/vendor/etc/vintf/manifest/$m.xml"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwcam/android.hardware.camera.xml" "$root/vendor/etc/permissions/android.hardware.camera.xml"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwcam/media_profiles_V1_0.xml" "$root/vendor/etc/media_profiles_V1_0.xml"
+	sudo grep -q '^media\.settings\.xml=' "$root/vendor/build.prop" ||
+		printf '%s\n' 'media.settings.xml=/vendor/etc/media_profiles_V1_0.xml' | sudo tee -a "$root/vendor/build.prop" >/dev/null
+	echo "camera: installed vendor/bin/hw/$m with rc, VINTF fragment, ueventd /dev/video0, media_profiles, and camera permissions"
 fi
 
 # The device preset: identity into build.prop, OUT.preset.json beside the image.

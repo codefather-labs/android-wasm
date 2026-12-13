@@ -1,0 +1,7 @@
+service vendor.camera-provider-kwcam /vendor/bin/hw/android.hardware.camera.provider-service.kwcam
+    class hal
+    user cameraserver
+    group audio camera input drmrpc
+    capabilities SYS_NICE
+    rlimit rtprio 10 10
+    task_profiles CameraServiceCapacity MaxPerformance

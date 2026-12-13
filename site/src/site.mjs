@@ -23,6 +23,9 @@ const emu = mountAndroid(document.getElementById("device"), {
 	// stopped; they restart on the visitor's GPU); ?gpuSnapshot=none boots the GPU cold.
 	gpuSnapshot: q.get("gpuSnapshot") === "none" ? undefined : (q.get("gpuSnapshot") ?? "/image/android-gpu-home.kwsnap.json"),
 	gpuHwc: "kwdrm",
+	// T6 (journal#18, #717): ?wisp=/wisp/ enables outbound networking on demand;
+	// omitted by default until CPU/GPU snapshots are rebuilt together with Chromium.
+	wisp: q.get("net") === "0" ? undefined : (q.get("wisp") ?? undefined),
 });
 document.getElementById("go").addEventListener("click", () => {
 	document.querySelector(".device").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });

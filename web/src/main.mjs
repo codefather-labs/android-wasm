@@ -25,4 +25,5 @@ mountAndroid(document.getElementById("device"), {
 	sound: q.get("sound") !== "0", // HW-A2: ?sound=0 boots without the sound card (an old snapshot without one)
 	bluetooth: q.get("bluetooth") !== "0", // HW-BT: ?bluetooth=0 boots without the Bluetooth controller
 	camera: q.get("camera") !== "0", // HW-C2: ?camera=0 boots without the virtual camera
+	wisp: q.get("net") === "0" ? undefined : (q.get("wisp") ?? undefined), // T6: ?wisp=ws://.../wisp/ enables outbound networking
 });

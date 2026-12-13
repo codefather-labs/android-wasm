@@ -325,6 +325,18 @@ export function mountAndroid(el, opts = {}) {
 			page.camera = mockCamera({ createCamera, log: (s) => console.log(s) });
 			kopts.camera = page.camera.option;
 		}
+		// Network (T6, journal#18, #717): Wisp v1 relay over WebSocket.
+		// Only attached when `wisp` is configured (and `net !== false`), so existing
+		// snapshots saved without "network" keep restoring cleanly.
+		const wispUrls = (o.net !== false && o.wisp)
+			? (Array.isArray(o.wisp) ? o.wisp : [o.wisp]).filter(Boolean).map((u) => {
+				const resolved = new URL(u, location.href);
+				if (resolved.protocol === "http:") resolved.protocol = "ws:";
+				else if (resolved.protocol === "https:") resolved.protocol = "wss:";
+				return resolved.href;
+			})
+			: [];
+		if (wispUrls.length) kopts.net = { kind: "net", backend: { kind: "wisp", servers: wispUrls } };
 		// The quick start (journal#360, #361): a home-screen snapshot saved in
 		// node and rebound to the image it was saved with (published as
 		// meta.image). Anything that does not fit falls back to the cold boot.
@@ -411,6 +423,7 @@ export function mountAndroid(el, opts = {}) {
 			encodePng,
 			bluetooth: page.bluetooth,
 			camera: page.camera,
+			wisp: wispUrls,
 			fetchBytes: async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer()),
 		});
 		router.register("touch", { group: "input", description: "One raw touch point in display pixels: down/move with down true, lift with down false (the page's canvas uses it).",

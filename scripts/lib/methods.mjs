@@ -398,6 +398,42 @@ export function registerDeviceMethods(router, d, env = {}) {
 		}
 	}
 
+	// network & proxy (T6, journal#18, #717, #719)
+	const readProxy = async () => {
+		const raw = (await d.sh0("settings get global http_proxy 2>/dev/null", 30).catch(() => "")).trim();
+		return (!raw || raw === "null" || raw === ":0") ? null : raw;
+	};
+	router.register("net.get", { group: "network", description: "Guest outbound network state: Wisp relay URL(s), active interface IPv4 (wlan0/eth0), and Android's global http_proxy setting.",
+		params: obj({}), result: { type: "object" } },
+	async () => {
+		const out = await d.sh0("ip -4 -o addr show wlan0 2>/dev/null; ip -4 -o addr show eth0 2>/dev/null", 30).catch(() => "");
+		const wm = out.match(/\bwlan0\s+inet\s+(\d+\.\d+\.\d+\.\d+)/);
+		const em = out.match(/\beth0\s+inet\s+(\d+\.\d+\.\d+\.\d+)/);
+		const proxy = await readProxy();
+		return {
+			wisp: Array.isArray(env.wisp) ? [...env.wisp] : [],
+			iface: wm ? "wlan0" : (em ? "eth0" : null),
+			ip: wm?.[1] ?? em?.[1] ?? null,
+			proxy,
+		};
+	});
+	router.register("net.proxy.get", { group: "network", description: "Android's current global HTTP proxy setting (host:port or null).",
+		params: obj({}), result: { type: "object" } },
+	async () => ({ proxy: await readProxy() }));
+	router.register("net.proxy.set", { group: "network", description: "Set or clear Android's global HTTP proxy (settings put global http_proxy host:port; empty string clears it).",
+		params: obj({ proxy: str("proxy host:port, or empty string to clear") }, ["proxy"]), result: { type: "object" } },
+	async ({ proxy }) => {
+		const val = String(proxy ?? "").trim();
+		if (!val) {
+			await d.sh0("settings put global http_proxy :0; settings delete global http_proxy", 60);
+			return { proxy: null };
+		}
+		if (!/^[a-zA-Z0-9._\[\]-]+:\d{1,5}$/.test(val)) throw fail("invalid_params", `proxy must be host:port, got ${JSON.stringify(val)}`);
+		const q = `'${val.replace(/'/g, "'\\''")}'`;
+		await d.sh0(`settings put global http_proxy ${q}`, 60);
+		return { proxy: await readProxy() };
+	});
+
 	// device
 	router.register("device", { group: "device", description: "The device preset: identity, display, hardware, locale and UI defaults.",
 		params: obj({}), result: { type: "object" } },

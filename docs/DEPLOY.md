@@ -106,11 +106,43 @@ server {
         add_header Cross-Origin-Resource-Policy same-origin always;
         add_header Cache-Control "public, max-age=86400" always;
         sendfile on;
+        tcp_nopush on;
         # each visitor's boot reads ~1.3 GB: cap one visitor's share
         limit_rate 25m;
     }
+    # Optional: Wisp v1 WebSocket relay for outbound guest internet (relay/wisp/)
+    location /wisp/ {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
 }
 ```
+
+### Outbound networking (Wisp v1 relay)
+
+Browsers cannot open raw TCP/UDP sockets, so outbound internet from the guest
+goes through a [Wisp v1](https://github.com/MercuryWorkshop/wisp-protocol)
+WebSocket relay (`relay/wisp/`, zero-dependency Go binary):
+
+```sh
+(cd relay/wisp && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o android-wasm-wisp .)
+```
+
+Run it behind nginx on `127.0.0.1:8787` (see `relay/wisp/android-wasm-wisp.service`)
+with `--allowed-origins https://example.com --trust-proxy`. By default it blocks
+all private, loopback, link-local, CGNAT, and multicast IPv4/IPv6 ranges after
+DNS resolution (preventing SSRF and DNS rebinding), blocks SMTP ports (25, 465,
+587), and enforces per-IP session, stream, connect-rate, and bandwidth limits.
+Pass `wisp: "/wisp/"` to `mountAndroid()` (or `?wisp=/wisp/` in the URL) to
+enable guest networking; `androidEmu.call("net.proxy.set", { proxy: "host:port" })`
+configures Android's global HTTP proxy.
 
 nginx answers `Range` on static files by itself. `add_header` in a `location`
 replaces the server's headers, so they are repeated there. If

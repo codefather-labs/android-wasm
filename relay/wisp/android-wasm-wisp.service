@@ -1,0 +1,25 @@
+[Unit]
+Description=android-wasm Wisp v1 WebSocket relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/android-wasm-wisp \
+  --listen 127.0.0.1:8787 \
+  --path /wisp/ \
+  --allowed-origins https://android-wasm.dev \
+  --trust-proxy \
+  --max-sessions-per-ip 32 \
+  --max-streams 64 \
+  --bandwidth-bps 5242880
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

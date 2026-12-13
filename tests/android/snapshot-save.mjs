@@ -36,6 +36,7 @@ const devices = process.env.NO_HW === "1" ? {} : {
 	soundIn: { read(buf) { buf.fill(0); return buf.length; } },
 	bluetooth: mockBluetooth(sdk).option,
 	camera: mockCamera().option,
+	...(process.env.WITH_NET === "1" ? { net: { kind: "net", backend: { kind: "direct" } } } : {}),
 };
 const a = await bootAndroid({ image: disk, persist: true, devices, log: (s) => console.log(s) });
 try {

@@ -51,12 +51,14 @@ the preset's UI overlays (`ANDROID_SDK`, default `~/Android/Sdk`). It writes
 `devices/`; see `devices/README.md` to describe another phone.
 
 For the GPU mode, add `--kwdrm` (it builds the composer with the Android NDK;
-see [GPU.md](GPU.md)). For the virtual hardware (sound, GPS, Bluetooth fed by
-the page), add `--audio --gnss --bluetooth`; they also need the NDK and the
-sources that `hal/*/build.sh` name (see [HARDWARE.md](HARDWARE.md)). The
-image android-wasm.dev serves is built with all four. The quick starts are optional snapshots made from a
-booted image: the CPU one with `tests/android/snapshot-save.mjs` and
-`scripts/snapshot-rebind.mjs`, the GPU one in a browser as GPU.md, "Making
+see [GPU.md](GPU.md)). For the virtual hardware (sound, GPS, Bluetooth, motion
+sensors, Wi-Fi, mobile network, and camera fed by the page), add
+`--audio --gnss --bluetooth --sensors --wifi --radio --camera`; they also need
+the NDK and the sources that `hal/*/build.sh` name (see
+[HARDWARE.md](HARDWARE.md)). The image android-wasm.dev serves is built with
+`--kwdrm` and all seven hardware flags. The quick starts are optional snapshots
+made from a booted image: the CPU one with `tests/android/snapshot-save.mjs`
+and `scripts/snapshot-rebind.mjs`, the GPU one in a browser as GPU.md, "Making
 one", describes.
 
 ## 3. The page

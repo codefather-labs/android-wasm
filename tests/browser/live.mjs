@@ -6,9 +6,10 @@
 // headless Chrome, presses Start, logs the progress bar every 30 s, waits for
 // the home screen and checks the API there. Screenshots on the way.
 //   node tests/browser/live.mjs OUTDIR https://android-wasm.dev
-// LIVE_HW=1 also checks the virtual hardware there (journal#626): the battery,
-// Bluetooth on with the mock devices, the GPS HAL connected to the page, and a
-// tone played in Android reaching the page's Web Audio (kwaudio-test pushed in).
+// LIVE_HW=1 also checks all virtual hardware modules there (journal#626, #709):
+// battery, Bluetooth (on + mock devices), GPS HAL, Web Audio playback, motion
+// sensors (sensors.list/get), Wi-Fi (wifi.get), mobile network (radio.get),
+// camera (camera.get + 2 cameras in dumpsys media.camera), and 0 crashes.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -81,6 +82,21 @@ try {
 		let au = null;
 		for (let i = 0; i < 30 && !au?.playing; i++) { await sleep(500); au = await call("audio.get"); }
 		step("a tone played in Android plays in the page (audio.get playing)", au?.playing === true, JSON.stringify({ playing: au?.playing, output: au?.output, state: au?.stats?.state }));
+		const sl = await call("sensors.list");
+		let sg = await call("sensors.get");
+		for (let i = 0; i < 12 && !sg.connected; i++) { await sleep(5000); sg = await call("sensors.get"); }
+		step("motion sensors HAL is connected (sensors.list & sensors.get)", (sl.sensors?.length ?? 0) >= 6 && sg.connected === true && sg.source === "mock", JSON.stringify({ count: sl.sensors?.length, connected: sg.connected, source: sg.source }));
+		let wf = await call("wifi.get");
+		for (let i = 0; i < 12 && !wf.connected; i++) { await sleep(5000); wf = await call("wifi.get"); }
+		step("Wi-Fi HAL is connected with mock networks (wifi.get)", wf.connected === true && (wf.networks?.length ?? 0) >= 1, JSON.stringify({ connected: wf.connected, networks: wf.networks?.length, ssid: wf.ssid, ip: wf.ip }));
+		let rd = await call("radio.get");
+		for (let i = 0; i < 12 && (!rd.connected || rd.android?.serviceState !== "IN_SERVICE"); i++) { await sleep(5000); rd = await call("radio.get"); }
+		step("mobile network HAL is connected and IN_SERVICE (radio.get)", rd.connected === true && rd.android?.serviceState === "IN_SERVICE", JSON.stringify({ connected: rd.connected, android: rd.android }));
+		const cam = await call("camera.get");
+		const camDump = await sh("dumpsys media.camera 2>/dev/null | grep -E 'Number of camera devices:' | head -1", 120);
+		step("virtual camera defaults to mock pattern and Android sees 2 cameras (camera.get)", cam.source === "mock" && cam.scene === "pattern" && /Number of camera devices:\s*2/.test(camDump), `${JSON.stringify({ source: cam.source, scene: cam.scene })}; ${camDump.trim()}`);
+		const crashes = Number((await sh("logcat -b crash -d 2>/dev/null | grep -cE 'FATAL|Abort'", 120)).match(/^\s*(\d+)\s*$/m)?.[1] ?? NaN);
+		step("no crashes on the live site", crashes === 0, JSON.stringify({ crashes }));
 	}
 } catch (e) {
 	step("scenario", false, String(e));

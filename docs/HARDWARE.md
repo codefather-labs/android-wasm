@@ -11,13 +11,13 @@ touch and keys already are. This page says what exists and what is planned
 |---|---|---|---|
 | Screen, touch, keys | kwfb / virtio-gpu, kwinput | yes | yes |
 | Sound out / in | kwsnd (ALSA): `/dev/snd/pcmC0D0p`, `pcmC0D0c` | Web Audio from Start; `audio.get`, `audio.mute`, `audio.mic` | **works**: our module `hal/kwaudio`; the browser microphone arrives mostly as zeros (journal#636) |
-| Camera | kwcam (V4L2): `/dev/video0` | mock SMPTE pattern / solid color / custom image (zero permissions at load), optional webcam (`createCamera()`); `camera.get`, `camera.set`, `camera.source` | **works** (local build): our AIDL V3 HAL `hal/kwcam` (`ICameraProvider/external/0`, back + front cameras, V4L2 `/dev/video0` reader, JPEG encoder) + `gralloc.kw.so` (`BLOB`/`YCbCr_420_888` wrapper); live Camera2 preview & still JPEG capture |
-| Bluetooth | kwbt: `hci0` | an emulated dual-mode controller with mock BLE devices nearby; `bt.devices.list`, `bt.devices.add`, `bt.devices.remove` | **works** (local build): our HAL `hal/kwbt` over `hci0`; apps scan and connect over GATT |
-| Battery and charger | `TEST_POWER` | `battery.get`, `battery.set` | **works** (local build; temperature fixed at 2.6 °C) |
-| Motion sensors | - (vsock) | mock values; `sensors.list`, `sensors.get`, `sensors.set`, `sensors.rotate`, `sensors.source` | **works** (local build): our HAL `hal/kwsensors` (6 sensors + fused); browser `DeviceMotion`/`DeviceOrientation` on request; landscape frame rotation with inverse touch mapping |
-| Location (GPS) | - | mock position; `location.get`, `location.set`, `location.route` | **works** (local build): our GNSS HAL `hal/kwgnss`, the `gps` provider with satellites |
-| Wi-Fi | `cfg80211` + patched `virt_wifi` (`0012`) | mock networks (vsock 7076); `wifi.get`, `wifi.networks.set`, `wifi.connect`, `wifi.disconnect` | **works** (local build): our combined HAL `hal/kwwifi` (`IWifi` V3 + `ISupplicant` V4); real `WifiService`, `wificond`, DHCP/HTTP on `wlan0`, Settings → Wi-Fi & status bar icon |
-| Mobile network | - (vsock) | mock SIM, signal, SMS & voice calls (vsock 7077); `radio.get`, `sim.insert`, `sim.remove`, `signal.set`, `data.set`, `sms.receive`, `sms.sent`, `call.incoming`, `call.hangup` | **works** (local build): our combined AIDL V4 HAL `hal/kwradio` (`IRadioConfig` + `Modem`/`Sim`/`Network`/`Data`/`Messaging`/`Voice`); real `TeleService`, `Telecom`, `TelephonyProvider`, SIM EF responder, 3GPP GSM 03.40 SMS-DELIVER, voice call state machine |
+| Camera | kwcam (V4L2): `/dev/video0` | mock SMPTE pattern / solid color / custom image (zero permissions at load), optional webcam (`createCamera()`); `camera.get`, `camera.set`, `camera.source` | **live on android-wasm.dev**: our AIDL V3 HAL `hal/kwcam` (`ICameraProvider/external/0`, back + front cameras, V4L2 `/dev/video0` reader, JPEG encoder) + `gralloc.kw.so` (`BLOB`/`YCbCr_420_888` wrapper); live Camera2 preview & still JPEG capture |
+| Bluetooth | kwbt: `hci0` | an emulated dual-mode controller with mock BLE devices nearby; `bt.devices.list`, `bt.devices.add`, `bt.devices.remove` | **live on android-wasm.dev**: our HAL `hal/kwbt` over `hci0`; apps scan and connect over GATT |
+| Battery and charger | `TEST_POWER` | `battery.get`, `battery.set` | **live on android-wasm.dev** (temperature fixed at 2.6 °C) |
+| Motion sensors | - (vsock) | mock values; `sensors.list`, `sensors.get`, `sensors.set`, `sensors.rotate`, `sensors.source` | **live on android-wasm.dev**: our HAL `hal/kwsensors` (6 sensors + fused); browser `DeviceMotion`/`DeviceOrientation` on request; landscape frame rotation with inverse touch mapping |
+| Location (GPS) | - | mock position; `location.get`, `location.set`, `location.route` | **live on android-wasm.dev**: our GNSS HAL `hal/kwgnss`, the `gps` provider with satellites |
+| Wi-Fi | `cfg80211` + patched `virt_wifi` (`0012`) | mock networks (vsock 7076); `wifi.get`, `wifi.networks.set`, `wifi.connect`, `wifi.disconnect` | **live on android-wasm.dev**: our combined HAL `hal/kwwifi` (`IWifi` V3 + `ISupplicant` V4); real `WifiService`, `wificond`, DHCP/HTTP on `wlan0`, Settings → Wi-Fi & status bar icon |
+| Mobile network | - (vsock) | mock SIM, signal, SMS & voice calls (vsock 7077); `radio.get`, `sim.insert`, `sim.remove`, `signal.set`, `data.set`, `sms.receive`, `sms.sent`, `call.incoming`, `call.hangup` | **live on android-wasm.dev**: our combined AIDL V4 HAL `hal/kwradio` (`IRadioConfig` + `Modem`/`Sim`/`Network`/`Data`/`Messaging`/`Voice`); real `TeleService`, `Telecom`, `TelephonyProvider`, SIM EF responder, 3GPP GSM 03.40 SMS-DELIVER, voice call state machine |
 
 Measured by `tests/android/hw-survey.mjs` (a boot with the sound, camera and
 Bluetooth options on, journal#616), `tests/android/battery.mjs` (9/9,
@@ -82,7 +82,7 @@ this (6/6 and 7/7, journal#656). The page's main thread can be busy for
 7. Motion sensors, before Wi-Fi at the user's order (see below).
 8. Then the mobile network and the camera.
 
-### Motion sensors (local build)
+### Motion sensors (live)
 
 Android 16 asks for an AIDL sensors HAL, `ISensors` V2 or V3. Ours is
 `hal/kwsensors`. It reports an accelerometer, a gyroscope, a magnetometer, a
@@ -99,7 +99,7 @@ tilts the phone, so auto-rotate turns Android's screen. With
 `sensors.source("device")`, the browser's own motion sensors drive them.
 Only then is the visitor asked for permission, never at load.
 
-### Wi-Fi (local build, journal#677–#684)
+### Wi-Fi (live, journal#677–#684)
 
 Android 16 expects `android.hardware.wifi` (`IWifi` V3),
 `android.hardware.wifi.supplicant` (`ISupplicant` V4), and an `nl80211`
@@ -118,7 +118,7 @@ real `WifiService`, `wificond`, `IpClient`/DHCP, Settings → Wi-Fi and status
 bar icon work unmodified. Router methods: `wifi.get`, `wifi.networks.set`,
 `wifi.connect`, `wifi.disconnect`.
 
-### Mobile network / Virtual Telephony (local build, journal#687–#694)
+### Mobile network / Virtual Telephony (live, journal#687–#694)
 
 Android 16's `TeleService`, `Telecom`, and `TelephonyProvider` expect the
 AIDL V4 radio HALs (`IRadioConfig/default` plus `slot1` for `IRadioModem`,
@@ -136,7 +136,7 @@ binary, `.rc`, and VINTF manifest. Router methods: `radio.get`, `sim.insert`,
 `sim.remove`, `signal.set`, `data.set`, `sms.receive`, `sms.sent`,
 `call.incoming`, `call.hangup`.
 
-### Virtual Camera (local build, journal#697–#704)
+### Virtual Camera (live, journal#697–#704)
 
 The kernel already enables `CONFIG_VIDEO_KWCAM=y`, exposing V4L2 `/dev/video0`
 (`NV12`, `YUV420`, `YUYV` up to 1280×720) fed by unkernel's `CameraHost`.

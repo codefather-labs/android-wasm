@@ -10,7 +10,7 @@
 // page feeds (silence, a mock, or the microphone on request).
 //
 // The formats are the image's primary_audio_policy_configuration.xml:
-// output 44100 Hz stereo S16, input 8000 or 16000 Hz mono S16. Volume is left
+// output 48000 Hz stereo S16, input 8000 or 16000 Hz mono S16. Volume is left
 // to AudioFlinger (software). When the card cannot be opened (a kernel without
 // kwsnd), streams keep Android's timing by sleeping instead of failing, so
 // Android behaves as with a muted speaker.
@@ -36,7 +36,7 @@
 
 #define CARD 0
 #define DEVICE 0
-#define OUT_RATE 44100
+#define OUT_RATE 48000
 #define OUT_CHANNELS 2
 #define OUT_PERIOD 1024
 #define OUT_PERIODS 4
@@ -263,7 +263,7 @@ static int adev_open_output_stream(struct audio_hw_device *d, audio_io_handle_t 
 	o->stream.get_next_write_timestamp = out_get_next_write_timestamp;
 	o->stream.get_presentation_position = out_get_presentation_position;
 	*out = &o->stream;
-	LOGI("output stream opened (44100 Hz stereo S16 → kwsnd)");
+	LOGI("output stream opened (48000 Hz stereo S16 → kwsnd)");
 	return 0;
 }
 

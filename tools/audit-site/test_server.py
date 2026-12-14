@@ -146,7 +146,7 @@ class AuditSiteTests(unittest.IsolatedAsyncioTestCase):
             "webgl": {"unmaskedVendor": "Google Inc.", "unmaskedRenderer": "ANGLE (Google, SwiftShader)"},
             "canvas": {"hash": "deadbeef12345678"},
             "audio": {"sampleRate": 48000},
-            "battery": {"level": 0.8, "charging": False},
+            "battery": {"level": 0.8, "charging": False, "dischargingTime": 23040},
             "mediaDevices": {"videoinput": 2, "audioinput": 1},
             "environment": {"timeZone": "Europe/Bucharest", "locale": "en-US"},
             "automation": {"webdriver": False, "cdcProps": []},

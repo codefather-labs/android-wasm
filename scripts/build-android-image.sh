@@ -159,10 +159,12 @@ if [ -d "$here/overlay/redroid/files" ]; then
 		sudo install -D -m "$mode" -o 0 -g 0 "$here/overlay/redroid/files/$rel" "$root/$rel"
 		echo "overlay: added file $rel"
 	done || exit 1
-	# Replace redroid's single-touch declaration with jazzhand multitouch (FID-2, journal#751).
+	# Replace redroid's single-touch declaration with jazzhand multitouch (FID-2, journal#751)
+	# and drop redroid's ethernet feature absent on real smartphones (FID-R1, journal#763).
 	if sudo test -f "$root/vendor/etc/permissions/android.hardware.touchscreen.multitouch.jazzhand.xml"; then
 		sudo rm -f "$root/vendor/etc/permissions/android.hardware.touchscreen.xml"
 	fi
+	sudo rm -f "$root/vendor/etc/permissions/android.hardware.ethernet.xml"
 fi
 
 # The overlay: small helpers from overlay/redroid/src/*.c, built static for
@@ -207,6 +209,10 @@ if [ -n "$audio" ]; then
 		exit 1
 	fi
 	sudo install -D -m 0644 -o 0 -g 0 "$here/vendor/build/kwaudio/audio.primary.kwsnd.so" "$root/vendor/lib64/hw/audio.primary.kwsnd.so"
+	# Match real smartphone 48000 Hz primary mixer output (FID-R1, journal#763).
+	if sudo test -f "$root/vendor/etc/primary_audio_policy_configuration.xml"; then
+		sudo sed -i 's/samplingRates="44100"/samplingRates="48000"/' "$root/vendor/etc/primary_audio_policy_configuration.xml"
+	fi
 	sudo grep -q '^ro.hardware.audio.primary=' "$root/vendor/build.prop" ||
 		printf '%s\n' '# android-wasm: the primary audio module over kwsnd (HW-A1)' 'ro.hardware.audio.primary=kwsnd' | sudo tee -a "$root/vendor/build.prop" >/dev/null
 	echo "audio: installed vendor/lib64/hw/audio.primary.kwsnd.so, ro.hardware.audio.primary=kwsnd"

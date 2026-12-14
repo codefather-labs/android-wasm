@@ -171,9 +171,11 @@ def evaluate_session(session: dict[str, Any], ref: dict[str, Any] | None = None)
 
     # 6. Battery & MediaDevices
     blevel = bat.get("level")
-    bat_ok = isinstance(blevel, (int, float)) and exp["battery_level_range"][0] <= blevel <= exp["battery_level_range"][1]
+    bdis = bat.get("dischargingTime")
+    bdis_ok = bdis is None or (isinstance(bdis, (int, float)) and bdis > 0)
+    bat_ok = isinstance(blevel, (int, float)) and exp["battery_level_range"][0] <= blevel <= exp["battery_level_range"][1] and bdis_ok
     checks.append(_check("hardware", "Battery API (getBattery)", "PASS" if bat_ok else "WARN",
-                         bat, "present with realistic level 5%-100%"))
+                         bat, "present with realistic level 5%-100% and positive dischargingTime"))
 
     v_in = mdev.get("videoinput", 0)
     a_in = mdev.get("audioinput", 0)

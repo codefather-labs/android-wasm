@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standard AOSP normal-RAM declaration (matching real SM-S948B and 3 GiB guest RAM). -->
+<permissions>
+    <feature name="android.hardware.ram.normal" />
+</permissions>

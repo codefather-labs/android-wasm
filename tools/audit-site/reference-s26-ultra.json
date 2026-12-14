@@ -20,7 +20,7 @@
     "webgl_renderer_forbidden": ["SwiftShader", "llvmpipe", "Software", "virgl", "Mesa", "Radeon", "GeForce", "Intel"],
     "webgl_vendor_real": "Qualcomm",
     "webgl_renderer_real": "Adreno",
-    "audio_sample_rate": [44100, 48000],
+    "audio_sample_rate": [48000],
     "battery_level_range": [0.05, 1.0],
     "media_devices_min_video": 1,
     "media_devices_min_audio_in": 1,

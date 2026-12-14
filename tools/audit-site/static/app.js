@@ -160,13 +160,22 @@
   async function probeRaf(frames = 6) {
     return new Promise((resolve) => {
       const ts = [];
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        const deltas = [];
+        for (let i = 1; i < ts.length; i++) deltas.push(Math.round((ts[i] - ts[i - 1]) * 100) / 100);
+        const avg = deltas.length ? deltas.reduce((a, b) => a + b, 0) / deltas.length : null;
+        resolve({ deltasMs: deltas, avgDeltaMs: avg === null ? null : Math.round(avg * 100) / 100 });
+      };
+      const timer = setTimeout(finish, 4000);
       function step(t) {
+        if (done) return;
         ts.push(t);
         if (ts.length >= frames) {
-          const deltas = [];
-          for (let i = 1; i < ts.length; i++) deltas.push(Math.round((ts[i] - ts[i - 1]) * 100) / 100);
-          const avg = deltas.reduce((a, b) => a + b, 0) / Math.max(1, deltas.length);
-          resolve({ deltasMs: deltas, avgDeltaMs: Math.round(avg * 100) / 100 });
+          clearTimeout(timer);
+          finish();
           return;
         }
         requestAnimationFrame(step);

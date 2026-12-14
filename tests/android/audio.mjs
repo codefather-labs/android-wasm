@@ -75,16 +75,17 @@ try {
 	await sleep(3000);
 	// The loudest 0.5 s window's RMS, and its frequency from zero crossings (left channel).
 	const pcm = Buffer.concat(played.pcm), s16 = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length >> 1);
+	const outRate = 48000;
 	let best = { rms: 0, hz: 0 };
-	for (let off = 0; off + 44100 <= s16.length; off += 44100) {
+	for (let off = 0; off + outRate <= s16.length; off += outRate) {
 		let sq = 0, zc = 0;
-		for (let i = off; i < off + 44100; i += 2) { sq += s16[i] * s16[i]; if (i > off && (s16[i - 2] < 0) !== (s16[i] < 0)) zc++; }
-		const rms = Math.sqrt(sq / 22050);
+		for (let i = off; i < off + outRate; i += 2) { sq += s16[i] * s16[i]; if (i > off && (s16[i - 2] < 0) !== (s16[i] < 0)) zc++; }
+		const rms = Math.sqrt(sq / (outRate / 2));
 		if (rms > best.rms) best = { rms: Math.round(rms), hz: Math.round(zc / 2 / 0.5) };
 	}
-	step("a 440 Hz tone played in the guest reaches the host's sound card", played.frames - before > 44100 && best.rms > 2000 && Math.abs(best.hz - 440) < 15,
+	step("a 440 Hz tone played in the guest reaches the host's sound card", played.frames - before > outRate && best.rms > 2000 && Math.abs(best.hz - 440) < 15,
 		{ guest: p.trim().split("\n").join(" | "), hostFrames: played.frames - before, loudest: best, formats: [...played.formats], volume: vol.trim().split("\n").join(" | ") });
-	if (played.pcm.length) writeFileSync(path.join(out, "audio-played.wav"), wav(played.pcm, 44100, 2));
+	if (played.pcm.length) writeFileSync(path.join(out, "audio-played.wav"), wav(played.pcm, outRate, 2));
 	const r = await a.sh0("/data/local/tmp/kwaudio-test rec 2 2>&1", 300);
 	const recRms = Number(r.match(/rms ([\d.]+)/)?.[1] ?? 0);
 	step("recording in the guest gets the host's microphone tone", recRms > 1000, { guest: r.trim().split("\n").join(" | "), hostReads: micReads });

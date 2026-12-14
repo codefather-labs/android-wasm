@@ -12,14 +12,14 @@ const emu = mountAndroid(document.getElementById("device"), {
 	// fallback) starts from the image with all virtual hardware modules
 	// (sound, GPS, Bluetooth, sensors, Wi-Fi, mobile network, camera) and
 	// open-source Chromium arm64 (journal#727).
-	image: q.get("image") ?? "/image/android-chr-59f185d5.ext4",
+	image: q.get("image") ?? "/image/android-fid-76a2ce5f.ext4",
 	snapshot: q.get("snapshot") === "none" ? null : (q.get("snapshot") ?? "/image/android-home.kwsnap.json"),
 	autostart: q.get("autostart") === "1",
 	// G5d (journal#467, #496): CPU / GPU on the start screen when the browser
 	// has a real GPU; a GPU start boots cold from its own versioned image,
 	// which carries our composer (hwcomposer.kwdrm, the picture on the page).
 	gpuChoice: q.get("gpu") !== "off",
-	gpuImage: q.get("gpuImage") ?? "/image/android-chr-59f185d5.ext4",
+	gpuImage: q.get("gpuImage") ?? "/image/android-fid-76a2ce5f.ext4",
 	// G6 (journal#516): a GPU start resumes this snapshot (saved with Android's graphics
 	// stopped; they restart on the visitor's GPU); ?gpuSnapshot=none boots the GPU cold.
 	gpuSnapshot: q.get("gpuSnapshot") === "none" ? undefined : (q.get("gpuSnapshot") ?? "/image/android-gpu-home.kwsnap.json"),

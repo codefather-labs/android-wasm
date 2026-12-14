@@ -20,6 +20,7 @@ export const LOCATION_PORT = 7074; // the GNSS HAL (hal/kwgnss) reads its mock p
 export const SENSOR_PORT = 7075; // the sensors HAL (hal/kwsensors) reads its mock values here (HW-S1)
 export const WIFI_PORT = 7076; // the Wi-Fi HAL (hal/kwwifi) reads its mock networks here (HW-W2)
 export const RADIO_PORT = 7077; // the Radio HAL (hal/kwradio) reads mock SIM/signal/SMS/call commands here (HW-R2)
+export const VIBRATOR_PORT = 7078; // the Vibrator HAL (hal/kwvibrator) streams vibration events here (HW-V1/V2)
 
 /**
  * Linux key codes (include/uapi/linux/input-event-codes.h) for typeText():
@@ -190,10 +191,15 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 	// are the HAL's own: upright in portrait, still, a lit room, nothing near.
 	const sens = { accel: [0, 9.80665, 0], gyro: [0, 0, 0], mag: [0, 22, -40], light: 250, prox: 5, pressure: 1013.25 };
 	let sensSource = "mock";
+	let sensSteps = 0;
 	let shQ = Promise.resolve();
 	const sensWriters = new Set();
 	const sensLines = () => new TextEncoder().encode(Object.entries(sens).map(([k, v]) => `${k} ${[].concat(v).join(" ")}\n`).join(""));
 	const sensSend = (w) => w.write(sensLines()).catch(() => sensWriters.delete(w));
+	const sensSendLine = (line) => {
+		const bytes = new TextEncoder().encode(line.endsWith("\n") ? line : line + "\n");
+		for (const w of sensWriters) w.write(bytes).catch(() => sensWriters.delete(w));
+	};
 	if (vm.vsock) vm.vsock.listen(SENSOR_PORT, (conn) => { const w = conn.writable.getWriter(); sensWriters.add(w); sensSend(w); });
 	// The mock Wi-Fi networks (HW-W2, journal#677, #679): hal/kwwifi connects to
 	// port 7076 and mirrors the list into /sys/kernel/virt_wifi/networks.
@@ -259,6 +265,66 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 			}
 		})();
 	});
+	// The virtual vibrator (HW-V1/V2, journal#773, #775): hal/kwvibrator connects
+	// to port 7078 and streams "on <ms> <amp>", "off", "amp <amp>", and
+	// "effect <id> <strength> <ms>" lines as Android triggers haptics.
+	const vibConns = new Set();
+	const vibHistory = [];
+	const vibState = { vibrating: false, amplitude: 1.0, lastEvent: null, count: 0 };
+	let vibOffTimer = null;
+	const pushVib = (ev) => {
+		vibState.lastEvent = ev;
+		vibState.count++;
+		vibHistory.push(ev);
+		if (vibHistory.length > 100) vibHistory.shift();
+	};
+	if (vm.vsock) vm.vsock.listen(VIBRATOR_PORT, (conn) => {
+		vibConns.add(conn);
+		void (async () => {
+			const dec = new TextDecoder();
+			let buf = "";
+			try {
+				for await (const chunk of conn.readable) {
+					buf += dec.decode(chunk, { stream: true });
+					let i;
+					while ((i = buf.indexOf("\n")) >= 0) {
+						const line = buf.slice(0, i).replace(/\r$/, "").trim();
+						buf = buf.slice(i + 1);
+						if (!line) continue;
+						const parts = line.split(/\s+/);
+						const ts = Date.now();
+						if (parts[0] === "on") {
+							const durationMs = Number(parts[1]) || 0;
+							const amplitude = Number.isFinite(Number(parts[2])) ? Number(parts[2]) : vibState.amplitude;
+							vibState.vibrating = true;
+							vibState.amplitude = amplitude;
+							if (vibOffTimer) clearTimeout(vibOffTimer);
+							if (durationMs > 0) vibOffTimer = setTimeout(() => { vibState.vibrating = false; }, durationMs);
+							pushVib({ type: "on", durationMs, amplitude, ts });
+						} else if (parts[0] === "off") {
+							if (vibOffTimer) { clearTimeout(vibOffTimer); vibOffTimer = null; }
+							vibState.vibrating = false;
+							pushVib({ type: "off", ts });
+						} else if (parts[0] === "amp") {
+							const amplitude = Number(parts[1]);
+							if (Number.isFinite(amplitude)) vibState.amplitude = amplitude;
+							pushVib({ type: "amp", amplitude: vibState.amplitude, ts });
+						} else if (parts[0] === "effect") {
+							const effectId = Number(parts[1]) || 0;
+							const strength = Number(parts[2]) || 0;
+							const durationMs = Number(parts[3]) || 0;
+							vibState.vibrating = true;
+							if (vibOffTimer) clearTimeout(vibOffTimer);
+							if (durationMs > 0) vibOffTimer = setTimeout(() => { vibState.vibrating = false; }, durationMs);
+							pushVib({ type: "effect", effectId, strength, durationMs, ts });
+						}
+					}
+				}
+			} catch {} finally {
+				vibConns.delete(conn);
+			}
+		})();
+	});
 	const d = {
 		/** The mock GPS position the guest's GNSS HAL reports: get(), set({ lat, lon, alt, accuracy, speed, bearing }). */
 		location: {
@@ -269,9 +335,9 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 				return { ...loc, connected: locWriters.size > 0 };
 			},
 		},
-		/** The mock sensor values the guest's sensors HAL reports: get(), set({ accel: [x,y,z], gyro, mag, light, prox, pressure }). */
+		/** The mock sensor values the guest's sensors HAL reports: get(), set({ accel: [x,y,z], gyro, mag, light, prox, pressure }), step(count), motion(). */
 		sensors: {
-			get: () => ({ ...structuredClone(sens), connected: sensWriters.size > 0, source: sensSource }),
+			get: () => ({ ...structuredClone(sens), steps: sensSteps, connected: sensWriters.size > 0, source: sensSource }),
 			setSource(s) { sensSource = s; return d.sensors.get(); },
 			onSet: null,
 			set(p) {
@@ -280,6 +346,28 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 				for (const w of sensWriters) sensSend(w);
 				d.sensors.onSet?.(p, sens);
 				return d.sensors.get();
+			},
+			step(count = 1) {
+				const n = Math.max(1, Math.min(10000, Math.round(Number(count) || 1)));
+				sensSteps += n;
+				sensSendLine(`step ${n}`);
+				return d.sensors.get();
+			},
+			motion() {
+				sensSendLine("motion");
+				return d.sensors.get();
+			},
+		},
+		/** The virtual vibrator state & event history streamed from hal/kwvibrator (HW-V2). */
+		vibrator: {
+			get: () => ({ ...vibState, connected: vibConns.size > 0, history: structuredClone(vibHistory) }),
+			clear() {
+				if (vibOffTimer) { clearTimeout(vibOffTimer); vibOffTimer = null; }
+				vibHistory.length = 0;
+				vibState.vibrating = false;
+				vibState.lastEvent = null;
+				vibState.count = 0;
+				return d.vibrator.get();
 			},
 		},
 		/** The mock Wi-Fi networks the guest's Wi-Fi HAL advertises (HW-W2). */

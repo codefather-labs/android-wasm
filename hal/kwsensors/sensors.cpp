@@ -58,7 +58,20 @@ using Payload = Event::EventPayload;
 
 static constexpr unsigned kPort = 7075;
 
-enum Handle : int32_t { kAccel = 1, kGyro, kMag, kLight, kProx, kPressure, kCount = kPressure };
+enum Handle : int32_t {
+	kAccel = 1,
+	kGyro,
+	kMag,
+	kLight,
+	kProx,
+	kPressure,
+	kStepCounter,
+	kStepDetector,
+	kSigMotion,
+	kGyroUncal,
+	kMagUncal,
+	kCount = kMagUncal,
+};
 
 static int64_t bootNs() {
 	timespec t;
@@ -68,7 +81,7 @@ static int64_t bootNs() {
 
 /** The sensors Android sees; the handles are the enum above. */
 static std::vector<SensorInfo> sensorList() {
-	auto mk = [](int32_t h, const char* name, SensorType type, const char* typeStr, float range, float res, float power, int32_t minUs, int32_t maxUs, bool onChange) {
+	auto mk = [](int32_t h, const char* name, SensorType type, const char* typeStr, float range, float res, float power, int32_t minUs, int32_t maxUs, int32_t flags) {
 		SensorInfo s;
 		s.sensorHandle = h;
 		s.name = name;
@@ -83,16 +96,25 @@ static std::vector<SensorInfo> sensorList() {
 		s.maxDelayUs = maxUs;
 		s.fifoReservedEventCount = 0;
 		s.fifoMaxEventCount = 0;
-		s.flags = onChange ? SensorInfo::SENSOR_FLAG_BITS_ON_CHANGE_MODE : SensorInfo::SENSOR_FLAG_BITS_CONTINUOUS_MODE;
+		s.flags = flags;
 		return s;
 	};
+	constexpr int32_t kCont = SensorInfo::SENSOR_FLAG_BITS_CONTINUOUS_MODE;
+	constexpr int32_t kOnChange = SensorInfo::SENSOR_FLAG_BITS_ON_CHANGE_MODE;
+	constexpr int32_t kSpecial = SensorInfo::SENSOR_FLAG_BITS_SPECIAL_REPORTING_MODE;
+	constexpr int32_t kOneShotWake = SensorInfo::SENSOR_FLAG_BITS_ONE_SHOT_MODE | SensorInfo::SENSOR_FLAG_BITS_WAKE_UP;
 	return {
-		mk(kAccel, "kwsensors Accelerometer", SensorType::ACCELEROMETER, "android.sensor.accelerometer", 78.4532f, 0.0023942f, 0.17f, 10000, 200000, false),
-		mk(kGyro, "kwsensors Gyroscope", SensorType::GYROSCOPE, "android.sensor.gyroscope", 34.906586f, 0.0010652f, 0.57f, 10000, 200000, false),
-		mk(kMag, "kwsensors Magnetometer", SensorType::MAGNETIC_FIELD, "android.sensor.magnetic_field", 4912.0f, 0.15f, 0.6f, 10000, 200000, false),
-		mk(kLight, "kwsensors Light", SensorType::LIGHT, "android.sensor.light", 60000.0f, 1.0f, 0.1f, 0, 0, true),
-		mk(kProx, "kwsensors Proximity", SensorType::PROXIMITY, "android.sensor.proximity", 5.0f, 5.0f, 0.1f, 0, 0, true),
-		mk(kPressure, "kwsensors Barometer", SensorType::PRESSURE, "android.sensor.pressure", 1260.0f, 0.01f, 0.004f, 40000, 200000, false),
+		mk(kAccel, "kwsensors Accelerometer", SensorType::ACCELEROMETER, "android.sensor.accelerometer", 78.4532f, 0.0023942f, 0.17f, 10000, 200000, kCont),
+		mk(kGyro, "kwsensors Gyroscope", SensorType::GYROSCOPE, "android.sensor.gyroscope", 34.906586f, 0.0010652f, 0.57f, 10000, 200000, kCont),
+		mk(kMag, "kwsensors Magnetometer", SensorType::MAGNETIC_FIELD, "android.sensor.magnetic_field", 4912.0f, 0.15f, 0.6f, 10000, 200000, kCont),
+		mk(kLight, "kwsensors Light", SensorType::LIGHT, "android.sensor.light", 60000.0f, 1.0f, 0.1f, 0, 0, kOnChange),
+		mk(kProx, "kwsensors Proximity", SensorType::PROXIMITY, "android.sensor.proximity", 5.0f, 5.0f, 0.1f, 0, 0, kOnChange),
+		mk(kPressure, "kwsensors Barometer", SensorType::PRESSURE, "android.sensor.pressure", 1260.0f, 0.01f, 0.004f, 40000, 200000, kCont),
+		mk(kStepCounter, "kwsensors Step Counter", SensorType::STEP_COUNTER, "android.sensor.step_counter", 1000000000.0f, 1.0f, 0.05f, 0, 0, kOnChange),
+		mk(kStepDetector, "kwsensors Step Detector", SensorType::STEP_DETECTOR, "android.sensor.step_detector", 1.0f, 1.0f, 0.05f, 0, 0, kSpecial),
+		mk(kSigMotion, "kwsensors Significant Motion", SensorType::SIGNIFICANT_MOTION, "android.sensor.significant_motion", 1.0f, 1.0f, 0.1f, -1, 0, kOneShotWake),
+		mk(kGyroUncal, "kwsensors Gyroscope Uncalibrated", SensorType::GYROSCOPE_UNCALIBRATED, "android.sensor.gyroscope_uncalibrated", 34.906586f, 0.0010652f, 0.57f, 10000, 200000, kCont),
+		mk(kMagUncal, "kwsensors Magnetometer Uncalibrated", SensorType::MAGNETIC_FIELD_UNCALIBRATED, "android.sensor.magnetic_field_uncalibrated", 4912.0f, 0.15f, 0.6f, 10000, 200000, kCont),
 	};
 }
 
@@ -104,6 +126,7 @@ struct Values {
 	float light = 250.0f; // lux, an indoor room
 	float prox = 5.0f; // cm: far (the sensor's max range)
 	float pressure = 1013.25f; // hPa
+	uint64_t stepCount = 0;
 };
 
 /** The framework's event queue, mapped, and its EventFlag word. */
@@ -186,9 +209,11 @@ class Sensors : public BnSensors {
 	bool mActive[kCount + 1] = {};
 	int64_t mPeriodNs[kCount + 1] = {};
 	int64_t mNextNs[kCount + 1] = {};
-	bool mPending[kCount + 1] = {}; // an on-change sensor's value to send
+	bool mPending[kCount + 1] = {}; // an on-change / event-driven sensor's value to send
+	int32_t mPendingSteps = 0; // queued step detector pulses
 
-	static bool onChange(int32_t h) { return h == kLight || h == kProx; }
+	static bool onChange(int32_t h) { return h == kLight || h == kProx || h == kStepCounter; }
+	static bool eventDriven(int32_t h) { return onChange(h) || h == kStepDetector || h == kSigMotion; }
 	static bool valid(int32_t h) { return h >= kAccel && h <= kCount; }
 
 	Event eventLocked(int32_t h, int64_t t) const {
@@ -203,6 +228,16 @@ class Sensors : public BnSensors {
 			x.status = SensorStatus::ACCURACY_HIGH;
 			e.payload.set<Payload::vec3>(x);
 		};
+		auto uncal = [&](const float* v) {
+			Payload::Uncal u;
+			u.x = v[0];
+			u.y = v[1];
+			u.z = v[2];
+			u.xBias = 0.0f;
+			u.yBias = 0.0f;
+			u.zBias = 0.0f;
+			e.payload.set<Payload::uncal>(u);
+		};
 		switch (h) {
 		case kAccel: e.sensorType = SensorType::ACCELEROMETER; vec3(mValues.accel); break;
 		case kGyro: e.sensorType = SensorType::GYROSCOPE; vec3(mValues.gyro); break;
@@ -210,6 +245,11 @@ class Sensors : public BnSensors {
 		case kLight: e.sensorType = SensorType::LIGHT; e.payload.set<Payload::scalar>(mValues.light); break;
 		case kProx: e.sensorType = SensorType::PROXIMITY; e.payload.set<Payload::scalar>(mValues.prox); break;
 		case kPressure: e.sensorType = SensorType::PRESSURE; e.payload.set<Payload::scalar>(mValues.pressure); break;
+		case kStepCounter: e.sensorType = SensorType::STEP_COUNTER; e.payload.set<Payload::stepCount>(int64_t(mValues.stepCount)); break;
+		case kStepDetector: e.sensorType = SensorType::STEP_DETECTOR; e.payload.set<Payload::scalar>(1.0f); break;
+		case kSigMotion: e.sensorType = SensorType::SIGNIFICANT_MOTION; e.payload.set<Payload::scalar>(1.0f); break;
+		case kGyroUncal: e.sensorType = SensorType::GYROSCOPE_UNCALIBRATED; uncal(mValues.gyro); break;
+		case kMagUncal: e.sensorType = SensorType::MAGNETIC_FIELD_UNCALIBRATED; uncal(mValues.mag); break;
 		}
 		return e;
 	}
@@ -223,6 +263,21 @@ class Sensors : public BnSensors {
 			int64_t next = INT64_MAX;
 			for (int32_t h = kAccel; h <= kCount; h++) {
 				if (!mActive[h]) continue;
+				if (h == kStepDetector) {
+					while (mPendingSteps > 0) {
+						out.push_back(eventLocked(h, now));
+						mPendingSteps--;
+					}
+					continue;
+				}
+				if (h == kSigMotion) {
+					if (mPending[h]) {
+						out.push_back(eventLocked(h, now));
+						mPending[h] = false;
+						mActive[h] = false; // one-shot sensor auto-disables after firing
+					}
+					continue;
+				}
 				if (onChange(h)) {
 					if (mPending[h]) {
 						out.push_back(eventLocked(h, now));
@@ -272,19 +327,30 @@ class Sensors : public BnSensors {
 		char name[16];
 		float v[3];
 		int k = sscanf(line.c_str(), "%15s %f %f %f", name, &v[0], &v[1], &v[2]);
-		if (k < 2) return;
+		if (k < 1) return;
 		std::lock_guard<std::mutex> g(mLock);
 		auto set3 = [&](float* dst) { if (k == 4) memcpy(dst, v, sizeof(v)); };
 		auto set1 = [&](float* dst, int32_t h) {
-			if (*dst != v[0]) { *dst = v[0]; mPending[h] = true; }
+			if (k >= 2 && *dst != v[0]) { *dst = v[0]; mPending[h] = true; }
 		};
 		if (!strcmp(name, "accel")) set3(mValues.accel);
 		else if (!strcmp(name, "gyro")) set3(mValues.gyro);
 		else if (!strcmp(name, "mag")) set3(mValues.mag);
 		else if (!strcmp(name, "light")) set1(&mValues.light, kLight);
 		else if (!strcmp(name, "prox")) set1(&mValues.prox, kProx);
-		else if (!strcmp(name, "pressure")) mValues.pressure = v[0];
-		else return;
+		else if (!strcmp(name, "pressure")) { if (k >= 2) mValues.pressure = v[0]; }
+		else if (!strcmp(name, "step")) {
+			int32_t n = (k >= 2) ? int32_t(v[0]) : 1;
+			if (n > 0) {
+				mValues.stepCount += uint64_t(n);
+				mPending[kStepCounter] = true;
+				if (mActive[kStepDetector]) {
+					mPendingSteps = std::min<int32_t>(mPendingSteps + std::min<int32_t>(n, 50), 50);
+				}
+			}
+		} else if (!strcmp(name, "motion")) {
+			if (mActive[kSigMotion]) mPending[kSigMotion] = true;
+		} else return;
 		mWake.notify_all();
 	}
 
@@ -305,6 +371,7 @@ public:
 		std::lock_guard<std::mutex> g(mLock);
 		// A second initialize (the framework restarted): start again with nothing active.
 		for (int32_t h = kAccel; h <= kCount; h++) mActive[h] = mPending[h] = false;
+		mPendingSteps = 0;
 		mQueue = std::move(q);
 		mCallback = cb;
 		LOGI("initialized");
@@ -318,6 +385,10 @@ public:
 			if (!mPeriodNs[h]) mPeriodNs[h] = 200000000LL;
 			mNextNs[h] = bootNs();
 			mPending[h] = onChange(h); // an on-change sensor reports its value on activation
+			if (h == kStepDetector) mPendingSteps = 0;
+		} else {
+			if (h == kStepDetector) mPendingSteps = 0;
+			if (h == kSigMotion) mPending[h] = false;
 		}
 		mWake.notify_all();
 		return ScopedAStatus::ok();

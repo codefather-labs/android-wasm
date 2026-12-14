@@ -254,13 +254,18 @@ export function registerDeviceMethods(router, d, env = {}) {
 	if (d.sensors) {
 		const vec = (description) => ({ type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description });
 		const sensResult = obj({ accel: vec("m/s², x y z in Android's device axes"), gyro: vec("rad/s"), mag: vec("µT"), light: num("lux"), prox: num("cm"), pressure: num("hPa"),
+			steps: num("cumulative mocked steps reported to STEP_COUNTER"),
 			connected: { type: "boolean", description: "Android's sensors HAL is reading the values" },
 			source: { type: "string", description: "mock (default) or device (this browser's sensors)" } });
 		const G = 9.80665;
 		const poses = { portrait: [0, G, 0], landscape: [G, 0, 0], "reverse-portrait": [0, -G, 0], "reverse-landscape": [-G, 0, 0], flat: [0, 0, G] };
 		router.register("sensors.list", { group: "hardware", description: "The sensors Android sees (from its sensors HAL), with their Android types.",
 			params: obj({}), result: { type: "object", properties: { sensors: { type: "array", items: { type: "object" } } } } },
-		async () => ({ sensors: [["accelerometer", 1], ["gyroscope", 4], ["magnetometer", 2], ["light", 5], ["proximity", 8], ["pressure", 6]].map(([name, type]) => ({ name, type })) }));
+		async () => ({ sensors: [
+			["accelerometer", 1], ["gyroscope", 4], ["magnetometer", 2], ["light", 5], ["proximity", 8], ["pressure", 6],
+			["step_counter", 19], ["step_detector", 18], ["significant_motion", 17],
+			["gyroscope_uncalibrated", 16], ["magnetic_field_uncalibrated", 14],
+		].map(([name, type]) => ({ name, type })) }));
 		router.register("sensors.get", { group: "hardware", description: "The values the phone's sensors report now (mocks: no real sensor is used).",
 			params: obj({}), result: sensResult }, async () => d.sensors.get());
 		router.register("sensors.set", { group: "hardware", description: "Set sensor values; the others keep theirs. Apps see them at their next sample (within a sampling period); light and proximity send an event on change.",
@@ -269,6 +274,29 @@ export function registerDeviceMethods(router, d, env = {}) {
 		router.register("sensors.rotate", { group: "hardware", description: "Hold the phone in a pose: gravity on the accelerometer as in that pose, the phone still. With auto-rotate on, Android turns its screen.",
 			params: obj({ pose: str("the pose", { enum: Object.keys(poses) }) }, ["pose"]), result: sensResult },
 		async ({ pose }) => d.sensors.set({ accel: poses[pose], gyro: [0, 0, 0] }));
+		router.register("sensors.step", { group: "hardware", description: "Simulate walking steps: increments STEP_COUNTER by count and emits STEP_DETECTOR pulses.",
+			params: obj({ count: num("number of steps to add (default 1)", { minimum: 1, maximum: 10000 }) }), result: sensResult },
+		async ({ count } = {}) => d.sensors.step(count ?? 1));
+		router.register("sensors.motion", { group: "hardware", description: "Trigger a one-shot SIGNIFICANT_MOTION event if an app or system service is listening.",
+			params: obj({}), result: sensResult },
+		async () => d.sensors.motion());
+	}
+
+	// hardware: virtual vibrator (HW-V1/V2, journal#773, #775). hal/kwvibrator
+	// streams Android's vibration and haptic-effect calls over vsock port 7078.
+	if (d.vibrator) {
+		const vibResult = obj({
+			vibrating: { type: "boolean", description: "true while a vibration duration is active" },
+			amplitude: num("last vibration amplitude (0..1)"),
+			count: num("total vibration events received since boot or last clear"),
+			connected: { type: "boolean", description: "Android's kwvibrator HAL is connected over vsock" },
+			lastEvent: { type: ["object", "null"], description: "most recent vibration event (on, off, amp, effect)" },
+			history: { type: "array", items: { type: "object" }, description: "up to 100 recent vibration events" },
+		});
+		router.register("vibrator.get", { group: "hardware", description: "Virtual vibrator state and recent haptic/vibration event history from Android's Vibrator HAL.",
+			params: obj({}), result: vibResult }, async () => d.vibrator.get());
+		router.register("vibrator.clear", { group: "hardware", description: "Clear the virtual vibrator event history and reset the counter.",
+			params: obj({}), result: vibResult }, async () => d.vibrator.clear());
 	}
 
 	// hardware: Bluetooth devices nearby (HW-BT, journal#629), when the environment

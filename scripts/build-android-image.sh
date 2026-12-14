@@ -37,13 +37,16 @@
 # With --camera, the Camera HAL hal/kwcam (AIDL V3 ICameraProvider/external/0,
 # back + front cameras over V4L2 /dev/video0 + JPEG encoder) is built and
 # installed with ueventd /dev/video0 permissions and camera feature XMLs.
+# With --vibrator, the Vibrator HAL hal/kwvibrator (AIDL V3 IVibrator/default)
+# is built and installed: Android gets a real vibrator with amplitude control
+# and haptic effects streamed over vsock port 7078 (vibrator.get, vibrator.clear).
 # With --chromium [APK_PATH], upstream open-source Chromium arm64
 # (ChromePublic.apk, org.chromium.chrome) is installed in
 # /system/product/app/Chromium/ replacing AOSP Browser2, with First Run disabled.
 # Needs docker, sudo (to keep file owners) and mke2fs >= 1.47.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
-usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors] [--wifi] [--radio] [--camera] [--chromium [APK]]"
+usage="usage: $0 TAG OUT.ext4 [WORKDIR] [--preset devices/ID.toml] [--kwdrm] [--audio] [--gnss] [--bluetooth] [--sensors] [--wifi] [--radio] [--camera] [--vibrator] [--chromium [APK]]"
 preset=
 kwdrm=
 audio=
@@ -53,6 +56,7 @@ sensors=
 wifi=
 radio=
 camera=
+vibrator=
 chromium=
 chromium_apk=
 set -- "$@" --end
@@ -67,6 +71,7 @@ while [ "$1" != --end ]; do
 	--wifi) wifi=1; shift ;;
 	--radio) radio=1; shift ;;
 	--camera) camera=1; shift ;;
+	--vibrator) vibrator=1; shift ;;
 	--chromium)
 		chromium=1
 		if [ "${2:-}" != --end ] && [ -n "${2:-}" ] && [ "${2#-}" = "$2" ] && [ -f "$2" ]; then
@@ -335,6 +340,22 @@ with open(p, "r+") as f:
 	sudo grep -q '^media\.settings\.xml=' "$root/vendor/build.prop" ||
 		printf '%s\n' 'media.settings.xml=/vendor/etc/media_profiles_V1_0.xml' | sudo tee -a "$root/vendor/build.prop" >/dev/null
 	echo "camera: installed vendor/bin/hw/$m with rc, VINTF fragment, ueventd /dev/video0, media_profiles, and camera permissions"
+fi
+
+# Vibrator (--vibrator): our virtual Vibrator HAL (hal/kwvibrator, HW-V1
+# journal#773, #774, docs/HARDWARE.md), AIDL V3 IVibrator/default streaming
+# vibration events over vsock port 7078.
+if [ -n "$vibrator" ]; then
+	bash "$here/hal/kwvibrator/build.sh"
+	m=android.hardware.vibrator-service.kwvibrator
+	if sudo test -e "$root/vendor/bin/hw/$m"; then
+		echo "vibrator: vendor/bin/hw/$m already exists in redroid (redroid changed?)" >&2
+		exit 1
+	fi
+	sudo install -D -m 0755 -o 0 -g 2000 "$here/vendor/build/kwvibrator/$m" "$root/vendor/bin/hw/$m"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwvibrator/$m.rc" "$root/vendor/etc/init/$m.rc"
+	sudo install -D -m 0644 -o 0 -g 0 "$here/hal/kwvibrator/$m.xml" "$root/vendor/etc/vintf/manifest/$m.xml"
+	echo "vibrator: installed vendor/bin/hw/$m with its rc and VINTF fragment"
 fi
 
 # Open-source Chromium arm64 (--chromium [APK], CHR-1 journal#716, #727, #728):

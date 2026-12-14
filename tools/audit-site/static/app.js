@@ -304,8 +304,12 @@
     };
   }
 
-  async function sendTelemetry() {
-    const payload = await collectTelemetry();
+  let cachedPayload = null;
+  async function sendTelemetry(reuseBase = false) {
+    const payload = (reuseBase && cachedPayload)
+      ? { ...cachedPayload, collectedAt: new Date().toISOString(), interactions: state.interactions }
+      : await collectTelemetry();
+    cachedPayload = payload;
     const res = await fetch("/api/telemetry", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -325,7 +329,7 @@
     });
     const json = await res.json();
     setState({ actionCount: json.actionCount });
-    await sendTelemetry();
+    await sendTelemetry(true);
   }
 
   function startWebSocket() {

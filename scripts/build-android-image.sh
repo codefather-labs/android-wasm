@@ -159,6 +159,10 @@ if [ -d "$here/overlay/redroid/files" ]; then
 		sudo install -D -m "$mode" -o 0 -g 0 "$here/overlay/redroid/files/$rel" "$root/$rel"
 		echo "overlay: added file $rel"
 	done || exit 1
+	# Replace redroid's single-touch declaration with jazzhand multitouch (FID-2, journal#751).
+	if sudo test -f "$root/vendor/etc/permissions/android.hardware.touchscreen.multitouch.jazzhand.xml"; then
+		sudo rm -f "$root/vendor/etc/permissions/android.hardware.touchscreen.xml"
+	fi
 fi
 
 # The overlay: small helpers from overlay/redroid/src/*.c, built static for
@@ -363,6 +367,15 @@ XML
 	chown -R "$ug" "$d/shared_prefs"
 	chmod 0771 "$d/shared_prefs"
 	chmod 0660 "$f"
+fi
+ls="$d/app_chrome/Local State"
+if [ -d "$d" ] && [ ! -f "$ls" ]; then
+	ug=$(stat -c %u:%g "$d")
+	mkdir -p "$d/app_chrome"
+	printf '{"browser":{"enabled_labs_experiments":["enable-vulkan@2"]}}\n' > "$ls"
+	chown -R "$ug" "$d/app_chrome"
+	chmod 0700 "$d/app_chrome"
+	chmod 0600 "$ls"
 fi
 EOF
 	sudo chmod 0755 "$root/system/bin/kwchromium-init.sh"

@@ -20,6 +20,7 @@ import json
 import mimetypes
 import secrets
 import signal
+import ssl
 import struct
 import time
 from pathlib import Path
@@ -194,14 +195,22 @@ async def ws_read_frame(reader: asyncio.StreamReader) -> tuple[int, bytes] | Non
 
 
 class AuditServer:
-    def __init__(self, host: str = "127.0.0.1", port: int = 18080) -> None:
+    def __init__(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 18080,
+        ssl_context: ssl.SSLContext | None = None,
+    ) -> None:
         self.host = host
         self.port = port
+        self.ssl_context = ssl_context
         self.store = AuditStore()
         self.server: asyncio.AbstractServer | None = None
 
     async def start(self) -> int:
-        self.server = await asyncio.start_server(self.handle_client, self.host, self.port)
+        self.server = await asyncio.start_server(
+            self.handle_client, self.host, self.port, ssl=self.ssl_context
+        )
         sock = self.server.sockets[0]
         self.port = sock.getsockname()[1]
         return self.port
@@ -415,11 +424,21 @@ async def run_cli() -> None:
     ap = argparse.ArgumentParser(description="android-wasm local Python device-fidelity audit site")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=18080)
+    ap.add_argument("--tls-cert", default=None, help="Path to PEM certificate for HTTPS + WSS")
+    ap.add_argument("--tls-key", default=None, help="Path to PEM private key for HTTPS + WSS")
     args = ap.parse_args()
 
-    srv = AuditServer(args.host, args.port)
+    ssl_ctx: ssl.SSLContext | None = None
+    if args.tls_cert or args.tls_key:
+        if not (args.tls_cert and args.tls_key):
+            ap.error("--tls-cert and --tls-key must both be provided")
+        ssl_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ssl_ctx.load_cert_chain(certfile=args.tls_cert, keyfile=args.tls_key)
+
+    srv = AuditServer(args.host, args.port, ssl_context=ssl_ctx)
     port = await srv.start()
-    print(f"[audit-site] listening on http://{args.host}:{port}/", flush=True)
+    scheme = "https" if ssl_ctx else "http"
+    print(f"[audit-site] listening on {scheme}://{args.host}:{port}/", flush=True)
 
     stop_ev = asyncio.Event()
     loop = asyncio.get_running_loop()

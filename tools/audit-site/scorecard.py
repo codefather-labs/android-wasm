@@ -133,9 +133,13 @@ def evaluate_session(session: dict[str, Any], ref: dict[str, Any] | None = None)
     checks.append(_check("display", "devicePixelRatio", "PASS" if dpr_ok else "DIFF", dpr, exp["dpr_expected"]))
 
     sw, sh = scr.get("width"), scr.get("height")
-    scr_ok = sw == exp["screen_css"]["width"] and sh == exp["screen_css"]["height"]
+    exp_w, exp_h = exp["screen_css"]["width"], exp["screen_css"]["height"]
+    # Chromium Blink computes ScreenInfo::rect via ScaleToCeiledSize(px, 1.0f / dpr);
+    # for 1440x3120 @ dpr=3.75, float32(1/3.75)=0.26666668 yields 385x833 (+1 CSS px).
+    scr_ok = (isinstance(sw, (int, float)) and isinstance(sh, (int, float))
+              and abs(sw - exp_w) <= 1 and abs(sh - exp_h) <= 1)
     checks.append(_check("display", "screen CSS dimensions (width x height)", "PASS" if scr_ok else "DIFF",
-                         f"{sw}x{sh}", f"{exp['screen_css']['width']}x{exp['screen_css']['height']}"))
+                         f"{sw}x{sh}", f"{exp_w}x{exp_h} (±1 Blink ceil rounding)"))
 
     pointer_ok = mq.get("pointerCoarse") is True and mq.get("hoverNone") is True
     checks.append(_check("display", "CSS media (pointer: coarse) & (hover: none)", "PASS" if pointer_ok else "DIFF",

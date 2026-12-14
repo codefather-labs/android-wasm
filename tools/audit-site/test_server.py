@@ -8,15 +8,20 @@ import asyncio
 import base64
 import json
 import os
+import ssl
 import struct
+import subprocess
+import tempfile
 import unittest
 
 from scorecard import evaluate_session, format_scorecard
 from server import AuditServer
 
 
-async def raw_http(port: int, raw_req: bytes) -> tuple[int, dict[str, str], bytes]:
-    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+async def raw_http(
+    port: int, raw_req: bytes, ssl_ctx: ssl.SSLContext | None = None
+) -> tuple[int, dict[str, str], bytes]:
+    reader, writer = await asyncio.open_connection("127.0.0.1", port, ssl=ssl_ctx)
     writer.write(raw_req)
     await writer.drain()
     raw = await reader.read()
@@ -172,6 +177,61 @@ class AuditSiteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(checks_by_name["REST API /api/feed + /api/action roundtrip"]["status"], "PASS")
         self.assertEqual(checks_by_name["Session cookie roundtrip"]["status"], "PASS")
         self.assertIn("Device Fidelity Scorecard", format_scorecard(rep["scorecard"]))
+
+    async def test_https_and_wss_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            cert = os.path.join(td, "cert.pem")
+            key = os.path.join(td, "key.pem")
+            subprocess.run(
+                [
+                    "openssl", "req", "-x509", "-newkey", "ec",
+                    "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                    "-keyout", key, "-out", cert,
+                    "-days", "1", "-nodes",
+                    "-subj", "/CN=127.0.0.1",
+                    "-addext", "subjectAltName=IP:127.0.0.1,DNS:127.0.0.1.nip.io",
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            server_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            server_ctx.load_cert_chain(certfile=cert, keyfile=key)
+            tls_srv = AuditServer("127.0.0.1", 0, ssl_context=server_ctx)
+            tls_port = await tls_srv.start()
+            try:
+                client_ctx = ssl.create_default_context(cafile=cert)
+                st, hdrs, body = await raw_http(
+                    tls_port,
+                    f"GET / HTTP/1.1\r\nHost: 127.0.0.1:{tls_port}\r\n\r\n".encode("iso-8859-1"),
+                    ssl_ctx=client_ctx,
+                )
+                self.assertEqual(st, 200)
+                self.assertIn(b"Device Fidelity Audit", body)
+                cookie = hdrs["set-cookie"].split(";")[0]
+
+                reader, writer = await asyncio.open_connection("127.0.0.1", tls_port, ssl=client_ctx)
+                ws_key = base64.b64encode(os.urandom(16)).decode("ascii")
+                writer.write(
+                    (
+                        f"GET /ws HTTP/1.1\r\nHost: 127.0.0.1:{tls_port}\r\n"
+                        f"Cookie: {cookie}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                        f"Sec-WebSocket-Key: {ws_key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+                    ).encode("iso-8859-1")
+                )
+                await writer.drain()
+                hs = await reader.readuntil(b"\r\n\r\n")
+                self.assertIn(b"101 Switching Protocols", hs)
+                welcome = json.loads(await read_ws_text(reader))
+                self.assertEqual(welcome["type"], "welcome")
+                writer.write(mask_ws_text(json.dumps({"type": "ping", "seq": 1, "lastRttMs": 5.0})))
+                await writer.drain()
+                pong = json.loads(await read_ws_text(reader))
+                self.assertEqual(pong["type"], "pong")
+                writer.close()
+                await writer.wait_closed()
+            finally:
+                await tls_srv.close()
 
 
 if __name__ == "__main__":

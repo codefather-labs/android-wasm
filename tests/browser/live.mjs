@@ -86,7 +86,10 @@ try {
 		const sl = await call("sensors.list");
 		let sg = await call("sensors.get");
 		for (let i = 0; i < 12 && !sg.connected; i++) { await sleep(5000); sg = await call("sensors.get"); }
-		step("motion sensors HAL is connected (sensors.list & sensors.get)", (sl.sensors?.length ?? 0) >= 6 && sg.connected === true && sg.source === "mock", JSON.stringify({ count: sl.sensors?.length, connected: sg.connected, source: sg.source }));
+		step("motion sensors HAL is connected (sensors.list & sensors.get)", (sl.sensors?.length ?? 0) >= 11 && sg.connected === true && sg.source === "mock", JSON.stringify({ count: sl.sensors?.length, connected: sg.connected, source: sg.source }));
+		let vb = await call("vibrator.get");
+		for (let i = 0; i < 12 && !vb.connected; i++) { await sleep(5000); vb = await call("vibrator.get"); }
+		step("virtual vibrator HAL is connected (vibrator.get)", vb.connected === true, JSON.stringify({ connected: vb.connected, count: vb.count, amplitude: vb.amplitude }));
 		let wf = await call("wifi.get");
 		for (let i = 0; i < 12 && !wf.connected; i++) { await sleep(5000); wf = await call("wifi.get"); }
 		step("Wi-Fi HAL is connected with mock networks (wifi.get)", wf.connected === true && (wf.networks?.length ?? 0) >= 1, JSON.stringify({ connected: wf.connected, networks: wf.networks?.length, ssid: wf.ssid, ip: wf.ip }));

@@ -18,11 +18,15 @@
 #include <android/log.h>
 
 #include <linux/vm_sockets.h>
+#include <poll.h>
+#include <sys/eventfd.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -67,8 +71,8 @@ class Vibrator : public BnVibrator {
 	std::shared_ptr<IVibratorCallback> mCallback;
 
 	std::mutex mTxLock;
-	std::condition_variable mTxCv;
 	std::deque<std::string> mTxQueue;
+	int mWakeFd = -1;
 
 	void enqueueLine(std::string line) {
 		{
@@ -76,7 +80,11 @@ class Vibrator : public BnVibrator {
 			if (mTxQueue.size() >= kMaxQueue) mTxQueue.pop_front();
 			mTxQueue.push_back(std::move(line));
 		}
-		mTxCv.notify_one();
+		if (mWakeFd >= 0) {
+			uint64_t one = 1;
+			ssize_t r = write(mWakeFd, &one, sizeof(one));
+			(void)r;
+		}
 	}
 
 	void timerLoop() {
@@ -111,9 +119,41 @@ class Vibrator : public BnVibrator {
 				while (ok) {
 					std::string line;
 					{
-						std::unique_lock<std::mutex> g(mTxLock);
-						mTxCv.wait(g, [&] { return !mTxQueue.empty(); });
-						line = mTxQueue.front();
+						std::lock_guard<std::mutex> g(mTxLock);
+						if (!mTxQueue.empty()) line = mTxQueue.front();
+					}
+					if (line.empty()) {
+						// Poll both the vsock fd (for peer close / snapshot restore)
+						// and mWakeFd (for newly enqueued vibration events).
+						pollfd fds[2]{};
+						fds[0].fd = fd;
+						fds[0].events = POLLIN | POLLRDHUP;
+						fds[1].fd = mWakeFd;
+						fds[1].events = POLLIN;
+						int rc = poll(fds, mWakeFd >= 0 ? 2 : 1, 2000);
+						if (rc < 0) {
+							if (errno == EINTR) continue;
+							ok = false;
+							break;
+						}
+						if (fds[0].revents & (POLLERR | POLLHUP | POLLRDHUP | POLLNVAL)) {
+							ok = false;
+							break;
+						}
+						if (fds[0].revents & POLLIN) {
+							char buf[64];
+							ssize_t n = recv(fd, buf, sizeof(buf), MSG_DONTWAIT);
+							if (n <= 0) {
+								ok = false;
+								break;
+							}
+						}
+						if (mWakeFd >= 0 && (fds[1].revents & POLLIN)) {
+							uint64_t val = 0;
+							ssize_t r = read(mWakeFd, &val, sizeof(val));
+							(void)r;
+						}
+						continue;
 					}
 					const char* p = line.data();
 					size_t left = line.size();
@@ -140,6 +180,7 @@ class Vibrator : public BnVibrator {
 
 public:
 	Vibrator() {
+		mWakeFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
 		std::thread([this] { timerLoop(); }).detach();
 		std::thread([this] { vsockLoop(); }).detach();
 	}

@@ -15,6 +15,7 @@
 //
 // UNKERNEL points at the unkernel checkout (default ~/Documents/projects/unkernel).
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { crc32, deflateSync } from "node:zlib";
@@ -107,8 +108,9 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 	// A restore (`restore`: a snapshot file) resumes the saved machine: same
 	// kernel, CPUs and devices; the disk must be the one it was saved with,
 	// unchanged, so it runs with snapshot (in-memory) writes.
-	const boot = restore
-		? { worker: true, restore: decodeSnapshot(new Uint8Array(readFileSync(restore))) }
+	const snapBuf = restore ? await readFile(restore) : null;
+	const boot = snapBuf
+		? { worker: true, transferRestore: true, restore: decodeSnapshot(new Uint8Array(snapBuf.buffer, snapBuf.byteOffset, snapBuf.byteLength)) }
 		: { worker: true, cpus, memoryMiB, initrd: null, cmdline: androidCmdline(dpi, cmdlineExtra) };
 	const vm = await createKernel({
 		...boot,

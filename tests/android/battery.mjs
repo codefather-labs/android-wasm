@@ -35,7 +35,7 @@ try {
 	const d = router.describe().find?.((m) => m.name === "battery.set") ?? JSON.stringify(router.describe()).includes("battery.set");
 	step("describe() lists battery.get and battery.set", !!d);
 	let s = await router.call("battery.get");
-	step("at boot: a battery is present, 80 %, 3850 mV, no charger, discharging", s.present === true && s.level === 80 && s.voltageMv === 3850 && s.plugged === "none" && s.status === "discharging", s);
+	step("at boot: a battery is present, 80 %, 3850 mV, 28 °C, no charger, discharging", s.present === true && s.level === 80 && s.voltageMv === 3850 && s.temperatureC === 28 && s.plugged === "none" && s.status === "discharging", s);
 	s = await router.call("battery.set", { level: 15 });
 	step("battery.set level 15: Android reports 15 %", s.level === 15, s);
 	const low = await a.sh0("dumpsys battery | grep -E 'level|status'; cmd battery get level 2>&1; dumpsys batterymanager 2>/dev/null | head -3");
@@ -44,9 +44,10 @@ try {
 	step("plugged ac: AC powered, charging", s.plugged === "ac" && s.status === "charging", s);
 	s = await router.call("battery.set", { plugged: "usb", level: 55 });
 	step("plugged usb at 55 %: USB powered, charging", s.plugged === "usb" && s.status === "charging" && s.level === 55, s);
-	s = await router.call("battery.set", { plugged: "none", health: "overheat" });
-	step("unplugged, overheat: discharging, health overheat", s.plugged === "none" && s.status === "discharging" && s.health === "overheat", s);
-	s = await router.call("battery.set", { health: "good", level: 80 });
+	s = await router.call("battery.set", { plugged: "none", health: "overheat", temperatureC: 45 });
+	const dumpTemp = (await a.sh0("dumpsys battery | grep -E 'temperature:'")).trim();
+	step("unplugged, overheat, 45 °C: discharging, health overheat, dumpsys temperature 450", s.plugged === "none" && s.status === "discharging" && s.health === "overheat" && s.temperatureC === 45 && /temperature:\s*450\b/.test(dumpTemp), { ...s, dumpTemp });
+	s = await router.call("battery.set", { health: "good", level: 80, temperatureC: 28 });
 	const bad = await router.call("battery.set", { level: 150 });
 	step("a level out of range is refused by the schema", !!bad?.error, bad);
 	// The status bar with the battery (the screen awake, the notification shade open a little).

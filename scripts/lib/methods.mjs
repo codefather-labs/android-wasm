@@ -188,10 +188,10 @@ export function registerDeviceMethods(router, d, env = {}) {
 		health: str("good|overheat|dead|overvoltage|failure"), voltageMv: int("millivolts"), temperatureC: { type: "number" } });
 	router.register("battery.get", { group: "hardware", description: "The virtual battery as Android reports it (dumpsys battery): level, charger, status, health.",
 		params: obj({}), result: batteryResult }, batteryState);
-	router.register("battery.set", { group: "hardware", description: "Set the virtual battery: level 0-100, the charger plugged in (none, ac, usb), and optionally the status and health. Android sees the change within seconds.",
+	router.register("battery.set", { group: "hardware", description: "Set the virtual battery: level 0-100, the charger plugged in (none, ac, usb), temperature in °C, and optionally the status and health. Android sees the change within seconds.",
 		params: obj({ level: int("percent", { minimum: 0, maximum: 100 }), plugged: str("none|ac|usb", { enum: PLUG }), status: str("charging|discharging|not-charging|full; default from `plugged`", { enum: STATUS }),
-			health: str("good|overheat|dead|overvoltage|failure", { enum: HEALTH }) }), result: batteryResult },
-	async ({ level, plugged, status, health } = {}) => {
+			health: str("good|overheat|dead|overvoltage|failure", { enum: HEALTH }), temperatureC: { type: "number", description: "degrees Celsius (-20 to 80)", minimum: -20, maximum: 80 } }), result: batteryResult },
+	async ({ level, plugged, status, health, temperatureC } = {}) => {
 		const w = [];
 		if (level !== undefined) w.push(`echo ${Number(level)} > ${TP}/battery_capacity`);
 		if (plugged !== undefined) {
@@ -200,6 +200,7 @@ export function registerDeviceMethods(router, d, env = {}) {
 		}
 		if (status !== undefined) w.push(`echo ${status} > ${TP}/battery_status`);
 		if (health !== undefined) w.push(`echo ${health} > ${TP}/battery_health`);
+		if (temperatureC !== undefined) w.push(`echo ${Math.round(Number(temperatureC) * 10)} > ${TP}/battery_temp`);
 		if (w.length) {
 			const out = await d.sh0(`[ -d ${TP} ] || { echo NO_BATTERY; exit 0; }; ${w.join("; ")}`);
 			if (/NO_BATTERY/.test(out)) throw fail("unsupported", "this kernel has no virtual battery (CONFIG_TEST_POWER)");

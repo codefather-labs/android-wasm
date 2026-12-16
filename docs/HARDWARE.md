@@ -45,13 +45,12 @@ this (6/6 and 7/7, journal#656). The page's main thread can be busy for
 1–3 s right after a restore. HCI commands therefore wait up to 10 s on wasm
 (kernel patch `0011`, journal#654), not Linux's 2 s.
 
-### Known limits
+### Options
 
-- Bluetooth turned off in the page (`?bluetooth=0`, `bluetooth: false`)
-  means no controller at all. Android's Bluetooth then fails to start
-  5 times and stays off, with crash entries in the log (journal#658, #659).
-- The browser microphone reaches Android, but mostly as zeros
-  (journal#636).
+- `?bluetooth=0` / `bluetooth: false` attaches the virtual Bluetooth
+  controller with no mock devices nearby (a phone always has Bluetooth
+  hardware, so `com.android.bluetooth` starts cleanly with 0 crashes;
+  journal#659, #790).
 
 ## Rules
 

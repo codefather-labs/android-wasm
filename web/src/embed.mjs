@@ -311,11 +311,13 @@ export function mountAndroid(el, opts = {}) {
 		}
 		// Bluetooth (HW-BT, journal#629, spec journal#627): unkernel's emulated controller with
 		// mock BLE devices nearby (scripts/lib/bt-mock.mjs); Android's HAL (hal/kwbt) drives it.
-		// In every boot and restore, so snapshots match.
-		if (o.bluetooth !== false && typeof createKernel === "function") {
+		// bluetooth:false / ?bluetooth=0 keeps the controller with no mock peers nearby so Android
+		// still has Bluetooth hardware and 0 crash-loops (journal#659, #790).
+		if (typeof createKernel === "function") {
 			const sdk = await import("unkernel");
 			if (sdk.VirtualLeController && sdk.FakeGattCentral) {
-				page.bluetooth = mockBluetooth(sdk, { log: (s) => console.log(s) });
+				const devices = o.bluetooth === false ? [] : undefined;
+				page.bluetooth = mockBluetooth(sdk, { ...(devices ? { devices } : {}), log: (s) => console.log(s) });
 				kopts.bluetooth = page.bluetooth.option;
 			}
 		}

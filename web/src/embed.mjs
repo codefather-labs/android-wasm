@@ -548,8 +548,8 @@ export function mountAndroid(el, opts = {}) {
  */
 function micSource(createAudioIn) {
 	// The capture ring is the only path in worker mode (read() is not called there:
-	// journal#637). In headless Chrome under load it delivered almost nothing
-	// (journal#635); to be checked in a real browser (journal#636).
+	// journal#637). Root cause of the 99.9% zeros bug (journal#635, journal#636) was
+	// tinyalsa v2.0.0 pcm_state() resetting appl_ptr on sync_ptr devices, fixed in hal/kwaudio.
 	let ring = null, last = null, real = null;
 	return {
 		onRing(r) { ring = r; real?.onRing?.(r); },

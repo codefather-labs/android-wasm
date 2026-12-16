@@ -28,6 +28,10 @@ cc=$tc/aarch64-linux-android$api-clang
 mkdir -p "$out"
 
 ta=$v/src/tinyalsa
+# tinyalsa v2.0.0 pcm_state() bug: sync_ptr(pcm, 0) overwrites kernel appl_ptr with stale 0 on non-mmap status (journal#636).
+if grep -q 'int err = pcm_sync_ptr(pcm, 0);' "$ta/src/pcm.c"; then
+	patch -p1 -d "$ta" < "$here/tinyalsa-pcm-state-sync-ptr.patch"
+fi
 # tinyalsa's core only (no plugins: no dlopen of ALSA plugins in the vendor HAL).
 echo "building tinyalsa (static)"
 rm -f "$out"/tinyalsa-*.o

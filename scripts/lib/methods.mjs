@@ -81,6 +81,7 @@ export function registerDeviceMethods(router, d, env = {}) {
 	router.register("screenshot", { group: "screen", description: "The screen as a PNG, base64.",
 		params: obj({}), result: obj({ width: int("pixels"), height: int("pixels"), png: str("base64 PNG") }) },
 	async () => {
+		if (env.headless) throw fail("unsupported", "headless mode has no display");
 		if (!env.encodePng) throw fail("unsupported", "no PNG encoder in this environment");
 		const f = await d.rawFrame();
 		if (!f) throw fail("no_frame", "no frame yet");

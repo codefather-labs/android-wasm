@@ -86,7 +86,7 @@ export function png(frame) {
  * Boot an Android image (writes stay in memory unless `persist`). The
  * kernel command line is device.mjs's androidCmdline().
  */
-export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
+export async function bootAndroid({ image, size, dpi, cpus, memoryMiB, headless = false,
 	consoleLog, persist = false, restore, events = true, cmdlineExtra = "", devices = {}, log = (s) => console.log(s) } = {}) {
 	// The device preset the image was built with (IMAGE.preset.json, written
 	// by build-android-image.sh --preset; spec journal#218): the screen,
@@ -112,6 +112,10 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 	const boot = snapBuf
 		? { worker: true, transferRestore: true, restore: decodeSnapshot(new Uint8Array(snapBuf.buffer, snapBuf.byteOffset, snapBuf.byteLength)) }
 		: { worker: true, cpus, memoryMiB, initrd: null, cmdline: androidCmdline(dpi, cmdlineExtra) };
+	// Headless mode (journal#284, #290, #801): cold boot drops /dev/fb0 (display: false)
+	// so Android skips framebuffer rendering; snapshot restore keeps the snapshot's device
+	// set and suppresses drawing via enterHeadless() (animations off, screen asleep, 0 frame reads).
+	const useDisplay = headless && !snapBuf ? false : { width, height };
 	const vm = await createKernel({
 		...boot,
 		// The event bridge (overlay/redroid/files/vendor/etc/init/kwevents.rc)
@@ -123,7 +127,7 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 		// usb: js/core/instance.ts), passed as given; none by default, so boots
 		// and snapshots stay as they were (virtual hardware, journal#614).
 		...devices,
-		display: { width, height },
+		display: useDisplay,
 		onOutput: con.feed,
 	});
 	const a = makeDevice(vm, con, { width, height, events, onEvent: forwardEvent, log });
@@ -136,6 +140,18 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB,
 	return Object.assign(a, {
 		/** The preset the image was built with (IMAGE.preset.json), or null. */
 		preset,
+		/** True when started in headless mode (journal#284). */
+		headless: !!headless,
+		/** Disable UI animations and put display to sleep so guest rendering CPU drops to ~0. */
+		async enterHeadless() {
+			const cmds = [
+				"settings put global window_animation_scale 0",
+				"settings put global transition_animation_scale 0",
+				"settings put global animator_duration_scale 0",
+			];
+			if (useDisplay) cmds.push("input keyevent KEYCODE_SLEEP");
+			await a.sh0(cmds.join("; "), 60);
+		},
 		/** Save the current frame as PNG; returns { width, height }. */
 		async frame(file) {
 			const f = await a.rawFrame();

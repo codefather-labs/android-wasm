@@ -116,7 +116,7 @@ args = ["/path/to/android-wasm/scripts/mcp-server.mjs", "--http", "http://127.0.
 
 `scripts/headless-server.mjs` runs Android without a display or browser:
 
-- **Cold boot:** disables the virtual display (`display: false`, no `/dev/fb0` or evdev).
+- **Cold boot:** uses a minimal `64x64` virtual framebuffer (16 KiB vs 18 MiB at `1440x3120`, required so Android 16's `vendor.hwcomposer-2-1` and `SurfaceFlinger` initialize cleanly), then disables animations (`scale 0`), puts the screen to sleep (`KEYCODE_SLEEP`), and never reads frames.
 - **Snapshot restore:** restores the snapshot's saved device set, disables window/transition/animator animations (`scale 0`), puts the screen to sleep (`KEYCODE_SLEEP`), and never reads frames.
 - `screenshot` returns `{ error: { code: "unsupported", message: "headless mode has no display" } }` with 0 frame reads.
 

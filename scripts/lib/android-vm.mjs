@@ -112,10 +112,13 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB, headless 
 	const boot = snapBuf
 		? { worker: true, transferRestore: true, restore: decodeSnapshot(new Uint8Array(snapBuf.buffer, snapBuf.byteOffset, snapBuf.byteLength)) }
 		: { worker: true, cpus, memoryMiB, initrd: null, cmdline: androidCmdline(dpi, cmdlineExtra) };
-	// Headless mode (journal#284, #290, #801): cold boot drops /dev/fb0 (display: false)
-	// so Android skips framebuffer rendering; snapshot restore keeps the snapshot's device
-	// set and suppresses drawing via enterHeadless() (animations off, screen asleep, 0 frame reads).
-	const useDisplay = headless && !snapBuf ? false : { width, height };
+	// Headless mode (journal#284, #290, #801, #811): Android 16's vendor.hwcomposer-2-1
+	// requires /dev/fb0 (without it, hwcomposer exits 1 -> surfaceflinger restarts ->
+	// zygote loops before boot_completed). Cold headless boot uses a tiny 64x64 virtual
+	// framebuffer (16 KiB vs 18 MiB at 1440x3120, ~1100x fewer pixels for SurfaceFlinger
+	// and bootanim), then enterHeadless() disables animations and sleeps the display.
+	// Snapshot restore keeps the snapshot's display device and uses enterHeadless().
+	const useDisplay = headless && !snapBuf ? { width: 64, height: 64 } : { width, height };
 	const vm = await createKernel({
 		...boot,
 		// The event bridge (overlay/redroid/files/vendor/etc/init/kwevents.rc)

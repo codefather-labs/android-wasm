@@ -1,0 +1,126 @@
+diff --git a/arch/wasm/kernel/park.c b/arch/wasm/kernel/park.c
+index 2c64b1cad..ae2de39b6 100644
+--- a/arch/wasm/kernel/park.c
++++ b/arch/wasm/kernel/park.c
+@@ -96,6 +96,7 @@
+  */
+ 
+ #include <linux/bitmap.h>
++#include <linux/cgroup.h>
+ #include <linux/cpu.h>
+ #include <linux/cpuidle.h>
+ #include <linux/gfp.h>
+@@ -292,6 +293,8 @@ void kw_park_user(void)
+ 	local_irq_enable();
+ 	kw_park_self(NULL, NULL);
+ 	/* Called off (SMP): what arrived meanwhile, as kw_park_resume() does. */
++	if (unlikely(cgroup_task_frozen(current)))
++		set_thread_flag(TIF_SIGPENDING);
+ 	local_irq_disable();
+ 	irqentry_exit_to_user_mode(current_pt_regs());
+ }
+@@ -348,6 +351,8 @@ void __noreturn kw_park_resume(struct task_struct *prev)
+ 		kthread_exit(fn(arg));
+ 
+ 	/* Signals that arrived while parked are delivered here. */
++	if (unlikely(cgroup_task_frozen(current)))
++		set_thread_flag(TIF_SIGPENDING);
+ 	local_irq_disable();
+ 	irqentry_exit_to_user_mode(regs);
+ 	user_mode_loop(regs);
+diff --git a/arch/wasm/kernel/traps.c b/arch/wasm/kernel/traps.c
+index 525dacb6d..4669370a0 100644
+--- a/arch/wasm/kernel/traps.c
++++ b/arch/wasm/kernel/traps.c
+@@ -5,6 +5,7 @@
+  * kernel (syscall, page fault, illegal instruction, budget/interrupt).
+  */
+ 
++#include <linux/cgroup.h>
+ #include <linux/entry-common.h>
+ #include <linux/irq-entry-common.h>
+ #include <linux/nospec.h>
+@@ -159,6 +160,16 @@ void __noreturn user_mode_loop(struct pt_regs *regs)
+ 		 */
+ 		if (unlikely(READ_ONCE(kw_park_users)))
+ 			kw_park_user();
++		/*
++		 * A cgroup-frozen task that left get_signal() to park must
++		 * re-enter do_freezer_trap() before returning to user mode if
++		 * the park cycle ended before it parked.
++		 */
++		if (unlikely(cgroup_task_frozen(current))) {
++			set_thread_flag(TIF_SIGPENDING);
++			irqentry_exit_to_user_mode(regs);
++			continue;
++		}
+ 
+ 		/*
+ 		 * Each entry to user mode is an exception return, and on arm64
+diff --git a/include/linux/kw_park.h b/include/linux/kw_park.h
+index 066fefea3..8caab922c 100644
+--- a/include/linux/kw_park.h
++++ b/include/linux/kw_park.h
+@@ -24,10 +24,21 @@
+ struct notifier_block;
+ 
+ #ifdef CONFIG_KW_PARK
++extern int kw_park_users;
+ extern int kw_park_kthreads;
+ 
+ void kw_park_kthread(int (*fn)(void *), void *arg);
+ 
++/*
++ * True while user tasks are asked to park at the user-mode boundary.
++ * Used by the cgroup v2 freezer trap so a frozen task can park and
++ * resume frozen on a fresh stack instead of blocking the park cycle.
++ */
++static inline bool kw_park_users_pending(void)
++{
++	return unlikely(READ_ONCE(kw_park_users));
++}
++
+ /*
+  * Called after a snapshot was restored into a new host instance, before
+  * any other task resumes: for drivers whose host side did not survive
+@@ -62,6 +73,11 @@ static inline void kw_park_point(int (*fn)(void *), void *arg)
+ 		kw_park_kthread(fn, arg);
+ }
+ #else
++static inline bool kw_park_users_pending(void)
++{
++	return false;
++}
++
+ static inline bool kw_park_pending(void)
+ {
+ 	return false;
+diff --git a/kernel/signal.c b/kernel/signal.c
+index 6e3950939..fdd928c67 100644
+--- a/kernel/signal.c
++++ b/kernel/signal.c
+@@ -45,6 +45,7 @@
+ #include <linux/compiler.h>
+ #include <linux/posix-timers.h>
+ #include <linux/cgroup.h>
++#include <linux/kw_park.h>
+ #include <linux/audit.h>
+ #include <linux/sysctl.h>
+ #include <uapi/linux/pidfd.h>
+@@ -2964,8 +2965,15 @@ bool get_signal(struct ksignal *ksig)
+ 			if (current->jobctl & JOBCTL_TRAP_MASK) {
+ 				do_jobctl_trap();
+ 				spin_unlock_irq(&sighand->siglock);
+-			} else if (current->jobctl & JOBCTL_TRAP_FREEZE)
++			} else if (current->jobctl & JOBCTL_TRAP_FREEZE) {
++				if (kw_park_users_pending() &&
++				    cgroup_task_frozen(current)) {
++					clear_thread_flag(TIF_SIGPENDING);
++					spin_unlock_irq(&sighand->siglock);
++					return false;
++				}
+ 				do_freezer_trap();
++			}
+ 
+ 			goto relock;
+ 		}

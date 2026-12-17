@@ -627,19 +627,22 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 			return o.match(/ActivityRecord\{\S+ \S+ (\S+?\/\S+?)[ }]/)?.[1] ?? "";
 		},
 		/**
-		 * The machine as a KernelSnapshot (stops it with `stop`). Thaws apps
-		 * Android froze first: unkernel cannot park a frozen task
-		 * (journal#161). Retries when a task does not park in time on a slow
-		 * host (journal#156).
+		 * The machine as a KernelSnapshot (stops it with `stop`). With kernel
+		 * patch 0014 (journal#162 / TD-3), unkernel parks cgroup-v2-frozen
+		 * tasks natively and preserves their frozen state across snapshots.
+		 * Retries when a task does not park in time on a slow host
+		 * (journal#156).
 		 */
-		async snapshot({ stop = false, tries = 6 } = {}) {
-			const thawed = await d.sh0("for e in /sys/fs/cgroup/*/uid_*/pid_*/cgroup.events; do " +
-				"grep -q '^frozen 1' $e || continue; p=${e%/cgroup.events}; p=${p##*/pid_}; " +
-				"am unfreeze --sticky $p >/dev/null 2>&1 && echo $p; done", 600);
-			const pids = thawed.split(/\s+/).filter((x) => /^\d+$/.test(x));
-			if (pids.length) {
-				log(`[android] thawed ${pids.length} frozen app(s) for the snapshot: ${pids.join(" ")}`);
-				await sleep(5000);
+		async snapshot({ stop = false, tries = 6, thawFrozen = false } = {}) {
+			if (thawFrozen) {
+				const thawed = await d.sh0("for e in /sys/fs/cgroup/*/uid_*/pid_*/cgroup.events; do " +
+					"grep -q '^frozen 1' $e || continue; p=${e%/cgroup.events}; p=${p##*/pid_}; " +
+					"am unfreeze --sticky $p >/dev/null 2>&1 && echo $p; done", 600);
+				const pids = thawed.split(/\s+/).filter((x) => /^\d+$/.test(x));
+				if (pids.length) {
+					log(`[android] thawed ${pids.length} frozen app(s) for the snapshot: ${pids.join(" ")}`);
+					await sleep(5000);
+				}
 			}
 			for (let i = 1; ; i++) {
 				try {

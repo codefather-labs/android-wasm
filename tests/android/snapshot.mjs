@@ -10,9 +10,23 @@
 // and checks each: time to a frame with icons, launcher drawn, netd and the
 // BPF JIT alive, a touch tap on Settings, and an `am start`.
 import { execFileSync } from "node:child_process";
-import { statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { bootAndroid } from "../../scripts/lib/android-vm.mjs";
+import { mockBluetooth } from "../../scripts/lib/bt-mock.mjs";
+import { mockCamera } from "../../scripts/lib/camera-mock.mjs";
+
+const emitCallback = async (label, text) => {
+	const url = process.env.HARNESS_CALLBACK;
+	if (!url) return;
+	await fetch(url, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ uuid: randomUUID(), type: "notification", label, text }),
+	}).catch(() => {});
+};
 
 const [image, work, outDir = ".", restoresArg = "3"] = process.argv.slice(2);
 if (!image || !work) {
@@ -45,12 +59,22 @@ const fromPristine = () => {
 	execFileSync("cp", ["-p", `${pristine}.kwsnap`, `${disk}.kwsnap`]);
 };
 
-// 1. Save (REUSE=1: keep the snapshot and disk of an earlier run).
-if (process.env.REUSE === "1") {
+// 1. Save (REUSE=1: keep the snapshot and disk of an earlier run, or use SNAP_FILE).
+let activeDisk = disk;
+let activeSnap = snapFile;
+if (process.env.SNAP_FILE) {
+	activeDisk = path.resolve(image);
+	activeSnap = path.resolve(process.env.SNAP_FILE);
+	// Keep a pristine backup of the external disk so restores never mutate it.
+	execFileSync("cp", ["--reflink=auto", "-p", activeDisk, pristine]);
+	execFileSync("cp", ["-p", `${activeDisk}.kwsnap`, `${pristine}.kwsnap`]);
+	step("snapshot reused (SNAP_FILE)", true, activeSnap);
+} else if (process.env.REUSE === "1") {
 	step("snapshot reused", true, snapFile);
 	try { statSync(pristine); } catch { keepPristine(); }
 } else {
 execFileSync("cp", ["--reflink=auto", image, disk]);
+if (existsSync(`${image}.preset.json`)) execFileSync("cp", ["-p", `${image}.preset.json`, `${disk}.preset.json`]);
 {
 	const a = await bootAndroid({ image: disk, persist: true });
 	await a.waitBoot();
@@ -68,14 +92,35 @@ execFileSync("cp", ["--reflink=auto", image, disk]);
 keepPristine();
 }
 
+const makeDevices = async () => {
+	if (process.env.WITH_HW !== "1") return {};
+	const unk = process.env.UNKERNEL ?? path.join(homedir(), "Documents/projects/unkernel");
+	const sdk = await import(path.join(unk, "js/core/index.ts"));
+	const bt = mockBluetooth(sdk);
+	const cam = mockCamera();
+	return {
+		sound: { onChunk() {} },
+		soundIn: { read(buf) { buf.fill(0); return buf.length; } },
+		bluetooth: bt.option,
+		camera: cam.option,
+		net: { kind: "net", backend: { kind: "direct" } },
+	};
+};
+
 // 2. Restore, n times.
 const restores = Number(restoresArg);
+const restoreFromPristine = () => {
+	execFileSync("cp", ["--reflink=auto", "-p", pristine, activeDisk]);
+	execFileSync("cp", ["-p", `${pristine}.kwsnap`, `${activeDisk}.kwsnap`]);
+};
+try {
 for (let i = 1; i <= restores; i++) {
 	const t0 = Date.now();
 	let a;
 	try {
-		fromPristine();
-		a = await bootAndroid({ image: disk, restore: snapFile, persist: true });
+		restoreFromPristine();
+		const devices = await makeDevices();
+		a = await bootAndroid({ image: activeDisk, restore: activeSnap, persist: true, devices });
 		const n = await a.waitDrawn(...hotseat(a), { colours: 40, timeoutS: 600, everyS: 1, what: "icons after restore" });
 		const s = ((Date.now() - t0) / 1000).toFixed(1);
 		await a.frame(out(`b6-restore${i}.png`));
@@ -105,28 +150,52 @@ for (let i = 1; i <= restores; i++) {
 		// latter, touches were still dropped as NO_INPUT_CHANNEL (journal#183).
 		await a.until("logcat -d -b events | grep input_focus | tail -1", (o) => /Focus entering \S+ com\.android\.launcher3/.test(o),
 			{ timeoutS: 300, what: "launcher input focus (InputDispatcher)" });
-		await a.swipe(a.width / 2, a.height * 0.9, a.width / 2, a.height * 0.3, 500);
-		// The app list: a light background mid-screen. The colour count at the
-		// icon's spot alone passes on the wallpaper too (journal#169).
-		const sx = Math.round(a.width * 0.5), sy = Math.round(a.height * 0.305);
-		await a.waitFrame((f) => mid(f) > 180 && a.region(f, sx - 80, sy - 80, 160, 160).colours >= 8,
-			{ timeoutS: 300, everyS: 2, what: "app list with Settings" }).catch(async (e) => {
+		// Judge the app list and Settings icon from the accessibility view tree
+		// (uiNodes), not frame luma or fixed coordinates (journal#249, #814):
+		// dark-theme presets have a dark app list, and icon positions vary.
+		const isSearch = (n) => /^(Search apps|Поиск приложений)$/.test((n.text || n.desc).trim()) && n.w > 0 && n.h > 0;
+		const guestUptime = async () => parseFloat(await a.sh0("cut -d' ' -f1 /proc/uptime", 60)) || 0;
+		let icon = null, swipes = 0;
+		for (; swipes < 3 && !icon; ) {
+			await a.wake();
+			await a.swipe(a.width / 2, a.height * 0.9, a.width / 2, a.height * 0.3, 500);
+			swipes++;
+			const g0 = await guestUptime();
+			for (;;) {
+				const nodes = a.uiNodes(await a.uiDump());
+				const search = nodes.find(isSearch);
+				if (search) {
+					icon = nodes.find((n) => /^(Settings|Настройки)$/.test((n.text || n.desc).trim()) && n.w > 0 && n.y > a.height * 0.1) ?? null;
+					if (icon) break;
+				}
+				const gNow = await guestUptime();
+				if (gNow - g0 >= 45) break;
+				await new Promise((r) => setTimeout(r, 4000));
+			}
+		}
+		if (!icon) {
 			await a.frame(out(`b6-restore${i}-applist.png`));
-			throw e;
-		});
-		await a.tap(sx, sy);
+			throw new Error(`no Settings icon in app list view tree after ${swipes} swipe(s)`);
+		}
+		await a.wake();
+		await a.tap(icon.x, icon.y);
 		let top = "";
 		await a.until("dumpsys activity activities | grep -m1 topResumedActivity", (o) => {
 			top = o;
 			return /com\.android\.settings/.test(o);
 		}, { timeoutS: 600, what: "Settings by touch" }).catch(() => {});
-		step(`restore ${i}: touch opens Settings`, /com\.android\.settings/.test(top), top.trim().slice(0, 120));
+		const opened = /com\.android\.settings/.test(top);
+		step(`restore ${i}: touch opens Settings`, opened, `Settings@${icon.x},${icon.y} (${swipes} swipe(s)); ${top.trim().slice(0, 120)}`);
+		await emitCallback("td1-snapshot-uinodes", `restore ${i}: Settings@${icon.x},${icon.y} (${swipes} swipes) opened=${opened}`);
 	} catch (e) {
 		step(`restore ${i}`, false, String(e));
 	}
 	a?.stop();
 }
-const size = statSync(snapFile).size;
+} finally {
+	if (process.env.SNAP_FILE && existsSync(pristine)) restoreFromPristine();
+}
+const size = statSync(activeSnap).size;
 const bad = results.filter((r) => !r.ok).length;
 console.log(`[snapshot] ${bad ? "FAIL" : "ok"} (${results.length - bad}/${results.length}), snapshot ${(size / 1048576).toFixed(0)} MiB`);
 process.exit(bad ? 1 : 0);

@@ -20,6 +20,13 @@ write-up.
   binder kernel, headless.
 - `devices/` — hardware presets, one TOML per device, validated against
   `devices/schema.json`. First preset: `galaxy-s26-ultra.toml`.
+- `scripts/headless-server.mjs` & `Dockerfile.headless` — headless HTTP control
+  router for running Android without a display or browser.
+- `scripts/mcp-server.mjs` — zero-dependency MCP (Model Context Protocol) stdio
+  server for Claude Code, Antigravity, Codex, and other agents (`--cdp`,
+  `--http`, `--headless`).
+- `docs/AGENTS.md` — guide to driving `android-wasm` from AI agents (browser
+  `window.androidEmu`, MCP server setup, headless HTTP router, Docker).
 - `tests/binder/binder_ping.c` — proves binder IPC works in the guest.
 
 ## What works

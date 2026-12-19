@@ -1,7 +1,10 @@
 # android-wasm — notes for AI agents
 
-Android (AOSP 16) running in a browser tab on WebAssembly, on unkernel's
-Linux kernel, CPU only. The page exposes a control API at `window.androidEmu`.
+Android 16 (AOSP) running entirely on WebAssembly — in a browser tab (CPU or
+WebGL2 GPU) or headless in Node/Docker — on unkernel's Linux kernel. All
+surfaces (`window.androidEmu`, headless HTTP/WS/SSE/Webhooks, and MCP) share the
+same 83-method AI-first control router. See [docs/AI_ROUTER_SPEC.md](docs/AI_ROUTER_SPEC.md)
+and [docs/AGENTS.md](docs/AGENTS.md) for the full specification.
 
 ## Licence: what you must keep
 

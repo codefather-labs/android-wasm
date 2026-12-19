@@ -10,6 +10,7 @@
 //   env.preset           → the image's preset.json, or null
 //   env.fetchBytes(url)  → Uint8Array (installing an APK from a URL)
 
+import { createBrowserCdp } from "./browser-cdp.mjs";
 import { executeBatch } from "./router.mjs";
 
 const obj = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
@@ -65,12 +66,13 @@ export function registerDeviceMethods(router, d, env = {}) {
 	router.register("swipe", { group: "input", description: "Swipe from (x1,y1) to (x2,y2) in display pixels over `ms`.",
 		params: obj({ x1: int("start x"), y1: int("start y"), x2: int("end x"), y2: int("end y"), ms: int("duration", { minimum: 50, maximum: 5000 }) }, ["x1", "y1", "x2", "y2"]), result: ok },
 	async ({ x1, y1, x2, y2, ms = 400 }) => { await d.swipe(x1, y1, x2, y2, ms); });
-	router.register("text", { group: "input", description: "Type text into the focused field (ASCII on the keyboard; other characters through `input text`).",
-		params: obj({ text: str("the text") }, ["text"]), result: ok },
-	async ({ text }) => {
+	const typeIntoFocused = async (text) => {
 		if (/^[a-zA-Z0-9 .\-\n]*$/.test(text)) await d.typeText(text);
 		else { await d.wake(); await d.sh0(`input text ${q(text.replace(/ /g, "%s"))}`); }
-	});
+	};
+	router.register("text", { group: "input", description: "Type text into the focused field (ASCII on the keyboard; other characters through `input text`).",
+		params: obj({ text: str("the text") }, ["text"]), result: ok },
+	async ({ text }) => { await typeIntoFocused(text); });
 	router.register("key", { group: "input", description: "Press an Android key by its KEYCODE name, e.g. ENTER, VOLUME_UP, MENU.",
 		params: obj({ key: str("KEYCODE name without the prefix", { pattern: "^[A-Z0-9_]+$" }) }, ["key"]), result: ok },
 	async ({ key }) => { await d.wake(); await d.sh0(`input keyevent KEYCODE_${key}`); });
@@ -115,6 +117,20 @@ export function registerDeviceMethods(router, d, env = {}) {
 		const n = await findTextNode(text, timeoutS);
 		await d.tap(n.x, n.y);
 		return { tapped: true, node: n };
+	});
+	router.register("ui.fillText", { group: "screen", description: "Find a native Android UI input node by text or content-desc (exact or /regex/), tap it, and type text.",
+		params: obj({
+			target: str("text or content-desc of the field to tap (exact or /regex/)"),
+			text: str("text to enter"),
+			timeoutS: int("give up after (seconds, default 15)", { minimum: 1, maximum: 1800 }),
+		}, ["target", "text"]),
+		result: obj({ filled: { type: "boolean" }, node: { type: "object" } }) },
+	async ({ target, text, timeoutS = 15 }) => {
+		const n = await findTextNode(target, timeoutS);
+		await d.tap(n.x, n.y);
+		await sleep(250);
+		await typeIntoFocused(text);
+		return { filled: true, node: n };
 	});
 
 	// apps
@@ -172,6 +188,83 @@ export function registerDeviceMethods(router, d, env = {}) {
 		const ms = out.match(/(?:TotalTime|WaitTime): (\d+)/)?.[1];
 		return { url, activity: act, totalTimeMs: ms ? Number(ms) : null, output: out.trim().split("\n").filter((l) => /Status|Activity|Time|LaunchState/.test(l)).join("; ") };
 	});
+
+	// AI-first Browser Automation via guest Chromium DevTools Protocol (AIR-2, journal#860, #862)
+	const cdp = env.cdp ?? createBrowserCdp(d, { binaryBytes: env.kwcdpBytes ?? null });
+	router.register("browser.tabs", { group: "browser", description: "List open Chromium page tabs (id, title, url) via guest Chrome DevTools Protocol.",
+		params: obj({}), result: obj({ tabs: { type: "array", items: { type: "object" } } }) },
+	async () => ({ tabs: (await cdp.tabs()).map(({ id, title, url, type }) => ({ id, title, url, type })) }));
+	router.register("browser.snapshot", { group: "browser", description: "Read the active Chromium tab as an interactive DOM tree with element refs [e1]..[eN] (mode='tree'), plain text (mode='text'), or HTML (mode='html').",
+		params: obj({
+			mode: str("tree | text | html (default tree)", { enum: ["tree", "text", "html"] }),
+			selector: str("optional CSS selector to scope snapshot"),
+			maxChars: int("maximum output characters (default 16000)", { minimum: 200, maximum: 200000 }),
+			tabId: str("optional tab id from browser.tabs"),
+		}),
+		result: { type: "object" } },
+	async (p) => cdp.snapshot(p));
+	router.register("browser.click", { group: "browser", description: "Click an element in the active Chromium tab by ref (from browser.snapshot), CSS selector, or visible text.",
+		params: obj({
+			ref: str("element ref from browser.snapshot, e.g. e3"),
+			selector: str("CSS selector, e.g. #submit-btn"),
+			text: str("visible text of button/link to click"),
+			tabId: str("optional tab id"),
+		}),
+		result: { type: "object" } },
+	async (p) => cdp.click(p));
+	router.register("browser.fill", { group: "browser", description: "Fill an input or textarea in the active Chromium tab by ref or CSS selector (fires input/change events for React/Vue/HTML forms; optional submit).",
+		params: obj({
+			ref: str("element ref from browser.snapshot"),
+			selector: str("CSS selector"),
+			value: str("value to fill"),
+			submit: { type: "boolean", description: "submit enclosing form or press Enter after filling" },
+			tabId: str("optional tab id"),
+		}, ["value"]),
+		result: { type: "object" } },
+	async (p) => cdp.fill(p));
+	router.register("browser.select", { group: "browser", description: "Select an option in a <select> element by option value or visible label.",
+		params: obj({
+			ref: str("element ref from browser.snapshot"),
+			selector: str("CSS selector"),
+			value: str("option value or visible text"),
+			tabId: str("optional tab id"),
+		}, ["value"]),
+		result: { type: "object" } },
+	async (p) => cdp.select(p));
+	router.register("browser.eval", { group: "browser", description: "Evaluate JavaScript (expressions or async statements) in the active Chromium tab and return the JSON result.",
+		params: obj({ script: str("JavaScript expression or async function body"), tabId: str("optional tab id") }, ["script"]),
+		result: obj({ value: {} }) },
+	async ({ script, tabId }) => ({ value: await cdp.eval(script, { tabId }) }));
+	router.register("browser.waitFor", { group: "browser", description: "Wait until a CSS selector, page text (substring or /regex/), or URL matches in the active Chromium tab.",
+		params: obj({
+			selector: str("CSS selector to wait for"),
+			text: str("visible page text substring or /regex/"),
+			url: str("URL substring or /regex/"),
+			timeoutS: { type: "number", description: "timeout in seconds (default 30)", minimum: 0.5, maximum: 300 },
+			tabId: str("optional tab id"),
+		}),
+		result: { type: "object" } },
+	async (p) => cdp.waitFor(p));
+	router.register("browser.navigate", { group: "browser", description: "Navigate the active Chromium tab (goto URL, back, forward, or reload) via CDP.",
+		params: obj({
+			action: str("goto | back | forward | reload", { enum: ["goto", "back", "forward", "reload"] }),
+			url: str("URL when action=goto"),
+			tabId: str("optional tab id"),
+		}, ["action"]),
+		result: { type: "object" } },
+	async (p) => cdp.navigate(p));
+	router.register("browser.cookies", { group: "browser", description: "Read, set, or clear cookies in the active Chromium tab via CDP.",
+		params: obj({
+			action: str("get | set | clear (default get)", { enum: ["get", "set", "clear"] }),
+			name: str("cookie name (when action=set)"),
+			value: str("cookie value (when action=set)"),
+			domain: str("optional cookie domain"),
+			path: str("cookie path (default /)"),
+			url: str("optional URL for setCookie"),
+			tabId: str("optional tab id"),
+		}),
+		result: { type: "object" } },
+	async (p) => cdp.cookies(p));
 	router.register("intent.start", { group: "apps", description: "Start an Android Intent (deep link, action, component, category, flags, extras) safely via am start -W.",
 		params: obj({
 			action: str("Intent action, e.g. android.intent.action.VIEW"),
@@ -553,6 +646,149 @@ export function registerDeviceMethods(router, d, env = {}) {
 		const q = `'${val.replace(/'/g, "'\\''")}'`;
 		await d.sh0(`settings put global http_proxy ${q}`, 60);
 		return { proxy: await readProxy() };
+	});
+
+	// AI-first Android Configuration (AIR-2, journal#860, #862)
+	const readDisplay = async () => {
+		const out = await d.sh0("wm size; wm density; settings get system accelerometer_rotation; settings get system user_rotation", 30);
+		const sizeM = out.match(/Override size:\s*(\d+x\d+)/) ?? out.match(/Physical size:\s*(\d+x\d+)/);
+		const densM = out.match(/Override density:\s*(\d+)/) ?? out.match(/Physical density:\s*(\d+)/);
+		const lines = out.trim().split("\n").map((l) => l.trim());
+		const rotNum = Number(lines.at(-1));
+		const autoNum = Number(lines.at(-2));
+		return {
+			size: sizeM?.[1] ?? null,
+			density: densM ? Number(densM[1]) : null,
+			autoRotate: Number.isFinite(autoNum) ? autoNum === 1 : null,
+			rotation: Number.isFinite(rotNum) ? rotNum * 90 : null,
+		};
+	};
+	router.register("config.get", { group: "config", description: "Comprehensive AI-first snapshot of Android device configuration and live state in one call.",
+		params: obj({}), result: { type: "object" } },
+	async () => {
+		const out = await d.sh0([
+			"echo MODEL=$(getprop ro.product.model)",
+			"echo SDK=$(getprop ro.build.version.sdk)",
+			"echo LOCALE=$(getprop persist.sys.locale)",
+			"echo TZ=$(getprop persist.sys.timezone)",
+			"echo AIRPLANE=$(settings get global airplane_mode_on)",
+			"echo ANIM=$(settings get global window_animation_scale)",
+			"echo PROXY=$(settings get global http_proxy)",
+			"echo TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+			"echo SCREEN=$(dumpsys power 2>/dev/null | grep -m1 'mWakefulness=' | tr -d ' ')",
+			"echo IP=$(ip -4 -o addr show wlan0 2>/dev/null | awk '{print $4}' | cut -d/ -f1)",
+		].join("; "), 60);
+		const kv = {};
+		for (const l of out.split("\n")) {
+			const i = l.indexOf("=");
+			if (i > 0) kv[l.slice(0, i).trim()] = l.slice(i + 1).trim();
+		}
+		const display = await readDisplay();
+		const top = await d.top().catch(() => null);
+		const proxy = (!kv.PROXY || kv.PROXY === "null" || kv.PROXY === ":0") ? null : kv.PROXY;
+		return {
+			model: kv.MODEL || null,
+			sdk: kv.SDK ? Number(kv.SDK) : null,
+			locale: kv.LOCALE || null,
+			timezone: kv.TZ || null,
+			display,
+			network: { iface: kv.IP ? "wlan0" : null, ip: kv.IP || null, proxy, airplane: kv.AIRPLANE === "1" },
+			animations: kv.ANIM && kv.ANIM !== "null" ? Number(kv.ANIM) : null,
+			screenOn: /Awake/i.test(kv.SCREEN ?? ""),
+			timeUtc: kv.TIME || null,
+			top,
+		};
+	});
+	router.register("config.locale", { group: "config", description: "Configure Android locale (e.g. en-US, ru-RU) and/or timezone (e.g. UTC, Europe/Bucharest).",
+		params: obj({
+			locale: str("BCP-47 locale tag, e.g. en-US", { pattern: "^[a-zA-Z]{2,3}([-_][a-zA-Z0-9]{2,8})*$" }),
+			timezone: str("IANA timezone, e.g. UTC or Europe/Bucharest", { pattern: "^[A-Za-z0-9_/+\\-]+$" }),
+		}),
+		result: obj({ locale: { type: ["string", "null"] }, timezone: { type: ["string", "null"] } }) },
+	async ({ locale, timezone } = {}) => {
+		if (locale) await d.sh0(`setprop persist.sys.locale ${q(locale)}`, 30);
+		if (timezone) await d.sh0(`setprop persist.sys.timezone ${q(timezone)}; service call alarm 3 s16 ${q(timezone)} >/dev/null 2>&1 || true`, 30);
+		const loc = (await d.sh0("getprop persist.sys.locale", 30)).trim() || null;
+		const tz = (await d.sh0("getprop persist.sys.timezone", 30)).trim() || null;
+		return { locale: loc, timezone: tz };
+	});
+	router.register("config.display", { group: "config", description: "Configure Android display size, density, auto-rotate, and orientation (0/90/180/270), or reset overrides.",
+		params: obj({
+			width: int("display width in pixels", { minimum: 64, maximum: 4096 }),
+			height: int("display height in pixels", { minimum: 64, maximum: 4096 }),
+			density: int("display density in dpi", { minimum: 72, maximum: 1200 }),
+			autoRotate: { type: "boolean", description: "enable or disable auto-rotate" },
+			rotation: int("manual rotation in degrees (0, 90, 180, 270)", { enum: [0, 90, 180, 270] }),
+			reset: { type: "boolean", description: "reset wm size and wm density to physical defaults" },
+		}),
+		result: { type: "object" } },
+	async ({ width, height, density, autoRotate, rotation, reset } = {}) => {
+		if (reset) await d.sh0("wm size reset; wm density reset", 30);
+		if (width && height) await d.sh0(`wm size ${Number(width)}x${Number(height)}`, 30);
+		if (density) await d.sh0(`wm density ${Number(density)}`, 30);
+		if (autoRotate !== undefined) await d.sh0(`settings put system accelerometer_rotation ${autoRotate ? 1 : 0}`, 30);
+		if (rotation !== undefined) {
+			const idx = Math.floor(rotation / 90) % 4;
+			await d.sh0(`settings put system accelerometer_rotation 0; settings put system user_rotation ${idx}`, 30);
+		}
+		return readDisplay();
+	});
+	router.register("config.permissions", { group: "config", description: "Grant or revoke a runtime Android permission for an app package via pm grant/revoke.",
+		params: obj({
+			package: PKG,
+			permission: str("Android permission, e.g. android.permission.ACCESS_FINE_LOCATION", { pattern: "^[a-zA-Z0-9._]+$" }),
+			action: str("grant or revoke", { enum: ["grant", "revoke"] }),
+		}, ["package", "permission", "action"]),
+		result: obj({ ok: { type: "boolean" }, package: str(""), permission: str(""), action: str("") }) },
+	async ({ package: pkg, permission, action }) => {
+		checkPkg(pkg);
+		const out = await d.sh0(`pm ${action} ${pkg} ${permission} 2>&1`, 60);
+		if (/Exception|Unknown|SecurityException|Error/i.test(out)) throw fail("permission_failed", out.trim());
+		return { ok: true, package: pkg, permission, action };
+	});
+	router.register("config.airplane", { group: "config", description: "Enable or disable Android airplane mode.",
+		params: obj({ enabled: { type: "boolean" } }, ["enabled"]),
+		result: obj({ airplane: { type: "boolean" } }) },
+	async ({ enabled }) => {
+		await d.sh0(`cmd connectivity airplane-mode ${enabled ? "enable" : "disable"} 2>/dev/null || settings put global airplane_mode_on ${enabled ? 1 : 0}`, 30);
+		const v = (await d.sh0("settings get global airplane_mode_on", 30)).trim();
+		return { airplane: v === "1" };
+	});
+	router.register("config.clipboard", { group: "config", description: "Get or set Android's clipboard text.",
+		params: obj({
+			action: str("get or set", { enum: ["get", "set"] }),
+			text: str("text to put into clipboard (when action=set)"),
+		}, ["action"]),
+		result: obj({ text: { type: ["string", "null"] } }) },
+	async ({ action, text }) => {
+		if (action === "set") {
+			if (text === undefined) throw fail("bad_params", "text is required for action=set");
+			await d.sh0(`printf %s ${q(text)} > /data/local/tmp/.kwclipboard; cmd clipboard set-text ${q(text)} >/dev/null 2>&1 || true`, 30);
+			return { text };
+		}
+		const out = await d.sh0("t=$(cmd clipboard get-text 2>/dev/null || true); if [ -n \"$t\" ]; then printf '%s' \"$t\"; elif [ -f /data/local/tmp/.kwclipboard ]; then cat /data/local/tmp/.kwclipboard; fi", 30);
+		const cleaned = out.replace(/^Text:\s*/, "").replace(/\r?\n$/, "");
+		return { text: cleaned };
+	});
+	router.register("config.time", { group: "config", description: "Set Android guest system clock (UTC epoch seconds or ISO-8601 timestamp).",
+		params: obj({
+			epochS: int("UTC Unix epoch seconds", { minimum: 946684800, maximum: 4102444800 }),
+			iso: str("ISO-8601 UTC timestamp, e.g. 2026-04-01T12:00:00Z"),
+		}),
+		result: obj({ epochS: int(""), iso: str("") }) },
+	async ({ epochS, iso } = {}) => {
+		let sec = epochS;
+		if (sec === undefined && iso) {
+			const ms = Date.parse(iso);
+			if (!Number.isFinite(ms)) throw fail("bad_params", `invalid ISO timestamp: ${JSON.stringify(iso)}`);
+			sec = Math.floor(ms / 1000);
+		}
+		if (sec !== undefined) {
+			await d.sh0(`date -u @${sec} >/dev/null 2>&1 || toybox date -u -s @${sec} >/dev/null 2>&1`, 30);
+		}
+		const out = (await d.sh0("date -u '+%s %Y-%m-%dT%H:%M:%SZ'", 30)).trim();
+		const [eStr, isoStr] = out.split(/\s+/);
+		return { epochS: Number(eStr) || Math.floor(Date.now() / 1000), iso: isoStr || new Date().toISOString() };
 	});
 
 	// device

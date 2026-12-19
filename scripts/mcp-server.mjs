@@ -169,30 +169,34 @@ function createHeadlessBackend() {
 		if (readyPromise) return readyPromise;
 		readyPromise = (async () => {
 			if (!imageArg) throw new Error("--headless requires --image PATH");
-			const [{ bootAndroid }, { createRouter }, { registerMethods }] = await Promise.all([
+			const [{ existsSync, readFileSync }, pathMod, urlMod, { bootAndroid }, { createRouter }, { registerDeviceMethods }] = await Promise.all([
+				import("node:fs"),
+				import("node:path"),
+				import("node:url"),
 				import("./lib/android-vm.mjs"),
 				import("./lib/router.mjs"),
 				import("./lib/methods.mjs"),
 			]);
 			const router = createRouter();
 			const extra = {};
-			if (wispArg) extra.net = { kind: "net", backend: { kind: "wisp", url: wispArg } };
+			if (wispArg) extra.net = { kind: "net", backend: { kind: "wisp", servers: [wispArg] } };
 			else if (restoreArg) extra.net = { kind: "net", backend: { kind: "direct" } };
 			dev = await bootAndroid({
 				image: imageArg,
 				preset: presetArg,
 				restore: restoreArg,
 				headless: true,
-				extra,
+				devices: extra,
 			});
+			const kwcdpPath = pathMod.resolve(pathMod.dirname(urlMod.fileURLToPath(import.meta.url)), "../vendor/build/kwcdp/kwcdp");
+			const kwcdpBytes = existsSync(kwcdpPath) ? new Uint8Array(readFileSync(kwcdpPath)) : null;
 			const env = {
-				stage: () => "ready",
-				model: () => dev.preset?.identity?.model ?? "SM-S948B",
-				memoryMiB: () => dev.memoryMiB,
-				path: () => (restoreArg ? "snapshot" : "cold"),
+				status: () => ({ stage: "ready", headless: true, memoryMiB: dev.preset?.preset?.hardware?.memory_mib ?? 3072, path: restoreArg ? "snapshot" : "cold" }),
+				preset: dev.preset,
+				kwcdpBytes,
 				headless: true,
 			};
-			registerMethods(router, dev, env);
+			registerDeviceMethods(router, dev, env);
 			if (restoreArg && dev.enterHeadless) await dev.enterHeadless();
 			return router;
 		})();

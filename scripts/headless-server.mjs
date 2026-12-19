@@ -27,10 +27,11 @@
 //     [--webhook-secret SECRET] [--webhook-events activity,notification] \
 //     [--webhook-inline-actions] [--no-extended-events]
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { bootAndroid } from "./lib/android-vm.mjs";
 import { mockBluetooth } from "./lib/bt-mock.mjs";
 import { mockCamera } from "./lib/camera-mock.mjs";
@@ -291,6 +292,7 @@ function parseArgs(argv) {
 		webhookSecret: process.env.ANDROID_WEBHOOK_SECRET || "",
 		webhookEvents: process.env.ANDROID_WEBHOOK_EVENTS || "",
 		webhookInlineActions: process.env.ANDROID_WEBHOOK_INLINE_ACTIONS === "1",
+		hostLoopback: process.env.ANDROID_HOST_LOOPBACK === "1",
 		extendedEvents: true,
 	};
 	for (let i = 0; i < argv.length; i++) {
@@ -301,6 +303,7 @@ function parseArgs(argv) {
 		else if (a === "--port") opts.port = Number(argv[++i]);
 		else if (a === "--token") opts.token = argv[++i];
 		else if (a === "--wisp") opts.wisp = argv[++i];
+		else if (a === "--host-loopback") opts.hostLoopback = true;
 		else if (a === "--persist") opts.persist = true;
 		else if (a === "--no-hw") opts.noHw = true;
 		else if (a === "--events-adapter") opts.eventsAdapter = argv[++i];
@@ -346,9 +349,9 @@ async function main() {
 		devices.camera = cam.option;
 		if (opts.wisp) {
 			devices.net = { kind: "net", backend: { kind: "wisp", servers: [opts.wisp] } };
-		} else if (opts.restore) {
+		} else if (opts.restore || opts.hostLoopback) {
 			// Snapshots saved with WITH_NET=1 require a network device on restore.
-			devices.net = { kind: "net", backend: { kind: "direct" } };
+			devices.net = { kind: "net", backend: { kind: "direct" }, ...(opts.hostLoopback ? { hostLoopback: true } : {}) };
 		}
 	}
 	const router = createRouter();
@@ -397,9 +400,13 @@ async function main() {
 		}
 	}
 
+	const kwcdpPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../vendor/build/kwcdp/kwcdp");
+	const kwcdpBytes = existsSync(kwcdpPath) ? new Uint8Array(readFileSync(kwcdpPath)) : null;
+
 	registerDeviceMethods(router, a, {
 		headless: true,
 		eventBus,
+		kwcdpBytes,
 		status: () => ({ stage, headless: true, memoryMiB: a.preset?.preset?.hardware?.memory_mib ?? 3072, path: opts.restore ? "snapshot" : "cold" }),
 		preset: a.preset,
 		bluetooth: bt,

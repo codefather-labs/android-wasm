@@ -284,7 +284,76 @@ Registered in `scripts/lib/methods.mjs` (available across HTTP `/call`, `/batch`
 
 ---
 
-## 5. License & Attribution
+## 5. AI-First Browser Automation & Android Configuration
+
+Every surface (`window.androidEmu`, headless HTTP `/call` & `/batch`, WebSocket `/events/ws`, webhook inline `actions`, and MCP stdio) includes a unified AI-first router covering both **Android device configuration** (`config.*`, `ui.fillText`) and **in-guest Chromium DOM automation** (`browser.*`).
+
+### How Guest CDP Works (`kwcdp` over `vsock:7080`)
+
+- Guest Chromium (`org.chromium.chrome`) exposes its DevTools server on the abstract Unix socket `@chrome_devtools_remote`.
+- `overlay/redroid/src/kwcdp.c` is a tiny static aarch64 proxy that bridges `AF_VSOCK:7080` ↔ `@chrome_devtools_remote` (falling back to `@webview_devtools_remote*` and `127.0.0.1:9222`).
+- New Android images built with `scripts/build-android-image.sh` include `/vendor/bin/kwcdp` + `/vendor/etc/init/kwcdp.rc` out of the box.
+- On existing images and snapshots, `scripts/lib/browser-cdp.mjs` automatically deploys `vendor/build/kwcdp/kwcdp` to `/data/local/tmp/kwcdp` on the first `browser.*` call — no image rebuild required.
+- When testing against local services on the host in headless mode, pass `--host-loopback` (or `ANDROID_HOST_LOOPBACK=1`) to `scripts/headless-server.mjs` so guest `10.0.2.2:<port>` reaches host `127.0.0.1:<port>`.
+
+### Browser Automation Methods (`browser.*`)
+
+| Method | Parameters | Description |
+|---|---|---|
+| `browser.open` | `{ url, package? }` | Open an `http://` or `https://` URL in Android's browser via `am start -W` |
+| `browser.tabs` | `{}` | List open Chromium DevTools page targets (`id`, `title`, `url`, `wsUrl`) |
+| `browser.snapshot` | `{ mode?, selector?, maxChars?, tabId? }` | Read the active page as compact interactive DOM `tree` with refs `[e1]..[eN]` (default), plain `text`, or `html` |
+| `browser.click` | `{ ref?, selector?, text?, tabId? }` | Click a web element by snapshot `ref` (`"e5"`), CSS `selector`, or visible `text` |
+| `browser.fill` | `{ ref?, selector?, value, clear?, tabId? }` | Fill an `<input>` / `<textarea>` / `contenteditable` field and dispatch `input` + `change` events (React/Vue/Svelte compatible) |
+| `browser.select` | `{ ref?, selector?, value?, label?, tabId? }` | Select an `<option>` in a `<select>` element by `value` or visible `label` |
+| `browser.eval` | `{ expression, awaitPromise?, tabId? }` | Evaluate JavaScript in the active tab and return its JSON-serializable value |
+| `browser.waitFor` | `{ selector?, text?, url?, timeoutMs?, tabId? }` | Wait until a CSS selector, text substring, or URL substring appears |
+| `browser.navigate` | `{ action, url?, tabId? }` | Navigate the active tab: `goto` (with `url`), `back`, `forward`, or `reload` |
+| `browser.cookies` | `{ action, name?, value?, url?, domain?, path?, tabId? }` | `get`, `set`, or `clear` cookies for the active tab |
+
+### Android Configuration Methods (`config.*` & `ui.fillText`)
+
+| Method | Parameters | Description |
+|---|---|---|
+| `config.get` | `{}` | Unified Android state snapshot (model, SDK, display, locale/timezone, airplane mode, battery, network, Wi-Fi, radio, location, clipboard) |
+| `config.locale` | `{ locale?, timezone? }` | Set device locale (`persist.sys.locale`) and/or IANA timezone (`service call alarm 3` + `persist.sys.timezone`) |
+| `config.display` | `{ size?, density?, autoRotate?, rotation?, screenTimeoutMs?, fontScale? }` | Configure screen size, density, auto-rotation, orientation (`0..3`), screen timeout, and font scale |
+| `config.permissions` | `{ package, permission, action }` | `grant` or `revoke` a runtime Android permission for a package |
+| `config.airplane` | `{ enabled }` | Toggle Android airplane mode (`cmd connectivity airplane-mode enable\|disable`) |
+| `config.clipboard` | `{ action, text? }` | `get` or `set` the Android clipboard text |
+| `config.time` | `{ auto?, epochMs? }` | Configure automatic network time or set the guest clock |
+| `ui.fillText` | `{ match, text, clear?, timeoutS? }` | Find a native Android UI node by text/content-desc/resource-id, focus it, and type text |
+
+### End-to-End Example (Configure Android → Open Web App → Fill Form → Submit)
+
+```js
+// 1. Configure Android device state
+await call("config.locale", { timezone: "UTC" });
+await call("config.permissions", { package: "org.chromium.chrome", permission: "android.permission.ACCESS_FINE_LOCATION", action: "grant" });
+await call("battery.set", { level: 88, plugged: "ac" });
+
+// 2. Open URL in Chromium & wait for the form
+await call("browser.open", { url: "https://example.com/signup" });
+await call("browser.waitFor", { selector: "#submit-btn", timeoutMs: 20000 });
+
+// 3. Inspect interactive elements ([e1]..[eN]), fill form, and submit
+const snap = await call("browser.snapshot", { mode: "tree" });
+await call("browser.fill", { ref: "e1", value: "Ada Lovelace" });
+await call("browser.fill", { ref: "e2", value: "ada@analytical.engine" });
+await call("browser.select", { ref: "e3", value: "enterprise" });
+await call("browser.click", { ref: "e4" }); // checkbox
+await call("browser.click", { ref: "e5" }); // submit button
+
+// 4. Verify state via JS & cookies
+const account = await call("browser.eval", { expression: "JSON.parse(localStorage.getItem('account'))" });
+const cookies = await call("browser.cookies", { action: "get" });
+```
+
+See [tests/android/ai-router-e2e.mjs](../tests/android/ai-router-e2e.mjs) for a full 15-step live headless E2E scenario combining reactive webhooks, `config.*`, and multi-page `browser.*` automation.
+
+---
+
+## 6. License & Attribution
 
 `android-wasm` is licensed under **AGPL-3.0-only** with the attribution term in [LICENSE-ATTRIBUTION.md](../LICENSE-ATTRIBUTION.md). Agents can inspect the active license and attribution notice at runtime:
 

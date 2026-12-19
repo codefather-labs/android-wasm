@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Vladislav Benkovskiy <https://codefather.dev>
+# Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, LICENSE-ATTRIBUTION.md)
+# android-wasm: AI-First Browser Router CDP bridge (AIR-1, journal#860, #861).
+# Proxies AF_VSOCK port 7080 to guest Chromium's abstract DevTools socket
+# (@chrome_devtools_remote / @webview_devtools_remote / 127.0.0.1:9222).
+# Idle with zero overhead until the host connects to vsock:7080.
+service kwcdp /vendor/bin/kwcdp 7080
+    class late_start
+    user root
+    group root inet
+    disabled
+
+on post-fs-data
+    start kwcdp

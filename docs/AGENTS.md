@@ -6,6 +6,8 @@ Part of android-wasm, https://github.com/codefather-labs/android-wasm (LICENSE, 
 
 # Agent Access & Headless Mode
 
+> For the complete formal API, event schema, transport, and headless pipeline specification, see [docs/AI_ROUTER_SPEC.md](AI_ROUTER_SPEC.md).
+
 `android-wasm` exposes the same self-describing control router (`describe()` + `call(name, params)`) across three surfaces:
 
 1. **In-browser JavaScript API** (`window.androidEmu`) — for browser extensions, DevTools, and Playwright/Puppeteer agents.

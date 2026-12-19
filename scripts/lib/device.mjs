@@ -160,7 +160,8 @@ export function androidCmdline(dpi, extra = "", gpuMode = "guest", gpuHwc = "red
  * `onEvent(e)` sees every event of the bridge (the node driver forwards
  * milestones to the harness). `log(s)` reports progress.
  */
-export function makeDevice(vm, con, { width, height, events = true, onEvent, log = () => {}, progress = createProgress() } = {}) {
+export function makeDevice(vm, con, { width, height, events = true, onEvent, onHalEvent, log = () => {}, progress = createProgress() } = {}) {
+	const emitHal = (category, type, data) => { try { onHalEvent?.(category, type, data); } catch {} };
 	const start = Date.now();
 	let seq = 0;
 	const evs = [];
@@ -255,8 +256,11 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 						const line = buf.slice(0, i).replace(/\r$/, "");
 						buf = buf.slice(i + 1);
 						if (line.startsWith("sent_sms ")) {
-							radioSentSms.push({ pdu: line.slice(9).trim(), ts: Date.now() });
+							const pdu = line.slice(9).trim();
+							const item = { pdu, ts: Date.now() };
+							radioSentSms.push(item);
 							if (radioSentSms.length > 100) radioSentSms.shift();
+							emitHal("telephony", "telephony.sms_sent", item);
 						}
 					}
 				}
@@ -277,6 +281,7 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 		vibState.count++;
 		vibHistory.push(ev);
 		if (vibHistory.length > 100) vibHistory.shift();
+		emitHal("hardware", "hardware.vibration", ev);
 	};
 	if (vm.vsock) vm.vsock.listen(VIBRATOR_PORT, (conn) => {
 		vibConns.add(conn);
@@ -332,7 +337,9 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 			set(p) {
 				for (const k of Object.keys(loc)) if (Number.isFinite(p?.[k])) loc[k] = p[k];
 				for (const w of locWriters) locSend(w);
-				return { ...loc, connected: locWriters.size > 0 };
+				const out = { ...loc, connected: locWriters.size > 0 };
+				emitHal("hardware", "hardware.location_changed", out);
+				return out;
 			},
 		},
 		/** The mock sensor values the guest's sensors HAL reports: get(), set({ accel: [x,y,z], gyro, mag, light, prox, pressure }), step(count), motion(). */
@@ -345,17 +352,23 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 				for (const k of ["light", "prox", "pressure"]) if (Number.isFinite(p?.[k])) sens[k] = p[k];
 				for (const w of sensWriters) sensSend(w);
 				d.sensors.onSet?.(p, sens);
-				return d.sensors.get();
+				const out = d.sensors.get();
+				emitHal("hardware", "hardware.sensors_changed", p ?? {});
+				return out;
 			},
 			step(count = 1) {
 				const n = Math.max(1, Math.min(10000, Math.round(Number(count) || 1)));
 				sensSteps += n;
 				sensSendLine(`step ${n}`);
-				return d.sensors.get();
+				const out = d.sensors.get();
+				emitHal("hardware", "hardware.sensors_step", { count: n, steps: sensSteps });
+				return out;
 			},
 			motion() {
 				sensSendLine("motion");
-				return d.sensors.get();
+				const out = d.sensors.get();
+				emitHal("hardware", "hardware.sensors_motion", {});
+				return out;
 			},
 		},
 		/** The virtual vibrator state & event history streamed from hal/kwvibrator (HW-V2). */
@@ -383,11 +396,14 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 				})).filter((n) => n.ssid.length > 0);
 				const bytes = wifiBatch();
 				for (const w of wifiWriters) wifiSend(w, bytes);
-				return d.wifi.get();
+				const out = d.wifi.get();
+				emitHal("network", "network.wifi_networks_changed", { count: wifiNets.length, ssids: wifiNets.map((n) => n.ssid) });
+				return out;
 			},
 			disconnect() {
 				const bytes = new TextEncoder().encode("disconnect\n");
 				for (const w of wifiWriters) wifiSend(w, bytes);
+				emitHal("network", "network.wifi_disconnected", {});
 				return d.wifi.get();
 			},
 		},
@@ -402,36 +418,44 @@ export function makeDevice(vm, con, { width, height, events = true, onEvent, log
 				if (typeof p.number === "string" && p.number.trim()) radio.number = p.number.trim().replace(/\s+/g, "");
 				if (typeof p.operator === "string" && p.operator.trim()) radio.operator = p.operator.trim().replace(/[\r\n]+/g, " ");
 				radioSendAll(`sim present ${radio.iccid} ${radio.mcc} ${radio.mnc} ${radio.number} ${radio.operator}`);
-				return d.radio.get();
+				const out = d.radio.get();
+				emitHal("telephony", "telephony.sim_changed", { present: true, operator: radio.operator, mcc: radio.mcc, mnc: radio.mnc });
+				return out;
 			},
 			removeSim() {
 				radio.simPresent = false;
 				radioSendAll("sim absent");
+				emitHal("telephony", "telephony.sim_changed", { present: false });
 				return d.radio.get();
 			},
 			setSignal(rsrpDbm) {
 				if (Number.isFinite(rsrpDbm)) radio.rsrpDbm = Math.max(-140, Math.min(-44, Math.round(rsrpDbm)));
 				radioSendAll(`signal ${radio.rsrpDbm}`);
+				emitHal("telephony", "telephony.signal_changed", { rsrpDbm: radio.rsrpDbm });
 				return d.radio.get();
 			},
 			setData(enabled) {
 				radio.dataEnabled = !!enabled;
+				emitHal("telephony", "telephony.data_changed", { enabled: radio.dataEnabled });
 				return d.radio.get();
 			},
 			receiveSms(from, text) {
 				const f = String(from ?? "+15550199").trim().replace(/\s+/g, "") || "+15550199";
 				const t = String(text ?? "").replace(/[\r\n]+/g, " ");
 				radioSendAll(`sms ${f} ${t}`);
+				emitHal("telephony", "telephony.sms_received", { from: f, text: t });
 				return { ok: true, from: f, text: t, connected: radioWriters.size > 0 };
 			},
 			sentSms() { return structuredClone(radioSentSms); },
 			incomingCall(from) {
 				const f = String(from ?? "+15550199").trim().replace(/\s+/g, "") || "+15550199";
 				radioSendAll(`call ${f}`);
+				emitHal("telephony", "telephony.call_incoming", { from: f });
 				return { ok: true, from: f, connected: radioWriters.size > 0 };
 			},
 			hangup() {
 				radioSendAll("hangup");
+				emitHal("telephony", "telephony.call_hangup", {});
 				return { ok: true, connected: radioWriters.size > 0 };
 			},
 		},

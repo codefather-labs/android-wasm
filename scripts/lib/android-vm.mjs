@@ -87,7 +87,7 @@ export function png(frame) {
  * kernel command line is device.mjs's androidCmdline().
  */
 export async function bootAndroid({ image, size, dpi, cpus, memoryMiB, headless = false,
-	consoleLog, persist = false, restore, events = true, cmdlineExtra = "", devices = {}, log = (s) => console.log(s) } = {}) {
+	consoleLog, persist = false, restore, events = true, onEvent, onHalEvent, cmdlineExtra = "", devices = {}, log = (s) => console.log(s) } = {}) {
 	// The device preset the image was built with (IMAGE.preset.json, written
 	// by build-android-image.sh --preset; spec journal#218): the screen,
 	// density, CPUs and memory come from it. Arguments given here still win.
@@ -133,7 +133,12 @@ export async function bootAndroid({ image, size, dpi, cpus, memoryMiB, headless 
 		display: useDisplay,
 		onOutput: con.feed,
 	});
-	const a = makeDevice(vm, con, { width, height, events, onEvent: forwardEvent, log });
+	const a = makeDevice(vm, con, {
+		width, height, events,
+		onEvent: (e) => { forwardEvent(e); onEvent?.(e); },
+		onHalEvent,
+		log,
+	});
 	// The engine's start-up progress (progress.mjs), one log line per step.
 	let lastStep = null;
 	a.progress.subscribe((s) => { if (s.key !== lastStep) { lastStep = s.key; log(`[android] progress ${progressLine(s)}`); } });

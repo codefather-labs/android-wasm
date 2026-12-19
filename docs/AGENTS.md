@@ -133,9 +133,14 @@ node scripts/headless-server.mjs \
 
 HTTP endpoints:
 
-- `GET /health` — `{ ok: true, headless: true, stage: "ready" }` (no auth required)
+- `GET /health` — `{ ok: true, headless: true, stage: "ready", adapters: ["webhook","sse","ws"], events: { ... } }` (no auth required)
 - `GET /describe` — `{ methods: [...] }` (requires `Authorization: Bearer <token>` when `--token` is set)
 - `POST /call` — body `{ "name": "battery.get", "params": {} }`
+- `POST /batch` — body `{ "actions": [{ "name": "...", "params": {} }], "stopOnError": false }`
+- `GET /events` — query recent normalized events (`?sinceSeq=&category=&type=&package=&tag=&grep=&limit=`)
+- `GET /events/stream` — Server-Sent Events stream with `Last-Event-ID` replay (when `sse` adapter is enabled)
+- `GET /events/ws` — bidirectional RFC 6455 WebSocket for events + RPC (when `ws` adapter is enabled)
+- `GET /webhooks`, `POST /webhooks`, `DELETE /webhooks/:id` — manage HTTP webhook subscriptions (when `webhook` adapter is enabled)
 
 Example with `curl`:
 
@@ -161,7 +166,125 @@ docker run --rm -p 8765:8765 \
 
 ---
 
-## 4. License & Attribution
+## 4. Headless Event Callbacks & Reactive Control
+
+`scripts/headless-server.mjs` streams normalized Android events in real time from three sources into a single `EventBus` (ring buffer + deduplication):
+
+1. **Guest `kwevents` bridge** (vsock `7070`) — boot progress, activity launches, crashes/ANRs.
+2. **Extended Android logcat stream** (vsock `7079` via `/vendor/bin/kwevpipe`, automatic on all existing images/snapshots; disable with `--no-extended-events`) — activity resume/pause/focus/task, notifications, battery, Wi-Fi/connectivity, package installs, processes, screen/window/input, and Chromium events.
+3. **Host virtual HAL hooks & lifecycle** — `vibrator`, `radio` (incoming/outgoing SMS, calls, SIM, signal, data), `wifi`, `location`, `sensors`, and headless lifecycle stage transitions.
+
+### Normalized Event Schema
+
+Every event delivered over any adapter has the same JSON shape:
+
+```json
+{
+  "seq": 42,
+  "id": "uuid-v4",
+  "ts": 1797700001.234,
+  "guestTs": 572.11,
+  "source": "logcat",
+  "category": "activity",
+  "type": "activity.resumed",
+  "package": "com.android.settings",
+  "component": "com.android.settings/.Settings",
+  "pid": 2104,
+  "tag": "wm_on_resume_called",
+  "data": { "activity": "com.android.settings/.Settings" },
+  "raw": "[0,12345,com.android.settings/.Settings,RESUME_ACTIVITY]"
+}
+```
+
+Supported categories: `lifecycle`, `activity`, `process`, `window`, `notification`, `input`, `network`, `battery`, `telephony`, `hardware`, `browser`, `package`, `crash`, `system`.
+
+### Selecting Callback Transport Adapters (`--events-adapter`)
+
+Choose one or more transport adapters at startup via `--events-adapter` or `ANDROID_EVENTS_ADAPTER` (default `all`). Disabled adapters return `404` (`adapter_disabled`).
+
+| Adapter | Flag value | Transport | Best for |
+|---|---|---|---|
+| **HTTP Webhooks** | `webhook` | `POST` to external URLs with HMAC-SHA256, retry, & inline `actions` | Stateless workers, serverless agents, automation platforms |
+| **Server-Sent Events** | `sse` | `GET /events/stream` with `Last-Event-ID` replay | Simple streaming consumers + HTTP `/call` & `/batch` |
+| **WebSocket** | `ws` | `GET /events/ws` (zero-dependency RFC 6455 bidirectional) | Low-latency stateful agents (subscribe + `call`/`batch` on one socket) |
+| **All / None** | `all` / `none` | Enable all three or disable event transport endpoints | Mixed deployments or pure polling |
+
+Examples:
+
+```bash
+# Webhook-only with HMAC signing and inline reactive actions
+node scripts/headless-server.mjs \
+  --image android-home.ext4 --restore android-home.kwsnap \
+  --events-adapter webhook \
+  --webhook http://127.0.0.1:9000/android-events \
+  --webhook-secret "$WEBHOOK_SECRET" \
+  --webhook-events activity,notification,telephony \
+  --webhook-inline-actions
+
+# WebSocket + SSE only (no outbound webhooks)
+node scripts/headless-server.mjs \
+  --image android-home.ext4 --restore android-home.kwsnap \
+  --events-adapter ws,sse
+```
+
+### Webhook Inline Reactive Actions
+
+Each webhook POST includes `X-Android-Wasm-Event`, `X-Android-Wasm-Category`, `X-Android-Wasm-Seq`, `X-Android-Wasm-Delivery`, and (when a secret is set) `X-Android-Wasm-Signature: sha256=<hmac-hex>`. Failed `5xx`/network deliveries retry with exponential backoff.
+
+When `--webhook-inline-actions` (or `inlineActions: true` in `POST /webhooks`) is enabled, your webhook handler can return a `200 OK` JSON response containing `actions` to immediately mutate Android's state:
+
+```json
+{
+  "actions": [
+    { "name": "browser.open", "params": { "url": "https://example.com/" } }
+  ]
+}
+```
+
+Webhooks can also be managed dynamically at runtime:
+
+```bash
+# Register a filtered webhook
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"url":"http://127.0.0.1:9000/hook","secret":"s3cr3t","filter":{"categories":["activity","telephony"]},"inlineActions":true}' \
+  http://127.0.0.1:8765/webhooks
+```
+
+### Bidirectional WebSocket Protocol (`/events/ws`)
+
+Authenticate with `Authorization: Bearer <token>` or `?token=<token>`:
+
+```js
+const ws = new WebSocket("ws://127.0.0.1:8765/events/ws?token=my-secret");
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.kind === "hello") {
+    ws.send(JSON.stringify({ id: "sub1", kind: "subscribe", filter: { categories: ["activity", "telephony"] }, sinceSeq: 0 }));
+  } else if (msg.kind === "event" && msg.event.type === "telephony.sms_received") {
+    ws.send(JSON.stringify({ id: "open1", kind: "call", name: "browser.open", params: { url: "https://example.com/" } }));
+  }
+};
+```
+
+Supported client frames: `subscribe` (`{ filter, sinceSeq }`), `unsubscribe`, `call` (`{ id, name, params }`), `batch` (`{ id, actions, stopOnError }`), `ping`.
+
+### High-Level Reactive Control Methods
+
+Registered in `scripts/lib/methods.mjs` (available across HTTP `/call`, `/batch`, WebSocket, webhook inline `actions`, browser `window.androidEmu`, and MCP):
+
+| Method | Parameters | Description |
+|---|---|---|
+| `browser.open` | `{ url, package? }` | Open an `http://` or `https://` URL in Android's browser via `am start -W` |
+| `intent.start` | `{ action?, data?, component?, package?, category?, flags?, extras? }` | Launch any Android Intent or deep link with typed extras (`--es`/`--ez`/`--ei`/`--ef`) |
+| `ui.tapText` | `{ text, timeoutS? }` | Find a UI node matching text or content-desc (exact or `/regex/flags`) and tap its center |
+| `notifications.list` | `{}` | Parse active Android notifications (`dumpsys notification --noredact`) |
+| `events.history` | `{ sinceSeq?, category?, type?, package?, tag?, grep?, limit? }` | Query the normalized event ring buffer |
+| `events.wait` | `{ category?, type?, package?, tag?, grep?, sinceSeq?, timeoutS? }` | Block until a matching Android event arrives |
+| `batch` | `{ actions: [{ name, params }], stopOnError? }` | Execute an ordered sequence of control API calls |
+
+---
+
+## 5. License & Attribution
 
 `android-wasm` is licensed under **AGPL-3.0-only** with the attribution term in [LICENSE-ATTRIBUTION.md](../LICENSE-ATTRIBUTION.md). Agents can inspect the active license and attribution notice at runtime:
 

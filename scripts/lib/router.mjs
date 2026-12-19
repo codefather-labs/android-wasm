@@ -90,3 +90,29 @@ export function createRouter() {
 	};
 	return router;
 }
+
+/**
+ * Execute an ordered list of `{ name, params }` router calls sequentially.
+ * Shared across router `batch`, HTTP `POST /batch`, WebSocket `batch`, and
+ * webhook inline reactive `actions` (zero duplicated logic).
+ */
+export async function executeBatch(router, actions, { stopOnError = false } = {}) {
+	if (!Array.isArray(actions)) throw Object.assign(new Error("actions must be an array"), { code: "bad_params" });
+	const results = [];
+	let allOk = true;
+	for (let i = 0; i < actions.length; i++) {
+		const a = actions[i];
+		if (!a || typeof a.name !== "string") {
+			allOk = false;
+			results.push({ index: i, name: a?.name ?? null, ok: false, error: { code: "bad_params", message: "action.name (string) is required" } });
+			if (stopOnError) break;
+			continue;
+		}
+		const res = await router.call(a.name, a.params ?? {});
+		const ok = !res?.error;
+		if (!ok) allOk = false;
+		results.push({ index: i, name: a.name, ok, ...(ok ? { result: res } : { error: res.error }) });
+		if (!ok && stopOnError) break;
+	}
+	return { ok: allOk, count: results.length, results };
+}

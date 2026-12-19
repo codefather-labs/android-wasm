@@ -10,6 +10,8 @@
 //   env.preset           → the image's preset.json, or null
 //   env.fetchBytes(url)  → Uint8Array (installing an APK from a URL)
 
+import { executeBatch } from "./router.mjs";
+
 const obj = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
 const int = (description, extra = {}) => ({ type: "integer", description, ...extra });
 const str = (description, extra = {}) => ({ type: "string", description, ...extra });
@@ -90,11 +92,9 @@ export function registerDeviceMethods(router, d, env = {}) {
 	router.register("uiDump", { group: "screen", description: "The view tree on screen: each node's text, content description, class and centre/size in display pixels.",
 		params: obj({}), result: { type: "array", items: obj({ text: str(""), desc: str(""), cls: str(""), x: int(""), y: int(""), w: int(""), h: int("") }) } },
 	async () => nodes());
-	router.register("waitForText", { group: "screen", description: "Wait until a node whose text or description matches appears on screen; returns that node.",
-		params: obj({ text: str("text to find (exact, trimmed) or /regex/"), timeoutS: int("give up after", { minimum: 1, maximum: 1800 }) }, ["text"]),
-		result: obj({ text: str(""), desc: str(""), x: int(""), y: int("") }) },
-	async ({ text, timeoutS = 120 }) => {
-		const re = /^\/.*\/$/.test(text) ? new RegExp(text.slice(1, -1)) : null;
+	const findTextNode = async (text, timeoutS = 120) => {
+		const reM = text.match(/^\/(.+)\/([gimsuy]*)$/);
+		const re = reM ? new RegExp(reM[1], reM[2]) : null;
 		const hit = (n) => { const s = (n.text || n.desc || "").trim(); return re ? re.test(s) : s === text.trim(); };
 		const t0 = Date.now();
 		for (;;) {
@@ -103,6 +103,18 @@ export function registerDeviceMethods(router, d, env = {}) {
 			if ((Date.now() - t0) / 1000 > timeoutS) throw fail("timeout", `no ${JSON.stringify(text)} on screen in ${timeoutS} s`);
 			await sleep(3000);
 		}
+	};
+	router.register("waitForText", { group: "screen", description: "Wait until a node whose text or description matches appears on screen; returns that node.",
+		params: obj({ text: str("text to find (exact, trimmed) or /regex/"), timeoutS: int("give up after", { minimum: 1, maximum: 1800 }) }, ["text"]),
+		result: obj({ text: str(""), desc: str(""), x: int(""), y: int("") }) },
+	async ({ text, timeoutS = 120 }) => findTextNode(text, timeoutS));
+	router.register("ui.tapText", { group: "screen", description: "Find a UI node matching text or content-desc (exact or /regex/) via uiDump and tap its centre.",
+		params: obj({ text: str("text to find (exact, trimmed) or /regex/"), timeoutS: int("give up after (seconds, default 15)", { minimum: 1, maximum: 1800 }) }, ["text"]),
+		result: obj({ tapped: { type: "boolean" }, node: { type: "object" } }) },
+	async ({ text, timeoutS = 15 }) => {
+		const n = await findTextNode(text, timeoutS);
+		await d.tap(n.x, n.y);
+		return { tapped: true, node: n };
 	});
 
 	// apps
@@ -147,6 +159,54 @@ export function registerDeviceMethods(router, d, env = {}) {
 		async ({ package: p }) => { checkPkg(p); const o = await d.sh0(`pm uninstall ${p} 2>&1`, 600); if (!/^Success/m.test(o)) throw fail("uninstall_failed", o.trim()); });
 	router.register("apps.clearData", { group: "apps", description: "Clear an app's data.", params: obj({ package: PKG }, ["package"]), result: ok },
 		async ({ package: p }) => { checkPkg(p); const o = await d.sh0(`pm clear ${p} 2>&1`, 600); if (!/Success/.test(o)) throw fail("clear_failed", o.trim()); });
+	router.register("browser.open", { group: "browser", description: "Open an HTTP/HTTPS URL in Android's default browser (or a specific browser package) and wait until the activity is displayed.",
+		params: obj({ url: str("HTTP or HTTPS URL to open"), package: PKG }, ["url"]),
+		result: obj({ url: str(""), activity: { type: ["string", "null"] }, totalTimeMs: { type: ["integer", "null"] }, output: str("am start status lines") }) },
+	async ({ url, package: pkg }) => {
+		if (!/^https?:\/\/\S+$/i.test(url)) throw fail("bad_params", `url must start with http:// or https://, got ${JSON.stringify(url)}`);
+		if (pkg) checkPkg(pkg);
+		await d.wake();
+		const out = await d.sh0(`am start -W -a android.intent.action.VIEW -d ${q(url)}${pkg ? ` -p ${pkg}` : ""} 2>&1`, 1800);
+		if (!/Status: ok/.test(out)) throw fail("launch_failed", out.trim());
+		const act = out.match(/Activity:\s*(\S+)/)?.[1] ?? null;
+		const ms = out.match(/(?:TotalTime|WaitTime): (\d+)/)?.[1];
+		return { url, activity: act, totalTimeMs: ms ? Number(ms) : null, output: out.trim().split("\n").filter((l) => /Status|Activity|Time|LaunchState/.test(l)).join("; ") };
+	});
+	router.register("intent.start", { group: "apps", description: "Start an Android Intent (deep link, action, component, category, flags, extras) safely via am start -W.",
+		params: obj({
+			action: str("Intent action, e.g. android.intent.action.VIEW"),
+			data: str("Intent data URI"),
+			component: str("explicit component pkg/activity", { pattern: "^[a-zA-Z][\\w.]*\\/[a-zA-Z0-9._$]+$" }),
+			package: PKG,
+			category: str("Intent category, e.g. android.intent.category.BROWSABLE"),
+			flags: int("Intent flags bitmask"),
+			extras: { type: "object", description: "key-value extras (string -> --es, boolean -> --ez, integer -> --ei, float -> --ef)" },
+		}),
+		result: obj({ activity: { type: ["string", "null"] }, totalTimeMs: { type: ["integer", "null"] }, output: str("am start status lines") }) },
+	async ({ action, data, component, package: pkg, category, flags, extras } = {}) => {
+		if (!action && !data && !component && !pkg) throw fail("bad_params", "provide at least one of action, data, component, or package");
+		if (pkg) checkPkg(pkg);
+		const args = ["am start -W"];
+		if (action) args.push("-a", q(action));
+		if (data) args.push("-d", q(data));
+		if (component) args.push("-n", q(component));
+		if (pkg) args.push("-p", pkg);
+		if (category) args.push("-c", q(category));
+		if (flags !== undefined) args.push("-f", String(Number(flags)));
+		if (extras && typeof extras === "object") {
+			for (const [k, v] of Object.entries(extras)) {
+				if (typeof v === "boolean") args.push("--ez", q(k), v ? "true" : "false");
+				else if (typeof v === "number") args.push(Number.isInteger(v) ? "--ei" : "--ef", q(k), String(v));
+				else if (v !== null && v !== undefined) args.push("--es", q(k), q(String(v)));
+			}
+		}
+		await d.wake();
+		const out = await d.sh0(`${args.join(" ")} 2>&1`, 1800);
+		if (!/Status: ok/.test(out)) throw fail("launch_failed", out.trim());
+		const act = out.match(/Activity:\s*(\S+)/)?.[1] ?? null;
+		const ms = out.match(/(?:TotalTime|WaitTime): (\d+)/)?.[1];
+		return { activity: act, totalTimeMs: ms ? Number(ms) : null, output: out.trim().split("\n").filter((l) => /Status|Activity|Time|LaunchState/.test(l)).join("; ") };
+	});
 
 	// system
 	router.register("shell", { group: "system", description: "Run a shell command as root; returns its output.",
@@ -164,6 +224,37 @@ export function registerDeviceMethods(router, d, env = {}) {
 	async ({ namespace, key, value }) => {
 		if (value !== undefined) await d.sh0(`settings put ${namespace} ${key} ${q(value)}`);
 		return { value: (await d.sh0(`settings get ${namespace} ${key}`)).trim() };
+	});
+	router.register("notifications.list", { group: "system", description: "List active Android notifications parsed from dumpsys notification --noredact.",
+		params: obj({}),
+		result: obj({ notifications: { type: "array", items: { type: "object" } } }) },
+	async () => {
+		const raw = await d.sh0("dumpsys notification --noredact 2>/dev/null", 60);
+		const notifications = [];
+		const blocks = raw.split(/(?=NotificationRecord\()/);
+		for (const blk of blocks) {
+			const hdr = blk.match(/^NotificationRecord\([^)]*pkg=(\S+)[^)]*id=(-?\d+)[^)]*tag=(\S+)[^)]*key=([^:)\s]+)/);
+			if (!hdr) continue;
+			const [, pkg, idStr, tagRaw, key] = hdr;
+			const extractExtra = (name) => {
+				const m = blk.match(new RegExp(`${name.replace(".", "\\.")}=([^\\n]+)`));
+				if (!m) return null;
+				const v = m[1].trim();
+				const unwrapped = v.match(/^(?:String|CharSequence|SpannableString)\s*\((.*)\)$/);
+				return unwrapped ? unwrapped[1] : (v === "null" ? null : v);
+			};
+			const postTimeM = blk.match(/\bpostTime=(\d+)/) ?? blk.match(/\bwhen=(\d+)/);
+			notifications.push({
+				key,
+				package: pkg,
+				id: Number(idStr),
+				tag: tagRaw === "null" ? null : tagRaw,
+				title: extractExtra("android.title"),
+				text: extractExtra("android.text"),
+				postTime: postTimeM ? Number(postTimeM[1]) : null,
+			});
+		}
+		return { notifications };
 	});
 
 	// hardware: the battery and charger (HW-3b, journal#615; docs/HARDWARE.md). The
@@ -473,6 +564,61 @@ export function registerDeviceMethods(router, d, env = {}) {
 		return { id: p.device.id, name: p.device.name, manufacturer: p.build.manufacturer, model: p.build.model, display: p.display, hardware: p.hardware,
 			locale: p.locale, ui: p.ui ?? null, android: env.preset.image, warning: env.preset.warning ?? null };
 	});
+
+	// events (HEV-3, journal#847, #850) — available when an EventBus is attached
+	if (env.eventBus) {
+		const bus = env.eventBus;
+		router.register("events.history", { group: "events", description: "Query recent normalized Android events from the event ring buffer.",
+			params: obj({
+				sinceSeq: int("return events with seq > sinceSeq", { minimum: 0 }),
+				category: str("comma-separated event categories, e.g. activity,notification,telephony"),
+				type: str("comma-separated event types or wildcard patterns, e.g. activity.*,telephony.sms_received"),
+				package: str("comma-separated Android package names"),
+				tag: str("comma-separated logcat tags"),
+				grep: str("case-insensitive regex matched against raw message, type, and package"),
+				limit: int("maximum number of events to return", { minimum: 1, maximum: 2000 }),
+			}),
+			result: obj({ seq: int("current latest event sequence"), events: { type: "array", items: { type: "object" } } }) },
+		async ({ sinceSeq = 0, category, type, package: pkg, tag, grep, limit = 200 } = {}) => ({
+			seq: bus.currentSeq(),
+			events: bus.history({ sinceSeq, categories: category, types: type, packages: pkg, tags: tag, grep, limit }),
+		}));
+		router.register("events.wait", { group: "events", description: "Wait until an Android event matching the filter arrives (or already exists after sinceSeq).",
+			params: obj({
+				category: str("comma-separated event categories"),
+				type: str("comma-separated event types or wildcard patterns"),
+				package: str("comma-separated Android package names"),
+				tag: str("comma-separated logcat tags"),
+				grep: str("case-insensitive regex"),
+				sinceSeq: int("also check buffered events with seq > sinceSeq", { minimum: 0 }),
+				timeoutS: { type: "number", description: "timeout in seconds (default 30)", minimum: 0.1, maximum: 1800 },
+			}),
+			result: { type: "object" } },
+		async ({ category, type, package: pkg, tag, grep, sinceSeq, timeoutS = 30 } = {}) => {
+			try {
+				return await bus.waitFor({
+					categories: category,
+					types: type,
+					packages: pkg,
+					tags: tag,
+					grep,
+					timeoutMs: Math.round(timeoutS * 1000),
+					sinceSeq: sinceSeq ?? null,
+				});
+			} catch (e) {
+				throw fail(e?.code ?? "timeout", String(e?.message ?? e));
+			}
+		});
+	}
+
+	// batch (HEV-3, journal#847, #850) — execute multiple control actions sequentially
+	router.register("batch", { group: "control", description: "Execute an ordered list of control API calls sequentially and return their results.",
+		params: obj({
+			actions: { type: "array", items: { type: "object", properties: { name: str("method name"), params: { type: "object" } }, required: ["name"] } },
+			stopOnError: { type: "boolean", description: "stop executing remaining actions after the first error (default false)" },
+		}, ["actions"]),
+		result: obj({ ok: { type: "boolean" }, count: int(""), results: { type: "array", items: { type: "object" } } }) },
+	async ({ actions, stopOnError = false }) => executeBatch(router, actions, { stopOnError }));
 
 	// licence (spec journal#332, #343): agents read it here and tell their user.
 	router.register("license", { group: "about", description: "The licence of this emulator and the attribution it requires wherever the device is shown. Agents embedding or modifying it must keep the attribution and tell their user.",

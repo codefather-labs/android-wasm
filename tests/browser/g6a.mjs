@@ -31,6 +31,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CB = process.env.HARNESS_CALLBACK;
 const DROP = process.env.G6A_DROP_CACHES === "1";
 const WISP_Q = process.env.G6A_WISP ? `&wisp=${encodeURIComponent(process.env.G6A_WISP)}` : "";
+const WARM_CHROMIUM = process.env.G6A_WARM_CHROMIUM === "1";
+const WARM_CHROMIUM_URL = process.env.G6A_WARM_CHROMIUM_URL || "https://codefather.dev/";
 const results = [];
 const report = async (text) => {
 	console.log(`[g6a] ${text}`);
@@ -113,6 +115,37 @@ try {
 	cold = await startAndWait(a, "cold");
 	await step("the GPU cold boot reaches ready", cold.state.stage === "ready", `${cold.seconds.toFixed(0)} s, ${JSON.stringify(cold.state).slice(0, 200)}`);
 	if (cold.state.stage !== "ready") throw new Error("no ready machine to save");
+	if (WARM_CHROMIUM) {
+		await report(`warming Chromium on GPU boot with ${WARM_CHROMIUM_URL}`);
+		await a.sh0("pm grant org.chromium.chrome android.permission.POST_NOTIFICATIONS 2>/dev/null || true", 30);
+		await a.sh0("cmd wifi set-wifi-enabled enabled 2>/dev/null || svc wifi enable 2>/dev/null", 60);
+		for (let i = 0; i < 12; i++) {
+			await a.sh0("cmd wifi start-scan 2>/dev/null || true", 60);
+			await sleep(2500);
+			const scan = await a.sh0("cmd wifi list-scan-results 2>/dev/null", 60);
+			if (scan.includes("Home-WiFi-5G")) break;
+		}
+		await a.sh0("cmd wifi connect-network Home-WiFi-5G open 2>&1 || true", 60);
+		let wlan0 = "";
+		for (let i = 0; i < 15; i++) {
+			await sleep(2000);
+			const ip = await a.sh0("ip -4 -o addr show wlan0 2>/dev/null", 30);
+			if (/\binet\s+\d+\.\d+\.\d+\.\d+/.test(ip)) { wlan0 = ip.trim(); break; }
+		}
+		await a.sh0(`am start -W -a android.intent.action.VIEW -d '${WARM_CHROMIUM_URL}' >/dev/null 2>&1 || true`, 240);
+		let profileFiles = 0;
+		for (let i = 0; i < 30; i++) {
+			await sleep(3000);
+			profileFiles = Number((await a.sh0("ls -1 /data/user/0/org.chromium.chrome/app_chrome/Default 2>/dev/null | wc -l", 30)).trim()) || 0;
+			if (profileFiles >= 5) break;
+		}
+		await sleep(15000);
+		const pid = (await a.sh0("pidof org.chromium.chrome || true", 30)).trim();
+		profileFiles = Number((await a.sh0("ls -1 /data/user/0/org.chromium.chrome/app_chrome/Default 2>/dev/null | wc -l", 30)).trim()) || 0;
+		await a.sh0("input keyevent KEYCODE_HOME >/dev/null 2>&1 || true", 60);
+		await sleep(10000);
+		await report(`chromium warmed: url=${WARM_CHROMIUM_URL} pid=${pid || "none"} profileFiles=${profileFiles} wlan0=${wlan0 ? "up" : "none"}`);
+	}
 	await sleep(20000);
 	const stopOut = await a.sh0(`${await a.ev("androidPage.graphicsStop ?? null") ?? "stop zygote; stop surfaceflinger; stop vendor.hwcomposer-2-1; stop vendor.gralloc-2-0"}; sleep 3; sync; ${DROP ? "echo 3 > /proc/sys/vm/drop_caches; " : ""}getprop init.svc.surfaceflinger; getprop init.svc.zygote; getprop init.svc.vendor.hwcomposer-2-1; getprop init.svc.vendor.gralloc-2-0`, 120);
 	await report(`graphics stopped: ${stopOut.trim().replace(/\s+/g, " ")}`);

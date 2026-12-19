@@ -130,6 +130,13 @@ func main() {
 		const httpsOut = (await sh("chmod 755 /data/local/tmp/live-https-check && SSL_CERT_DIR=/system/etc/security/cacerts /data/local/tmp/live-https-check https://example.com/ 2>&1 || true", 90)).trim();
 		step("guest loads real external HTTPS page (https://example.com/) over live Wisp relay",
 			/STATUS=200\b/.test(httpsOut) && /HAS_EXAMPLE=true\b/.test(httpsOut), httpsOut);
+		const chrPid = (await sh("pidof org.chromium.chrome || true", 30)).trim();
+		const chrProfile = Number((await sh("ls -1 /data/user/0/org.chromium.chrome/app_chrome/Default 2>/dev/null | wc -l", 30)).trim()) || 0;
+		const chrLaunch = (await sh("am start -W -a android.intent.action.VIEW -d https://example.com/ 2>&1 || true", 180)).trim();
+		const chrTop = (await sh("dumpsys activity activities | grep -m1 topResumedActivity || true", 30)).trim();
+		step("Chromium is pre-warmed in the snapshot and opens https://example.com/ cleanly",
+			/^\d+/.test(chrPid) && chrProfile >= 20 && /org\.chromium\.chrome/.test(chrTop),
+			`pid=${chrPid || "none"} profileFiles=${chrProfile} top=${chrTop.slice(0, 100)} launch=${chrLaunch.replace(/\n/g, " | ").slice(0, 120)}`);
 		const rawCrash = await sh("logcat -b crash -d 2>/dev/null", 120);
 		// On snapshot restore, hal/kwbt intentionally exits and restarts on hci1 (docs/HARDWARE.md,
 		// journal#656), which logs one expected com.android.bluetooth "The Bluetooth HAL died." abort.

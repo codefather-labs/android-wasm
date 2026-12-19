@@ -56,9 +56,51 @@ try {
 			if (/\binet\s+\d+\.\d+\.\d+\.\d+/.test(ip)) { out.wlan0 = ip.trim(); break; }
 		}
 	}
+	if (process.env.WARM_CHROMIUM === "1") {
+		const warmUrl = process.env.WARM_CHROMIUM_URL || "https://codefather.dev/";
+		console.log(`[snapsave] warming Chromium with ${warmUrl} ...`);
+		// Grant POST_NOTIFICATIONS up front so Chromium never blocks visitors with its
+		// first-launch "Notifications make Chrome easier" dialog.
+		await a.sh0("pm grant org.chromium.chrome android.permission.POST_NOTIFICATIONS 2>/dev/null || true", 30);
+		await a.wake().catch(() => {});
+		await a.sh0(`am start -W -a android.intent.action.VIEW -d '${warmUrl}' >/dev/null 2>&1 || true`, 240);
+		let profileFiles = 0, topWarm = "";
+		for (let i = 0; i < 40; i++) {
+			await sleep(3000);
+			profileFiles = Number((await a.sh0("ls -1 /data/user/0/org.chromium.chrome/app_chrome/Default 2>/dev/null | wc -l", 30)).trim()) || 0;
+			topWarm = (await a.sh0("dumpsys activity activities | grep -m1 topResumedActivity || true", 30)).trim();
+			if (profileFiles >= 25 && /org\.chromium\.chrome/.test(topWarm)) break;
+		}
+		// Give Blink/V8 time to finish loading and painting the page; dismiss any primer dialog if shown.
+		await sleep(25000);
+		const dismiss = a.uiNodes(await a.uiDump().catch(() => "")).find((n) => /^(Нет, спасибо|No thanks)$/i.test((n.text || n.desc || "").trim()) && n.w > 0);
+		if (dismiss) {
+			console.log(`[snapsave] dismissing Chromium dialog "${dismiss.text || dismiss.desc}" at ${dismiss.x},${dismiss.y}`);
+			await a.tap(dismiss.x, dismiss.y);
+			await sleep(10000);
+		}
+		await a.frame(path.join(work, "android-chromium-warm.png")).catch(() => {});
+		// Evict unused boot-time cached background apps while Chromium is foreground
+		// so total used guest RAM stays well under the 2 GiB single-buffer snapshot limit.
+		await a.sh0("am kill-all >/dev/null 2>&1 || true", 60);
+		out.chromium = { url: warmUrl, profileFiles, topWarm };
+		console.log(`[snapsave] Chromium warmed: ${JSON.stringify(out.chromium)}`);
+	}
 	await a.sh("input keyevent KEYCODE_HOME");
 	out.home = (await a.waitHome()).by;
-	await sleep(20000); // let the launcher settle after its first draw
+	await sleep(15000); // let the launcher settle after its first draw
+	if (process.env.WARM_CHROMIUM === "1") {
+		// Trim Chromium caches and release heavy child renderer/GPU shmem processes
+		// while keeping the main org.chromium.chrome browser process hot in RAM.
+		await a.sh0("am send-trim-memory org.chromium.chrome COMPLETE >/dev/null 2>&1 || true", 30);
+		await a.sh0("for p in $(ps -A -o PID,NAME | awk '/org\\.chromium\\.chrome:/ {print $1}'); do kill -9 $p 2>/dev/null || true; done", 30);
+		await a.sh0("am send-trim-memory com.android.systemui COMPLETE >/dev/null 2>&1 || true", 30);
+		await sleep(3000);
+		const pid = (await a.sh0("pidof org.chromium.chrome || true", 30)).trim();
+		const profileFiles = Number((await a.sh0("ls -1 /data/user/0/org.chromium.chrome/app_chrome/Default 2>/dev/null | wc -l", 30)).trim()) || 0;
+		out.chromium = { ...out.chromium, pid, profileFiles };
+		console.log(`[snapsave] Chromium state on Home before save: ${JSON.stringify(out.chromium)}`);
+	}
 	await a.frame(path.join(work, "android-home.png")).catch(() => {});
 	const mem0 = (await a.sh0("grep -E 'MemFree|^Cached' /proc/meminfo")).trim().replace(/\s+/g, " ");
 	await a.sh0("sync; echo 3 > /proc/sys/vm/drop_caches; sync", 300);
